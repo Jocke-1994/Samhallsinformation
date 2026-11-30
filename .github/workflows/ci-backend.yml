@@ -12,21 +12,45 @@ on:
       # ProvaSjalvParityTests). Utan dem blir en frontend-PR grön fast den bryter testerna.
       - "Samhallsinformation/frontend/src/lib/featureFlags.ts"
       - "Samhallsinformation/frontend/src/lib/provaSjalv.ts"
+  # Inget paths-filter på pull_request. Workflowen ska starta på VARJE PR, för
+  # rulesetet kräver att "Backend klar" blir grön. Startar workflowen inte alls
+  # får GitHub aldrig något svar, och PR:en fastnar i "väntar på check".
+  # Filtreringen sker i stället i jobbet "changes" nedan: workflowen startar
+  # alltid, men de tunga jobben hoppas över när ingen backendfil har ändrats.
   pull_request:
     branches: [main]
-    paths:
-      - "Samhallsinformation/backend/**"
-      - "Samhallsinformation/backend.Tests/**"
-      - "Samhallsinformation/Samhallsinformation.slnx"
-      - ".github/workflows/ci-backend.yml"
-      # Frontend-filer som backend-tester läser (FeatureFlagFrontendParityTests,
-      # ProvaSjalvParityTests). Utan dem blir en frontend-PR grön fast den bryter testerna.
-      - "Samhallsinformation/frontend/src/lib/featureFlags.ts"
-      - "Samhallsinformation/frontend/src/lib/provaSjalv.ts"
 
 jobs:
+  # Steg 1: ta reda på vilka filer PR:en ändrar. Listan är samma som i
+  # push-triggern ovan. Ändrar du den ena, ändra den andra.
+  changes:
+    name: Ändrad backend?
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # paths-filter frågar GitHubs API vilka filer PR:en ändrar.
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }} # "true" eller "false", läses av jobben nedan.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - "Samhallsinformation/backend/**"
+              - "Samhallsinformation/backend.Tests/**"
+              - "Samhallsinformation/Samhallsinformation.slnx"
+              - ".github/workflows/ci-backend.yml"
+              - "Samhallsinformation/frontend/src/lib/featureFlags.ts"
+              - "Samhallsinformation/frontend/src/lib/provaSjalv.ts"
+
+  # Steg 2: de riktiga kontrollerna. needs = vänta på changes. if = kör bara
+  # om backend ändrats, annars blir jobbet "skipped" (överhoppat), inte rött.
   format:
     name: Format
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -44,6 +68,8 @@ jobs:
 
   build:
     name: Build & Test
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     # V4-6b: sviten innehåller nu fyra Postgres-baserade tester (Trait "Category"="Postgres",
     # Testcontainers.PostgreSql — se backend.Tests/PostgresFixture.cs). De kräver Docker, som
@@ -74,3 +100,25 @@ jobs:
       - name: Test (alla tester, inkl. Postgres/Testcontainers — kräver Docker)
         working-directory: Samhallsinformation
         run: dotnet test --no-build --configuration Release
+
+  # Steg 3: grinden. Det här är den ENDA check som rulesetet kräver.
+  # if: always() = kör alltid, även om något jobb ovan failade eller hoppades
+  # över. Utan always() skulle grinden själv hoppas över när build failar, och
+  # då skulle en överhoppad check släppa igenom en trasig PR.
+  # Grinden blir röd om något jobb failade eller avbröts. "skipped" är ok,
+  # det betyder bara att PR:en inte rörde backend.
+  klar:
+    name: Backend klar
+    needs: [changes, format, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kolla att inget jobb failade
+        env:
+          RESULTAT: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Resultat: $RESULTAT"
+          if [[ "$RESULTAT" == *failure* || "$RESULTAT" == *cancelled* ]]; then
+            echo "Något jobb failade, PR:en får inte mergas."
+            exit 1
+          fi

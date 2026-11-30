@@ -10,15 +10,32 @@ on: #När workflowen ska köras. I detta fall vid PR mot main (när den öppnas 
     paths: #Vilka filer som ska trigga workflowen. I detta fall ändringar i frontend-mappen eller i workflow-filen.
       - "Samhallsinformation/frontend/**"
       - ".github/workflows/frontend-ci.yml"
-  pull_request: #När en PR öppnas, får en ny push eller öppnas igen, och ändringarna är i frontend-mappen eller i workflow-filen.
+  pull_request: #När en PR öppnas, får en ny push eller öppnas igen. Inget paths-filter här, se ci-backend.yml för varför.
     branches: [main] #Branchen PR:en ska mergas IN I, inte branchen du jobbar på.
-    paths:
-      - "Samhallsinformation/frontend/**"
-      - ".github/workflows/frontend-ci.yml"
 
-jobs: #Jobben som ska köras i workflowen. I detta fall ett jobb som heter build.
+jobs: #Tre jobb: changes (vad ändrades?), build (kontrollerna) och klar (grinden som rulesetet kräver).
+  changes:
+    name: Ändrad frontend?
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: | # Samma lista som push-triggern ovan.
+            frontend:
+              - "Samhallsinformation/frontend/**"
+              - ".github/workflows/frontend-ci.yml"
+
   build:
     name: Build & Type Check
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' #Hoppas över (skipped) om PR:en inte rör frontend.
     runs-on: ubuntu-latest #Körs på en virtuell maskin med Ubuntu som GitHub lånar ut. Ny tom maskin varje körning, slängs efteråt.
 
     defaults:
@@ -63,3 +80,19 @@ jobs: #Jobben som ska köras i workflowen. I detta fall ett jobb som heter build
 
       - name: Security audit
         run: npm audit --omit=dev --audit-level=high
+
+  klar:
+    name: Frontend klar #Den check som rulesetet kräver. Se ci-backend.yml för hur grinden fungerar.
+    needs: [changes, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kolla att inget jobb failade
+        env:
+          RESULTAT: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Resultat: $RESULTAT"
+          if [[ "$RESULTAT" == *failure* || "$RESULTAT" == *cancelled* ]]; then
+            echo "Något jobb failade, PR:en får inte mergas."
+            exit 1
+          fi
