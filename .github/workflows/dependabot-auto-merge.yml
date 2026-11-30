@@ -1,9 +1,10 @@
 name: Dependabot Auto-Merge
 
-# Repot är privat på GitHub Free, så det stödjer inte native "auto-merge" eller
-# branch protection (403 "Upgrade to GitHub Pro"). Denna workflow gör samma jobb
-# manuellt: väntar in CI/Backend CI för PR:en och mergar direkt om den är
-# patch/minor. Major-bumpar mergas aldrig automatiskt.
+# Workflowen skrevs när repot var privat på GitHub Free och därför saknade
+# native "auto-merge" och branch protection. Repot är publikt sedan dess och
+# main skyddas av rulesetet "Skydda main" (PR krävs). Workflowen väntar in
+# CI/Backend CI för PR:en och mergar direkt om den är patch/minor.
+# Major-bumpar mergas aldrig automatiskt.
 
 on:
   pull_request:
