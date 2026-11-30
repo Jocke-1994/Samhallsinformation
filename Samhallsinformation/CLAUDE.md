@@ -178,8 +178,13 @@ labels används inte längre sedan issues ersattes av Obsidian-valvet).
 * **Kod kräver alltid godkännande innan push/merge** — förklara ändringen,
   vänta på ett uttryckligt ok. **Ren dokumentation** (`docs/vault/*`,
   `CLAUDE.md`, inga backend-/frontend-filer i samma commit) är undantaget:
-  får committas, pushas och mergas direkt mot `main` utan att vänta,
-  eftersom det inte finns någon byggrisk och det är lätt att rulla tillbaka.
+  behöver inget ok. Den går ändå via egen branch och PR, och PR:en öppnas
+  med auto-merge (`gh pr merge --auto --squash`), så den mergas själv när
+  CI är grön.
+* **`main` skyddas av rulesetet "Skydda main"** (sedan 2026-11-30). Det
+  krävs PR, force-push och radering är blockerade, och checkarna
+  `Backend klar` och `Frontend klar` måste vara gröna. Direkt push till
+  `main` går inte, inte ens som admin.
 * **En separat PR/branch per oberoende funktion**, aldrig en blandad PR
   eller staplade branches — även när flera orelaterade saker byggs i
   samma session. Varje feature-branch grenas direkt från `main` (aldrig
