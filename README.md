@@ -3,49 +3,78 @@
 [![Frontend CI](https://github.com/Jocke-1994/Samhallsinformation/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/Jocke-1994/Samhallsinformation/actions/workflows/frontend-ci.yml)
 [![Backend CI](https://github.com/Jocke-1994/Samhallsinformation/actions/workflows/ci-backend.yml/badge.svg)](https://github.com/Jocke-1994/Samhallsinformation/actions/workflows/ci-backend.yml)
 
-Samhällsinformation samlar offentlig information från svenska myndigheter,
-länsstyrelser, regioner och kommuner på ett ställe och presenterar den som
-ett personligt nyhetsflöde — utan att tolka, redigera eller lägga till egna
-åsikter i källmaterialet.
+**Public information from Swedish authorities in one feed, passed on exactly as the source wrote it.**
+
+Samhällsinformation ("public information") collects events from Swedish authorities, county boards, regions and municipalities, such as the Police, SMHI, Trafikverket and MSB, and shows them as a personal news feed. It never interprets, edits or adds opinions to the source material.
 
 **Live:** [samhallsinformation.se](https://samhallsinformation.se)
 
-Projektet är ett skolprojekt inom .NET 25-utbildningen, men drivs och
-driftas som en riktig produkt.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/si-feed-dark.png">
+    <img src="docs/readme/si-feed-light.png" width="820" alt="The Latest news feed with events from Trafikverket and the Police, each tagged Critical, Important or Good to know, with place and time.">
+  </picture>
+</p>
 
-## Grundprinciper (bryts aldrig)
+It started as a school project in the .NET programme at NBI/Handelsakademin, and is run as a real product. The interface is in Swedish.
 
-1. **Ingen opinionsbildning** — systemet skapar inget eget innehåll eller åsikter.
-2. **Ingen tolkning** — information omformuleras aldrig, bara förmedlas.
-3. **Källkrav** — ingen information visas utan en verifierad primär källa.
-4. **Transparens** — det ska alltid vara tydligt varför en notifiering skickades eller uteblev.
+## Principles
 
-## Teknikstack
+These are never broken:
 
-| Del | Teknologi |
-|-----|-----------|
-| Frontend | React + TypeScript + Vite + Tailwind CSS |
-| Backend | C# / .NET 10, ASP.NET Core Web API |
-| Databas | SQLite (lokalt) / PostgreSQL (produktion) via Entity Framework Core |
-| Bakgrundstjänst | `IngestorBackgroundService` — hämtar nya händelser löpande från varje källas ingestor |
-| Drift | Vercel (frontend), Railway (backend + databas), Resend (e-post) |
+1. **No opinions.** The system creates no content or opinions of its own.
+2. **No interpretation.** Information is passed on, never reworded.
+3. **Source requirement.** Nothing is shown without a verified primary source.
+4. **Transparency.** It is always clear why a notification was sent, or why it wasn't.
 
-## Struktur
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/si-detail-dark.png">
+    <img src="docs/readme/si-detail-light.png" width="820" alt="An expanded event: a critical flooding warning from Trafikverket, shown word for word as the source wrote it, with a link to the original.">
+  </picture>
+</p>
+
+## Features
+
+- **Public feed, FAQ and contact** without logging in.
+- **Personal feed.** Signed-in users choose which sources and places to follow.
+- **Email notifications** with rules per source, region and severity.
+- **Admin area** with statistics, source management, roles, a support inbox and an activity log.
+- **Background ingestion.** A hosted service fetches new events from each source and normalises them into one format.
+
+## Tech stack
+
+| Part | Technology |
+|:---|:---|
+| **Frontend** | React, TypeScript, Vite, Tailwind CSS |
+| **Backend** | C#, .NET 10, ASP.NET Core Web API |
+| **Database** | Entity Framework Core: SQLite locally, PostgreSQL in production |
+| **Ingestion** | `IngestorBackgroundService`, with one ingestor per source |
+| **Tests** | xUnit, with Testcontainers running against real PostgreSQL; frontend tests and ESLint |
+| **Operations** | Frontend on Vercel, API and database on Railway, email through Resend |
+| **CI** | Separate GitHub Actions workflows for frontend and backend. `main` is protected and needs green checks. |
+
+## Roles
+
+| Role | Access |
+|:---|:---|
+| `User` | The default. News feed and profile settings. |
+| `Support` | Handles support tickets and sees system status and the FAQ. |
+| `Admin` | Full access to every part of the system. |
+
+## Structure
 
 ```
 Samhallsinformation/
-├── backend/            ASP.NET Core Web API (Controllers, Application, Infrastructure, Ingestors, Models, Data)
-├── backend.Tests/      xUnit-tester för backend
-├── frontend/           React/TypeScript/Vite-app
-└── docs/               Källöversikt, roadmap, Obsidian-valv m.m.
+├── backend/         ASP.NET Core Web API: controllers, application, infrastructure, ingestors, models, data
+├── backend.Tests/   xUnit tests for the backend
+├── frontend/        React, TypeScript and Vite app
+└── docs/            source overview, roadmap and more
 ```
 
-Se `PROJEKT.md` för en djupare projektöversikt och `Samhallsinformation/CLAUDE.md`
-för arbetssätt och konventioner i repot.
+## Run locally
 
-## Kom igång lokalt
-
-Krav: [.NET 10 SDK](https://dotnet.microsoft.com/download) och [Node.js 22+](https://nodejs.org/).
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and [Node.js 22+](https://nodejs.org/).
 
 **Backend**
 
@@ -55,9 +84,7 @@ dotnet restore
 dotnet run
 ```
 
-API:t körs som standard på `http://localhost:5000`. Utan `RESEND_API_KEY`
-satt faller e-postutskick tillbaka till loggning i stället för att skicka
-riktiga mejl.
+The API runs on `http://localhost:5000` by default. Without `RESEND_API_KEY`, emails are written to the log instead of being sent.
 
 **Frontend**
 
@@ -67,14 +94,14 @@ npm install
 npm run dev
 ```
 
-## Tester
+## Tests
 
 ```bash
-# Backend (hela sviten kräver Docker för Postgres/Testcontainers-tester)
+# Backend. The full suite needs Docker for the PostgreSQL/Testcontainers tests.
 cd Samhallsinformation
 dotnet test
 
-# Backend utan Docker
+# Backend without Docker
 dotnet test --filter "Category!=Postgres"
 
 # Frontend
@@ -83,29 +110,19 @@ npm test
 npm run lint
 ```
 
-## API (urval)
+## API (selection)
 
-Bas-URL lokalt: `http://localhost:5000`
+| Endpoint | Description |
+|:---|:---|
+| `GET /api/sources` | All active authorities and sources |
+| `GET /api/events` | Events, filtered with `?source`, `?geography`, `?national` and `?page` |
+| `GET /api/events/{id}` | One event |
 
-| Endpoint | Beskrivning |
-|----------|-------------|
-| `GET /api/sources` | Alla aktiva myndigheter/källor |
-| `GET /api/events` | Händelser, med filter: `?source`, `?geography`, `?national`, `?page` |
-| `GET /api/events/{id}` | En specifik händelse |
+## More documentation (in Swedish)
 
-## Roller
-
-| Roll | Behörighet |
-|------|-----------|
-| `User` | Standardroll — nyhetsflöde + profilinställningar |
-| `Support` | Kan hantera ärenden, se systemstatus och FAQ |
-| `Admin` | Full åtkomst till alla delar av systemet |
-
-## Mer dokumentation
-
-- [`PROJEKT.md`](PROJEKT.md) — projektöversikt, vision och applikationens lager
-- [`Samhallsinformation/CLAUDE.md`](Samhallsinformation/CLAUDE.md) — arbetssätt, agent-roller och konventioner
-- [`Samhallsinformation/docs/SESSIONSLOGG.md`](Samhallsinformation/docs/SESSIONSLOGG.md) — historik över alla utvecklingssessioner
-- [`Samhallsinformation/docs/kallor/`](Samhallsinformation/docs/kallor/) — källöversikt och roadmap mot fler myndigheter/kommuner
-- [`TERMINOLOGI.md`](TERMINOLOGI.md) — begrepp som används i projektet
-- [`ER-Diagram.txt`](ER-Diagram.txt) — datamodell
+- [`PROJEKT.md`](PROJEKT.md): project overview, vision and the application's layers
+- [`Samhallsinformation/CLAUDE.md`](Samhallsinformation/CLAUDE.md): ways of working and conventions
+- [`Samhallsinformation/docs/SESSIONSLOGG.md`](Samhallsinformation/docs/SESSIONSLOGG.md): history of every development session
+- [`Samhallsinformation/docs/kallor/`](Samhallsinformation/docs/kallor/): source overview and roadmap towards more authorities and municipalities
+- [`TERMINOLOGI.md`](TERMINOLOGI.md): terms used in the project
+- [`ER-Diagram.txt`](ER-Diagram.txt): data model
