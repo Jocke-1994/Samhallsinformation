@@ -1,0 +1,9 @@
+{
+  // E2E-testerna typkontrolleras för sig (i E2E-arbetsflödet), inte i
+  // `npm run build`. Ett fel i ett test ska inte kunna stoppa en driftsättning.
+  "extends": "./tsconfig.node.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.e2e.tsbuildinfo"
+  },
+  "include": ["playwright.config.ts", "e2e"]
+}
