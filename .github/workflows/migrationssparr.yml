@@ -1,0 +1,127 @@
+name: Migrationsspärr
+
+# Stoppar PR:er som kan radera, döpa om eller skriva över data som redan finns
+# i databasen. Två delar:
+#   1. backend.Tests/MigrationDataSafetyTests.cs (körs i Backend CI) granskar
+#      varje migration som EF bygger den.
+#   2. .github/scripts/migration_guard.py (körs här) granskar det testet inte
+#      ser: ändrade gamla migrationer, ändringar i listan över godkända
+#      undantag och rå SQL i backend.
+#
+# Override: etiketten migration-ok, som en människa sätter efter att ha läst
+# ändringen. Den tas bort vid varje ny push, öppning och återöppning, så den
+# gäller bara den version som faktiskt lästes.
+#
+# Etiketten läses från GitHub när jobbet körs, inte från händelsen som
+# startade det, och den räknas bara om den sattes efter att PR:ens senaste
+# commit kom in. En gammal händelse, en etikett som sattes redan när PR:en
+# öppnades eller en körning som avbröts kan alltså inte släppa igenom ny kod.
+#
+# Kvar att veta:
+# - Spärren kan inte se vem som läste vad. Sätts etiketten efter en push som
+#   granskaren inte såg, gäller den den nya koden.
+# - "När commiten kom in" är första körningen för den commiten. Går PR:en
+#   tillbaka till en commit som redan körts, och någon avbryter körningen
+#   innan den tar bort etiketten, kan en äldre etikett räknas. Avbryt därför
+#   inte den här körningen för hand.
+#
+# Eget arbetsflöde (inte en del av Backend CI) så att en etikett bara kör om
+# den här snabba kollen, inte hela backendens testsvit.
+
+on:
+  pull_request:
+    branches: [main]
+    # edited: bland annat när PR:ens bas byts till main.
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+jobs:
+  sparr:
+    name: Migrationsspärr klar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # för att se när commiten kom in (första körningen för den).
+      issues: read # för att se när etiketten sattes.
+      pull-requests: write # för att ta bort migration-ok när nya ändringar kommer.
+    # GH_TOKEN sätts bara i stegen som anropar gh, inte i hela jobbet: PR:ens
+    # egna tester ska inte kunna sätta etiketter.
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      # Nya ändringar ska alltid granskas, även om etiketten redan är satt.
+      # En omkörning (run_attempt > 1) av en gammal körning är ingen ny kod: då
+      # avgör etikettens tid, så att en etikett som satts sedan dess gäller.
+      # En ny bas (edited med changes.base) räknas också som ny kod.
+      NY_KOD: ${{ (contains(fromJSON('["opened","synchronize","reopened"]'), github.event.action) || (github.event.action == 'edited' && github.event.changes.base != null)) && github.run_attempt == 1 }}
+    steps:
+      # Först, och alltid: annars kan ett fel längre ner lämna etiketten kvar.
+      - name: Ta bort migration-ok efter nya ändringar
+        if: always() && env.NY_KOD == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name' | grep -qx migration-ok; then
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label migration-ok
+            echo "::warning::migration-ok togs bort eftersom koden ändrats. Läs igen och sätt den på nytt om det är ok."
+          fi
+
+      - name: Läs etikett och senaste commit
+        id: lage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          data=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels,headRefOid)
+          if [ "$(jq -r .headRefOid <<<"$data")" != "$HEAD_SHA" ]; then
+            echo "::error::PR:en har fått en nyare commit. Den körningen avgör."
+            exit 1
+          fi
+          etikett=false
+          if [ "$NY_KOD" != "true" ] && jq -e '[.labels[].name] | index("migration-ok")' <<<"$data" >/dev/null; then
+            # Etiketten gäller bara om den sattes EFTER att den här commiten kom
+            # in i PR:en, oavsett i vilken ordning körningarna startar eller
+            # avbryts. När commiten kom in = första körningen av det här
+            # arbetsflödet för den.
+            kom_in=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/migrationssparr.yml/runs?head_sha=$HEAD_SHA&per_page=100" \
+              --jq '[.workflow_runs[].created_at] | min // empty')
+            satt=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/events?per_page=100" \
+              --jq '.[] | select(.event == "labeled" and .label.name == "migration-ok") | .created_at' | sort | tail -n1)
+            echo "Commiten kom in: $kom_in. Etiketten sattes: $satt."
+            if [ -n "$kom_in" ] && [ -n "$satt" ] && [[ "$satt" > "$kom_in" ]]; then
+              etikett=true
+            else
+              echo "::warning::migration-ok sattes innan den senaste commiten kom in och gäller inte den. Läs ändringen och sätt etiketten igen."
+            fi
+          fi
+          echo "etikett=$etikett" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Hela historiken behövs för att jämföra mot main.
+          # Ingen token kvar i .git/config för PR:ens egen kod (testerna).
+          persist-credentials: false
+
+      # Spärren körs i den version som ligger på main, inte PR:ens egen kopia.
+      # Annars kan en PR som (av misstag) försvagar spärren också godkänna sig
+      # själv. Första gången, innan spärren finns på main, körs PR:ens version.
+      - name: Granska
+        if: steps.lage.outputs.etikett != 'true'
+        env:
+          BAS: origin/${{ github.base_ref }}
+        run: |
+          if git cat-file -e "$BAS:.github/scripts/migration_guard.py" 2>/dev/null; then
+            git show "$BAS:.github/scripts/migration_guard.py" > "$RUNNER_TEMP/migration_guard.py"
+          else
+            echo "::notice::Spärren finns inte på main än, kör PR:ens version."
+            cp .github/scripts/migration_guard.py "$RUNNER_TEMP/migration_guard.py"
+          fi
+          python "$RUNNER_TEMP/migration_guard.py" "$BAS"
+
+      - name: Släppt igenom med migration-ok
+        if: steps.lage.outputs.etikett == 'true'
+        run: echo "::warning::Migrationsspärren släpptes igenom med etiketten migration-ok."
+
+      # Sist: testerna är PR:ens egen kod och ska inte kunna påverka
+      # granskningen ovan (t.ex. via GITHUB_ENV eller GITHUB_PATH).
+      - name: Testa spärren
+        run: python -m unittest discover -s .github/scripts -v
