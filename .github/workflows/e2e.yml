@@ -1,0 +1,114 @@
+name: E2E
+
+# Hela sajten i en riktig webbläsare (Playwright), i dator- och mobilstorlek.
+# Playwright startar själv backend (mot en tom SQLite) och den byggda
+# frontend, se Samhallsinformation/frontend/playwright.config.ts.
+#
+# Körs när frontend eller backend ändras, eftersom båda kan bryta flödet.
+# Samma grindmönster som Backend CI och Frontend CI: workflowen startar på
+# varje PR, och jobbet hoppas över när inget relevant ändrats.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Samhallsinformation/frontend/**"
+      - "Samhallsinformation/backend/**"
+      - ".github/workflows/e2e.yml"
+  pull_request:
+    branches: [main]
+
+jobs:
+  changes:
+    name: Ändrad app?
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: | # Samma lista som push-triggern ovan.
+            app:
+              - "Samhallsinformation/frontend/**"
+              - "Samhallsinformation/backend/**"
+              - ".github/workflows/e2e.yml"
+
+  e2e:
+    name: Playwright
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Samhallsinformation/frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+          include-prerelease: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: Samhallsinformation/frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Testkoden typkontrolleras här i stället för i `npm run build`, så att
+      # ett fel i ett test inte kan stoppa en driftsättning.
+      - name: Typkontrollera testerna
+        run: npx tsc -p tsconfig.e2e.json
+
+      - name: Installera Chromium för Playwright
+        run: npx playwright install --with-deps chromium
+
+      # Bygger backend i förväg, så att Playwrights väntetid på servern inte
+      # också måste rymma restore och kompilering.
+      - name: Bygg backend
+        working-directory: Samhallsinformation/backend
+        run: dotnet build
+
+      - name: Kör E2E-testerna
+        run: npm run test:e2e
+        env:
+          CI: "true"
+
+      # Även när jobbet stoppas av tidsgränsen (räknas som avbrutet, inte fel).
+      - name: Spara rapport och skärmbilder vid fel
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-rapport
+          path: |
+            Samhallsinformation/frontend/e2e/.rapport/
+            Samhallsinformation/frontend/e2e/.resultat/
+          retention-days: 7
+
+  klar:
+    name: E2E klar # Checken som rulesetet ska kräva. Se ci-backend.yml för hur grinden fungerar.
+    needs: [changes, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kolla att inget jobb failade
+        env:
+          RESULTAT: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Resultat: $RESULTAT"
+          if [[ "$RESULTAT" == *failure* || "$RESULTAT" == *cancelled* ]]; then
+            echo "Något jobb failade, PR:en får inte mergas."
+            exit 1
+          fi
