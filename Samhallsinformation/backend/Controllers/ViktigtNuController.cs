@@ -1,0 +1,204 @@
+namespace Samhallsinformation.Controllers;
+
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Samhallsinformation.Application;
+using Samhallsinformation.Application.Aktivitetslogg;
+using Samhallsinformation.Data;
+using Samhallsinformation.Models;
+using Samhallsinformation.Services;
+
+// "Viktigt nu": meddelanden från myndigheter som fästs överst i flödet.
+// Publik läsning (bara pågående meddelanden), admin-styrd skrivning.
+// Meddelanden tas aldrig bort, de avslutas, så att Historik visar vad som
+// visats och när.
+[ApiController]
+public class ViktigtNuController : ControllerBase
+{
+    private readonly AppDbContext _db;
+    private readonly IAktivitetsloggService _aktivitetslogg;
+
+    public ViktigtNuController(AppDbContext db, IAktivitetsloggService aktivitetslogg)
+    {
+        _db = db;
+        _aktivitetslogg = aktivitetslogg;
+    }
+
+    [HttpGet("api/viktigt-nu")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetAktiva()
+    {
+        var nu = DateTime.UtcNow;
+        var aktiva = await _db.ViktigtNuMeddelanden
+            .Where(m => m.AvslutadUtc == null && m.VisasFranUtc <= nu && nu < m.VisasTillUtc)
+            .ToListAsync();
+
+        // Kritisk först, sedan Viktigt, sist Bra att veta. Inom en nivå: nyast först.
+        return Ok(aktiva
+            .OrderByDescending(m => Array.IndexOf(ViktigtNuGranser.Nivaer, m.Niva))
+            .ThenByDescending(m => m.VisasFranUtc)
+            .Select(PublikDto));
+    }
+
+    [HttpGet("api/admin/viktigt-nu")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> GetAllaAdmin()
+    {
+        var alla = await _db.ViktigtNuMeddelanden
+            .OrderByDescending(m => m.VisasFranUtc)
+            .ToListAsync();
+        return Ok(alla.Select(AdminDto));
+    }
+
+    [HttpPost("api/admin/viktigt-nu")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Create([FromBody] ViktigtNuRequest req)
+    {
+        req = Normalisera(req);
+        var fel = Validera(req);
+        if (fel != null) return BadRequest(fel);
+
+        var nu = DateTime.UtcNow;
+        var meddelande = new ViktigtNuMeddelande
+        {
+            Id = Guid.NewGuid(),
+            SkapadAv = User.FindFirstValue("name") ?? User.FindFirstValue(ClaimTypes.Email) ?? "Okänd",
+            CreatedAt = nu,
+        };
+        Tillampa(meddelande, req, nu);
+        _db.ViktigtNuMeddelanden.Add(meddelande);
+        await _db.SaveChangesAsync();
+        await _aktivitetslogg.LogAsync(
+            AktörTyper.Admin, LoggTyper.Konfiguration, "Viktigt nu skapat", LoggDetalj(meddelande));
+        return Ok(AdminDto(meddelande));
+    }
+
+    [HttpPut("api/admin/viktigt-nu/{id}")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Update(Guid id, [FromBody] ViktigtNuRequest req)
+    {
+        var meddelande = await _db.ViktigtNuMeddelanden.FindAsync(id);
+        if (meddelande == null) return NotFound();
+        if (meddelande.AvslutadUtc != null) return Conflict("Meddelandet är avslutat och kan inte ändras.");
+
+        req = Normalisera(req);
+        var fel = Validera(req);
+        if (fel != null) return BadRequest(fel);
+
+        Tillampa(meddelande, req, DateTime.UtcNow);
+        await _db.SaveChangesAsync();
+        await _aktivitetslogg.LogAsync(
+            AktörTyper.Admin, LoggTyper.Konfiguration, "Viktigt nu redigerat", LoggDetalj(meddelande));
+        return Ok(AdminDto(meddelande));
+    }
+
+    // "Avsluta nu": slutar visas direkt men finns kvar i Historik.
+    [HttpPost("api/admin/viktigt-nu/{id}/avsluta")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Avsluta(Guid id)
+    {
+        var meddelande = await _db.ViktigtNuMeddelanden.FindAsync(id);
+        if (meddelande == null) return NotFound();
+        if (meddelande.AvslutadUtc == null)
+        {
+            var nu = DateTime.UtcNow;
+            meddelande.AvslutadUtc = nu;
+            meddelande.UpdatedAt = nu;
+            await _db.SaveChangesAsync();
+            await _aktivitetslogg.LogAsync(
+                AktörTyper.Admin, LoggTyper.Konfiguration, "Viktigt nu avslutat", LoggDetalj(meddelande));
+        }
+        return Ok(AdminDto(meddelande));
+    }
+
+    private static void Tillampa(ViktigtNuMeddelande m, ViktigtNuRequest req, DateTime nu)
+    {
+        m.Niva = req.Niva;
+        m.Rubrik = req.Rubrik;
+        m.Text = req.Text;
+        m.Kalla = req.Kalla;
+        m.Omrade = req.Omrade!;
+        m.Lank = req.Lank;
+        m.VisasFranUtc = req.VisasFranUtc;
+        m.VisasTillUtc = req.VisasTillUtc;
+        m.UpdatedAt = nu;
+    }
+
+    // V3-6: en JSON-sträng utan "Z" ger Kind=Unspecified, som Npgsql vägrar mot timestamptz.
+    private static ViktigtNuRequest Normalisera(ViktigtNuRequest req) => req with
+    {
+        Niva = (req.Niva ?? "").Trim(),
+        Rubrik = (req.Rubrik ?? "").Trim(),
+        Text = (req.Text ?? "").Trim(),
+        Kalla = (req.Kalla ?? "").Trim(),
+        Omrade = string.IsNullOrWhiteSpace(req.Omrade) ? ViktigtNuGranser.HelaLandet : req.Omrade.Trim(),
+        Lank = (req.Lank ?? "").Trim(),
+        VisasFranUtc = UtcDateTime.Ensure(req.VisasFranUtc),
+        VisasTillUtc = UtcDateTime.Ensure(req.VisasTillUtc),
+    };
+
+    internal static string? Validera(ViktigtNuRequest req)
+    {
+        if (!ViktigtNuGranser.Nivaer.Contains(req.Niva)) return "Ogiltig nivå.";
+        if (req.Rubrik.Length == 0) return "Rubrik krävs.";
+        if (req.Rubrik.Length > ViktigtNuGranser.RubrikMax) return $"Rubriken får vara högst {ViktigtNuGranser.RubrikMax} tecken.";
+        if (req.Text.Length == 0) return "Text krävs.";
+        if (req.Text.Length > ViktigtNuGranser.TextMax) return $"Texten får vara högst {ViktigtNuGranser.TextMax} tecken.";
+        if (req.Kalla.Length == 0) return "Källa krävs.";
+        if (req.Kalla.Length > ViktigtNuGranser.KallaMax) return $"Källan får vara högst {ViktigtNuGranser.KallaMax} tecken.";
+        if (req.Omrade != ViktigtNuGranser.HelaLandet && !SvenskaLan.LanKommuner.ContainsKey(req.Omrade!))
+            return "Området måste vara Hela landet eller ett län.";
+        if (req.Lank.Length > ViktigtNuGranser.LankMax) return $"Länken får vara högst {ViktigtNuGranser.LankMax} tecken.";
+        if (!ArKallLank(req.Lank)) return "Länk till källan krävs (https://…).";
+        if (req.VisasTillUtc <= req.VisasFranUtc) return "Visas till måste vara efter Visas från.";
+        return null;
+    }
+
+    // Bara https-adresser med ett riktigt värdnamn. Inga mellanslag eller
+    // kontrolltecken, som webbläsaren annars tyst stryker vid tolkning.
+    private static bool ArKallLank(string lank) =>
+        !lank.Any(c => char.IsControl(c) || char.IsWhiteSpace(c))
+        && Uri.TryCreate(lank, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && uri.Host.Contains('.')
+        && string.IsNullOrEmpty(uri.UserInfo);
+
+    private static string LoggDetalj(ViktigtNuMeddelande m) =>
+        $"{m.Niva}, {m.Kalla}, {m.Omrade}: {m.Rubrik} ({m.Lank})";
+
+    private static object PublikDto(ViktigtNuMeddelande m) => new
+    {
+        m.Id,
+        m.Niva,
+        m.Rubrik,
+        m.Text,
+        m.Kalla,
+        m.Omrade,
+        m.Lank,
+        m.VisasFranUtc,
+        m.VisasTillUtc,
+    };
+
+    private static object AdminDto(ViktigtNuMeddelande m) => new
+    {
+        m.Id,
+        m.Niva,
+        m.Rubrik,
+        m.Text,
+        m.Kalla,
+        m.Omrade,
+        m.Lank,
+        m.VisasFranUtc,
+        m.VisasTillUtc,
+        m.AvslutadUtc,
+        m.SkapadAv,
+        m.CreatedAt,
+        m.UpdatedAt,
+    };
+}
+
+public record ViktigtNuRequest(
+    string Niva, string Rubrik, string Text, string Kalla, string? Omrade, string Lank,
+    DateTime VisasFranUtc, DateTime VisasTillUtc);

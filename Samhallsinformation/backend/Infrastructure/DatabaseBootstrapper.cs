@@ -1151,6 +1151,36 @@ public static class DatabaseBootstrapper
                         ON CONFLICT DO NOTHING;
                     ");
                 }
+
+                // ViktigtNuMeddelanden (Viktigt nu överst i flödet). SQLite-scaffoldingen
+                // skrev TEXT för uuid och tider, som Npgsql annars tar bokstavligt.
+                if (pendingMigrations.Contains("20261206011327_AddViktigtNu"))
+                {
+                    await db.Database.ExecuteSqlRawAsync(@"
+                        CREATE TABLE IF NOT EXISTS ""ViktigtNuMeddelanden"" (
+                            ""Id""           uuid NOT NULL,
+                            ""Niva""         character varying(20) NOT NULL,
+                            ""Rubrik""       character varying(120) NOT NULL,
+                            ""Text""         character varying(280) NOT NULL,
+                            ""Kalla""        character varying(80) NOT NULL,
+                            ""Omrade""       character varying(60) NOT NULL,
+                            ""Lank""         character varying(500) NOT NULL,
+                            ""VisasFranUtc"" timestamptz NOT NULL,
+                            ""VisasTillUtc"" timestamptz NOT NULL,
+                            ""AvslutadUtc""  timestamptz,
+                            ""SkapadAv""     character varying(200) NOT NULL,
+                            ""CreatedAt""    timestamptz NOT NULL,
+                            ""UpdatedAt""    timestamptz NOT NULL,
+                            CONSTRAINT ""PK_ViktigtNuMeddelanden"" PRIMARY KEY (""Id"")
+                        );
+                        CREATE INDEX IF NOT EXISTS ""IX_ViktigtNuMeddelanden_VisasFranUtc_VisasTillUtc""
+                            ON ""ViktigtNuMeddelanden"" (""VisasFranUtc"", ""VisasTillUtc"");
+
+                        INSERT INTO ""__EFMigrationsHistory"" (""MigrationId"", ""ProductVersion"")
+                        VALUES ('20261206011327_AddViktigtNu', '10.0.15')
+                        ON CONFLICT DO NOTHING;
+                    ");
+                }
             }
 
             // Rensa dubbletter av (SourceId, ExternalId) i Events INNAN det unika indexet skapas (V3-2). Gäller både

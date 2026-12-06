@@ -1,0 +1,226 @@
+namespace Samhallsinformation.Tests;
+
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using NSubstitute;
+using Samhallsinformation.Application.Aktivitetslogg;
+using Samhallsinformation.Controllers;
+using Samhallsinformation.Data;
+using Samhallsinformation.Models;
+using Xunit;
+
+public class ViktigtNuControllerTests
+{
+    private static AppDbContext NewDb() => new(new DbContextOptionsBuilder<AppDbContext>()
+        .UseInMemoryDatabase(Guid.NewGuid().ToString())
+        .Options);
+
+    private static ViktigtNuController NewController(AppDbContext db, IAktivitetsloggService? logg = null)
+    {
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("name", "Admin Testsson")], "test"));
+        return new ViktigtNuController(db, logg ?? Substitute.For<IAktivitetsloggService>())
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = user } },
+        };
+    }
+
+    private static ViktigtNuRequest Giltig(
+        string niva = "Viktigt", string? lank = "https://www.krisinformation.se/x",
+        DateTime? fran = null, DateTime? till = null) => new(
+        niva, "SE-Alert tas i bruk", "VMA kan skickas direkt till mobiler.", "MSB", null, lank!,
+        fran ?? DateTime.UtcNow.AddHours(-1), till ?? DateTime.UtcNow.AddDays(7));
+
+    private static ViktigtNuMeddelande Rad(
+        string niva, DateTime fran, DateTime till, DateTime? avslutad = null, string rubrik = "R") => new()
+    {
+        Id = Guid.NewGuid(), Niva = niva, Rubrik = rubrik, Text = "T", Kalla = "MSB",
+        Omrade = "Hela landet", Lank = "https://msb.se", VisasFranUtc = fran, VisasTillUtc = till,
+        AvslutadUtc = avslutad, SkapadAv = "x", CreatedAt = fran, UpdatedAt = fran,
+    };
+
+    private static List<JsonElement> Lista(IActionResult resultat)
+    {
+        var ok = Assert.IsType<OkObjectResult>(resultat);
+        return JsonSerializer.Deserialize<List<JsonElement>>(JsonSerializer.Serialize(ok.Value))!;
+    }
+
+    [Fact]
+    public async Task GetAktiva_FiltrerarPaTidOchAvslut_SorterarKritiskForst()
+    {
+        using var db = NewDb();
+        var nu = DateTime.UtcNow;
+        db.ViktigtNuMeddelanden.AddRange(
+            Rad("Bra att veta", nu.AddHours(-3), nu.AddDays(1), rubrik: "bra"),
+            Rad("Kritisk", nu.AddHours(-1), nu.AddDays(1), rubrik: "kritisk"),
+            Rad("Viktigt", nu.AddHours(-2), nu.AddDays(1), rubrik: "viktigt"),
+            Rad("Viktigt", nu.AddHours(1), nu.AddDays(1), rubrik: "kommande"),
+            Rad("Viktigt", nu.AddDays(-3), nu.AddHours(-1), rubrik: "slut"),
+            Rad("Viktigt", nu.AddHours(-1), nu.AddDays(1), avslutad: nu.AddMinutes(-5), rubrik: "avslutad"));
+        await db.SaveChangesAsync();
+
+        var rubriker = Lista(await NewController(db).GetAktiva()).Select(e => e.GetProperty("Rubrik").GetString()).ToList();
+
+        Assert.Equal(["kritisk", "viktigt", "bra"], rubriker);
+    }
+
+    [Fact]
+    public async Task GetAktiva_PublikDto_VisarInteVemSomSkapade()
+    {
+        using var db = NewDb();
+        db.ViktigtNuMeddelanden.Add(Rad("Viktigt", DateTime.UtcNow.AddHours(-1), DateTime.UtcNow.AddDays(1)));
+        await db.SaveChangesAsync();
+
+        var post = Assert.Single(Lista(await NewController(db).GetAktiva()));
+
+        Assert.False(post.TryGetProperty("SkapadAv", out _));
+        Assert.False(post.TryGetProperty("AvslutadUtc", out _));
+    }
+
+    [Fact]
+    public async Task Create_GiltigtMeddelande_SparasMedSkapareOchLoggas()
+    {
+        using var db = NewDb();
+        var logg = Substitute.For<IAktivitetsloggService>();
+
+        var resultat = await NewController(db, logg).Create(Giltig() with { Omrade = "  " });
+
+        Assert.IsType<OkObjectResult>(resultat);
+        var sparad = Assert.Single(db.ViktigtNuMeddelanden);
+        Assert.Equal("Admin Testsson", sparad.SkapadAv);
+        Assert.Equal("Hela landet", sparad.Omrade);
+        await logg.Received(1).LogAsync(AktörTyper.Admin, LoggTyper.Konfiguration, "Viktigt nu skapat", Arg.Any<string>());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("http://msb.se")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("https://localhost")]
+    [InlineData("https://user:pw@msb.se")]
+    [InlineData("https://msb.se/a b")]
+    [InlineData("/intern-sida")]
+    public async Task Create_UtanGiltigKallLank_Nekas(string? lank)
+    {
+        using var db = NewDb();
+
+        var resultat = await NewController(db).Create(Giltig(lank: lank));
+
+        Assert.IsType<BadRequestObjectResult>(resultat);
+        Assert.Empty(db.ViktigtNuMeddelanden);
+    }
+
+    [Fact]
+    public async Task Create_OgiltigaFalt_Nekas()
+    {
+        using var db = NewDb();
+        var c = NewController(db);
+
+        Assert.IsType<BadRequestObjectResult>(await c.Create(Giltig(niva: "Akut")));
+        Assert.IsType<BadRequestObjectResult>(await c.Create(Giltig() with { Rubrik = " " }));
+        Assert.IsType<BadRequestObjectResult>(await c.Create(Giltig() with { Text = new string('x', ViktigtNuGranser.TextMax + 1) }));
+        Assert.IsType<BadRequestObjectResult>(await c.Create(Giltig() with { Kalla = "" }));
+        Assert.IsType<BadRequestObjectResult>(await c.Create(Giltig() with { Omrade = "Narnia" }));
+        var nu = DateTime.UtcNow;
+        Assert.IsType<BadRequestObjectResult>(await c.Create(Giltig(fran: nu, till: nu)));
+        Assert.Empty(db.ViktigtNuMeddelanden);
+    }
+
+    [Fact]
+    public async Task Create_TextPaExaktMaxlangd_Godkanns()
+    {
+        using var db = NewDb();
+
+        var resultat = await NewController(db).Create(Giltig() with
+        {
+            Text = new string('x', ViktigtNuGranser.TextMax),
+            Rubrik = new string('r', ViktigtNuGranser.RubrikMax),
+            Omrade = "Västra Götalands län",
+        });
+
+        Assert.IsType<OkObjectResult>(resultat);
+    }
+
+    [Fact]
+    public async Task Create_TidUtanZon_BlirUtc()
+    {
+        using var db = NewDb();
+        var fran = DateTime.SpecifyKind(new DateTime(2026, 12, 11, 7, 0, 0), DateTimeKind.Unspecified);
+
+        await NewController(db).Create(Giltig(fran: fran, till: fran.AddDays(3)));
+
+        Assert.Equal(DateTimeKind.Utc, db.ViktigtNuMeddelanden.Single().VisasFranUtc.Kind);
+    }
+
+    [Fact]
+    public async Task Avsluta_SlutarVisasMenFinnsKvarIHistorik()
+    {
+        using var db = NewDb();
+        var rad = Rad("Viktigt", DateTime.UtcNow.AddHours(-1), DateTime.UtcNow.AddDays(1));
+        db.ViktigtNuMeddelanden.Add(rad);
+        await db.SaveChangesAsync();
+        var c = NewController(db);
+
+        Assert.IsType<OkObjectResult>(await c.Avsluta(rad.Id));
+
+        Assert.Empty(Lista(await c.GetAktiva()));
+        Assert.Single(Lista(await c.GetAllaAdmin()));
+        Assert.NotNull(db.ViktigtNuMeddelanden.Single().AvslutadUtc);
+    }
+
+    [Fact]
+    public async Task Avsluta_TvaGanger_BehallerForstaTiden()
+    {
+        using var db = NewDb();
+        var forst = DateTime.UtcNow.AddMinutes(-10);
+        var rad = Rad("Viktigt", DateTime.UtcNow.AddHours(-1), DateTime.UtcNow.AddDays(1), avslutad: forst);
+        db.ViktigtNuMeddelanden.Add(rad);
+        await db.SaveChangesAsync();
+        var logg = Substitute.For<IAktivitetsloggService>();
+
+        await NewController(db, logg).Avsluta(rad.Id);
+
+        Assert.Equal(forst, db.ViktigtNuMeddelanden.Single().AvslutadUtc);
+        await logg.DidNotReceiveWithAnyArgs().LogAsync(default!, default!, default!, default!);
+    }
+
+    [Fact]
+    public async Task Update_AvslutatMeddelande_Nekas()
+    {
+        using var db = NewDb();
+        var rad = Rad("Viktigt", DateTime.UtcNow.AddHours(-1), DateTime.UtcNow.AddDays(1), avslutad: DateTime.UtcNow);
+        db.ViktigtNuMeddelanden.Add(rad);
+        await db.SaveChangesAsync();
+
+        Assert.IsType<ConflictObjectResult>(await NewController(db).Update(rad.Id, Giltig()));
+    }
+
+    [Fact]
+    public async Task Update_GiltigAndring_Sparas()
+    {
+        using var db = NewDb();
+        var rad = Rad("Viktigt", DateTime.UtcNow.AddHours(-1), DateTime.UtcNow.AddDays(1));
+        db.ViktigtNuMeddelanden.Add(rad);
+        await db.SaveChangesAsync();
+
+        var resultat = await NewController(db).Update(rad.Id, Giltig(niva: "Kritisk") with { Rubrik = "Ny rubrik" });
+
+        Assert.IsType<OkObjectResult>(resultat);
+        var sparad = db.ViktigtNuMeddelanden.Single();
+        Assert.Equal("Kritisk", sparad.Niva);
+        Assert.Equal("Ny rubrik", sparad.Rubrik);
+    }
+
+    [Fact]
+    public async Task UpdateOchAvsluta_OkantId_Ger404()
+    {
+        using var db = NewDb();
+        var c = NewController(db);
+
+        Assert.IsType<NotFoundResult>(await c.Update(Guid.NewGuid(), Giltig()));
+        Assert.IsType<NotFoundResult>(await c.Avsluta(Guid.NewGuid()));
+    }
+}
