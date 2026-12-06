@@ -16,6 +16,9 @@ export function useKallAmnen(läge: 'publik' | 'admin' = 'publik'): Record<numbe
     queryKey: ['admin-sources'],
     queryFn: fetchAdminSources,
     enabled: läge === 'admin',
+    // Admin-listan räknar alla händelser per källa; här behövs bara ämnena.
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   })
   return useMemo(() => {
     if (läge === 'admin')

@@ -93,7 +93,7 @@ public class SourceAmneTests
     }
 
     [Fact]
-    public async Task Patch_GiltigtAmne_SparasOchLoggas()
+    public async Task UpdateSource_GiltigtAmne_SparasOchLoggas()
     {
         using var db = TestDb.Create();
         var src = AddSource(db, "Polisen");
@@ -108,7 +108,7 @@ public class SourceAmneTests
     }
 
     [Fact]
-    public async Task Patch_Amne_GallerAllaKallorMedSammaKortnamn()
+    public async Task UpdateSource_Amne_GallerAllaKallorMedSammaKortnamn()
     {
         using var db = TestDb.Create();
         var polisen = AddSource(db, "Polisen");
@@ -125,7 +125,7 @@ public class SourceAmneTests
     }
 
     [Fact]
-    public async Task Patch_SammaSomForval_SparasMenLoggasInte()
+    public async Task UpdateSource_SammaSomForval_SparasMenLoggasInte()
     {
         using var db = TestDb.Create();
         var src = AddSource(db, "Polisen");
@@ -138,7 +138,7 @@ public class SourceAmneTests
     }
 
     [Fact]
-    public async Task Patch_NyttKortnamnOchAmne_LoggarAmnetSomVisadesFore()
+    public async Task UpdateSource_NyttKortnamnOchAmne_LoggarAmnetSomVisadesFore()
     {
         using var db = TestDb.Create();
         var src = AddSource(db, "Polisen");
@@ -151,7 +151,7 @@ public class SourceAmneTests
     }
 
     [Fact]
-    public async Task Patch_NyttKortnamnUtanAmne_BehallerAmnetSomVisades()
+    public async Task UpdateSource_NyttKortnamnUtanAmne_BehallerAmnetSomVisades()
     {
         using var db = TestDb.Create();
         var src = AddSource(db, "Krisinformation");
@@ -165,19 +165,24 @@ public class SourceAmneTests
     }
 
     [Fact]
-    public async Task Create_SammaKortnamnUtanAmne_ArverGruppensAmne()
+    public async Task CreateSource_SammaKortnamnUtanAmne_ArverGruppensAmne()
     {
         using var db = TestDb.Create();
         AddSource(db, "Polisen", "Kris och beredskap");
 
-        await NewController(db).CreateSource(
+        var c = NewController(db);
+        await c.CreateSource(
             new CreateSourceRequest("Polisen Nattflöde", "Polisen", "https://x.se", null, null, SourceType.RSS));
+        foreach (var s in db.Sources) s.IsPublished = true;
+        await db.SaveChangesAsync();
 
-        Assert.All(await db.Sources.AsNoTracking().ToListAsync(), s => Assert.Equal("Kris och beredskap", s.Amne));
+        var lista = Lista(await c.GetSources());
+        Assert.Equal(2, lista.Count);
+        Assert.All(lista, e => Assert.Equal("Kris och beredskap", e.GetProperty("Amne").GetString()));
     }
 
     [Fact]
-    public async Task Create_SammaKortnamnMedAmne_GruppenFoljerMedOchLoggas()
+    public async Task CreateSource_SammaKortnamnMedAmne_GruppenFoljerMedOchLoggas()
     {
         using var db = TestDb.Create();
         AddSource(db, "Polisen");
@@ -190,7 +195,7 @@ public class SourceAmneTests
     }
 
     [Fact]
-    public async Task Patch_KortnamnTillBefintligGrupp_TarGruppensAmne()
+    public async Task UpdateSource_KortnamnTillBefintligGrupp_TarGruppensAmne()
     {
         using var db = TestDb.Create();
         AddSource(db, "Krisinformation");
@@ -205,7 +210,7 @@ public class SourceAmneTests
     }
 
     [Fact]
-    public async Task Patch_SyskonMedAnnatAmne_RattasOchLoggas()
+    public async Task UpdateSource_SyskonMedAnnatAmne_RattasOchLoggas()
     {
         using var db = TestDb.Create();
         var polisen = AddSource(db, "Polisen");
@@ -221,7 +226,21 @@ public class SourceAmneTests
     }
 
     [Fact]
-    public async Task Patch_OgiltigtAmne_NekasOchAndrarInget()
+    public async Task GetSources_GruppDarSenareKallaBarAmnet_AllaVisarGruppensAmne()
+    {
+        using var db = TestDb.Create();
+        // Som när bootstrappern döper om KEMI: gruppen har ett valt ämne på en
+        // källa och inget på den andra.
+        AddSource(db, "Kemikalieinspektionen");
+        AddSource(db, "Kemikalieinspektionen", "Kris och beredskap");
+
+        var lista = Lista(await NewController(db).GetSources());
+
+        Assert.All(lista, e => Assert.Equal("Kris och beredskap", e.GetProperty("Amne").GetString()));
+    }
+
+    [Fact]
+    public async Task UpdateSource_OgiltigtAmne_NekasOchAndrarInget()
     {
         using var db = TestDb.Create();
         var src = AddSource(db, "Polisen");
@@ -236,7 +255,7 @@ public class SourceAmneTests
     }
 
     [Fact]
-    public async Task Patch_UtanAmne_LamnarAmnetOrort()
+    public async Task UpdateSource_UtanAmne_LamnarAmnetOrort()
     {
         using var db = TestDb.Create();
         var src = AddSource(db, "Polisen", "Kommun och region");
@@ -247,7 +266,7 @@ public class SourceAmneTests
     }
 
     [Fact]
-    public async Task Create_OgiltigtAmne_Nekas()
+    public async Task CreateSource_OgiltigtAmne_Nekas()
     {
         using var db = TestDb.Create();
 

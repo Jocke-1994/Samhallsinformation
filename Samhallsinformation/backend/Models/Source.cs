@@ -55,6 +55,21 @@ public static class Amnen
         ["KEMI"] = "Livsmedel och produkter",
     };
 
+    // Källor med samma kortnamn visas som en källa och delar ämne. Gruppens
+    // ämne avgörs vid läsning: det först valda (lägst id) eller förvalet. Då
+    // stämmer det även när en källa läggs till eller döps om utanför
+    // Källhantering (t.ex. vid start).
+    public static Dictionary<string, string> PerKortnamn(IEnumerable<Source> kallor) =>
+        kallor.GroupBy(s => s.ShortName, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => GruppensAmne(g), StringComparer.Ordinal);
+
+    public static string GruppensAmne(IEnumerable<Source> grupp)
+    {
+        var lista = grupp.OrderBy(s => s.Id).ToList();
+        return Effektivt(lista.Select(s => s.Amne).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a)),
+            lista.Select(s => s.ShortName).FirstOrDefault());
+    }
+
     public static string Effektivt(string? amne, string? kortnamn) =>
         !string.IsNullOrWhiteSpace(amne) ? amne
         : kortnamn != null && Forval.TryGetValue(kortnamn.Trim(), out var forval) ? forval

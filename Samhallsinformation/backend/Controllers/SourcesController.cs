@@ -36,11 +36,13 @@ public class SourcesController : ControllerBase
         // Publik DTO — bara det frontend läser (sidomeny, Mina källor, onboarding).
         // Aldrig LastFetchError/LastFetchedAt/Url/BaseUrl/Type/IsPublished utåt;
         // de finns kvar i /api/admin/sources.
-        var sources = await _db.Sources
+        // Alla källor läses för ämnet: en opublicerad källa i samma grupp kan
+        // vara den som bär gruppens valda ämne.
+        var alla = await _db.Sources.AsNoTracking().ToListAsync();
+        var amnen = Amnen.PerKortnamn(alla);
+        return Ok(alla
             .Where(s => s.IsPublished)
-            .Select(s => new PublicSourceDto(s.Id, s.Name, s.ShortName, s.IsActive, s.Amne))
-            .ToListAsync();
-        return Ok(sources.Select(s => s with { Amne = Amnen.Effektivt(s.Amne, s.ShortName) }));
+            .Select(s => new PublicSourceDto(s.Id, s.Name, s.ShortName, s.IsActive, amnen[s.ShortName])));
     }
 
     // De fasta ämnena i menyns ordning. Listan finns bara här; frontend hämtar
@@ -53,6 +55,7 @@ public class SourcesController : ControllerBase
     public async Task<IActionResult> GetAdminSources()
     {
         var sources = await _db.Sources.ToListAsync();
+        var gruppAmnen = Amnen.PerKortnamn(sources);
 
         var counts = await _db.Events
             .GroupBy(e => e.SourceId)
@@ -69,7 +72,7 @@ public class SourcesController : ControllerBase
             s.Category,
             // Valt ämne (null = inget valt) och det som faktiskt visas.
             s.Amne,
-            EffektivtAmne = Amnen.Effektivt(s.Amne, s.ShortName),
+            EffektivtAmne = gruppAmnen[s.ShortName],
             s.Type,
             s.IsActive,
             s.IsPublished,
@@ -91,7 +94,8 @@ public class SourcesController : ControllerBase
         // Utan valt ämne ärver den nya källan gruppens; med valt ämne följer
         // gruppen med.
         var grupp = await _db.Sources.Where(s => s.ShortName == req.ShortName).ToListAsync();
-        var andradeSyskon = req.Amne == null ? [] : SattAmne(grupp, req.Amne);
+        var andradeSyskon = req.Amne == null || grupp.Count == 0
+            ? [] : SattAmne(grupp, req.Amne, Amnen.GruppensAmne(grupp));
         var source = new Source
         {
             Name = req.Name,
@@ -99,7 +103,8 @@ public class SourcesController : ControllerBase
             BaseUrl = req.BaseUrl,
             Url = req.Url,
             Category = req.Category,
-            Amne = req.Amne ?? grupp.Select(s => s.Amne).FirstOrDefault(a => a != null),
+            // Utan valt ämne gäller gruppens (avgörs vid läsning, se Amnen.PerKortnamn).
+            Amne = req.Amne,
             Type = req.Type,
             IsActive = false,
             IsPublished = false,
@@ -110,7 +115,7 @@ public class SourcesController : ControllerBase
         await _aktivitetslogg.LogAsync(
             AktörTyper.Admin, LoggTyper.Konfiguration,
             $"Källa skapad — {source.Name}",
-            $"{source.ShortName}, typ {source.Type}, ämne {Amnen.Effektivt(source.Amne, source.ShortName)}"
+            $"{source.ShortName}, typ {source.Type}, ämne {Amnen.GruppensAmne(grupp.Append(source))}"
                 + (andradeSyskon.Count > 0 ? $" (även {string.Join(", ", andradeSyskon)})" : ""));
         return Ok(source);
     }
@@ -125,7 +130,8 @@ public class SourcesController : ControllerBase
 
         // Ämnet som visas innan något ändras: förvalet beror på kortnamnet,
         // som kan bytas i samma anrop.
-        var amneFore = Amnen.Effektivt(source.Amne, source.ShortName);
+        var gruppFore = await _db.Sources.Where(s => s.ShortName == source.ShortName).ToListAsync();
+        var amneFore = Amnen.GruppensAmne(gruppFore);
 
         var ändringar = new List<string>();
         if (req.Name != null && req.Name != source.Name) { ändringar.Add($"Namn: {source.Name} → {req.Name}"); source.Name = req.Name; }
@@ -137,10 +143,9 @@ public class SourcesController : ControllerBase
                 .ToListAsync();
             // Går källan in i en befintlig grupp tar den gruppens ämne. Annars
             // låses ämnet som visades, så att förvalet inte tyst byter det.
-            if (nyGrupp.Count > 0) source.Amne = nyGrupp.Select(s => s.Amne).FirstOrDefault(a => a != null);
-            else source.Amne ??= amneFore;
+            source.Amne = nyGrupp.Count > 0 ? Amnen.GruppensAmne(nyGrupp) : amneFore;
             source.ShortName = req.ShortName;
-            var amneEfter = Amnen.Effektivt(source.Amne, source.ShortName);
+            var amneEfter = source.Amne;
             if (req.Amne == null && amneEfter != amneFore)
                 ändringar.Add($"Ämne: {amneFore} → {amneEfter} (samma som övriga {req.ShortName})");
         }
@@ -155,7 +160,7 @@ public class SourcesController : ControllerBase
                 .Where(s => s.ShortName == source.ShortName && s.Id != source.Id)
                 .ToListAsync();
             source.Amne = req.Amne;
-            var andrade = SattAmne(syskon, req.Amne);
+            var andrade = SattAmne(syskon, req.Amne, amneFore);
             if (req.Amne != amneFore || andrade.Count > 0)
                 ändringar.Add($"Ämne: {amneFore} → {req.Amne}"
                     + (andrade.Count > 0 ? $" (även {string.Join(", ", andrade)})" : ""));
@@ -171,16 +176,12 @@ public class SourcesController : ControllerBase
         return Ok(source);
     }
 
-    // Sätter ämnet på källorna och ger namnen på dem vars visade ämne ändrades.
-    private static List<string> SattAmne(IEnumerable<Source> kallor, string amne)
+    // Sätter ämnet på gruppens källor. Ger deras namn om gruppens visade ämne
+    // ändras (då ändras det för alla), annars en tom lista.
+    private static List<string> SattAmne(IReadOnlyCollection<Source> kallor, string amne, string visatFore)
     {
-        var andrade = new List<string>();
-        foreach (var k in kallor)
-        {
-            if (Amnen.Effektivt(k.Amne, k.ShortName) != amne) andrade.Add(k.Name);
-            k.Amne = amne;
-        }
-        return andrade;
+        foreach (var k in kallor) k.Amne = amne;
+        return visatFore == amne ? [] : kallor.Select(k => k.Name).ToList();
     }
 
     private const string OgiltigtAmne = "Ämnet måste vara ett av de fasta ämnena.";
