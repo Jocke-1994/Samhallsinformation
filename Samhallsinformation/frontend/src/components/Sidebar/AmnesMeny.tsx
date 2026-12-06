@@ -6,7 +6,13 @@ import { fetchUserSources } from '../../api/userSources'
 import { useAnvandare } from '../../hooks/useAnvandare'
 import { anvandarKallorNyckel } from '../../lib/queryNycklar'
 import type { Source } from '../../types'
-import { flyttaInomDelmangd, grupperaPerAmne, gruppensAmne, matcharSok } from '../../lib/amnesMeny'
+import {
+  flyttaInomDelmangd,
+  foljerGrupp,
+  grupperaPerAmne,
+  gruppensAmne,
+  matcharSok,
+} from '../../lib/amnesMeny'
 import SourceButton from './SourceButton'
 import SortableSourceButton from './SortableSourceButton'
 import {
@@ -81,7 +87,12 @@ export default function AmnesMeny({
   const minaKallor = useMemo(() => {
     if (!isLoggedIn) return []
     const tillagda = new Set(prefs.filter((p) => p.isActive).map((p) => p.sourceId))
-    return ordning.filter((k) => sourceGroups.get(k)?.some((s) => tillagda.has(s.id)))
+    return ordning.filter((k) =>
+      foljerGrupp(
+        (sourceGroups.get(k) ?? []).map((s) => s.id),
+        tillagda,
+      ),
+    )
   }, [isLoggedIn, prefs, ordning, sourceGroups])
 
   // Med en eller ingen källa finns inget att sortera (och ingen knapp att stänga med).

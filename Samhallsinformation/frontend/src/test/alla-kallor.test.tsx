@@ -8,8 +8,12 @@ import type { UserSourcePref } from '../api/userSources'
 // Skiva 4: sidan Alla källor och Följ (flaggan alla_kallor).
 
 const flaggor: Record<string, boolean> = { alla_kallor: true }
+const flaggLage = { laddat: true }
 const auth = { isLoggedIn: false, email: null as string | null }
-vi.mock('../context/FeatureFlagsContext', () => ({ useFlags: () => flaggor }))
+vi.mock('../context/FeatureFlagsContext', () => ({
+  useFlags: () => flaggor,
+  useFlaggLäge: () => ({ läge: {}, laddat: flaggLage.laddat }),
+}))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../components/Sidebar/Sidebar', () => ({ default: () => null }))
 vi.mock('../components/common/MobilTopBar', () => ({ default: () => null }))
@@ -55,6 +59,7 @@ const pref = (sourceId: number, isActive: boolean): UserSourcePref => ({
 
 beforeEach(() => {
   flaggor.alla_kallor = true
+  flaggLage.laddat = true
   auth.isLoggedIn = false
   auth.email = null
   vi.mocked(fetchUserSources).mockReset().mockResolvedValue([])
@@ -66,6 +71,13 @@ describe('Alla källor', () => {
     flaggor.alla_kallor = false
     rendera()
     expect(screen.getByText('Sidan finns inte')).toBeInTheDocument()
+  })
+
+  it('medan flaggorna hämtas visas inte sidan finns inte', () => {
+    flaggor.alla_kallor = false
+    flaggLage.laddat = false
+    rendera()
+    expect(screen.queryByText('Sidan finns inte')).toBeNull()
   })
 
   it('visar aktiva källor per ämne i ämnesordning, en per kortnamn', async () => {
@@ -122,18 +134,23 @@ describe('Alla källor', () => {
       [1, true],
       [2, true],
     ])
-    expect(await screen.findByRole('button', { name: 'Sluta följa Polisen' })).toHaveTextContent(
-      'Följer ✓',
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Följ Polisen' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
     )
+    expect(screen.getByRole('button', { name: 'Följ Polisen' })).toHaveTextContent('Följer ✓')
     expect(screen.getByText('Du följer').textContent).toContain('1')
   })
 
-  it('inloggad: Följer → Sluta följa sparar isActive = false', async () => {
+  it('inloggad: Följer → sluta följa sparar isActive = false', async () => {
     auth.isLoggedIn = true
     auth.email = 'a@b.se'
     vi.mocked(fetchUserSources).mockResolvedValue([pref(3, true)])
     rendera()
-    await userEvent.click(await screen.findByRole('button', { name: 'Sluta följa SMHI' }))
+    const knapp = await screen.findByRole('button', { name: 'Följ SMHI', pressed: true })
+    await userEvent.click(knapp)
     await waitFor(() => expect(saveUserSources).toHaveBeenCalledTimes(1))
     expect(vi.mocked(saveUserSources).mock.calls[0][0]).toEqual([
       { sourceId: 3, isActive: false, sortOrder: 0 },
@@ -145,17 +162,79 @@ describe('Alla källor', () => {
     auth.email = 'a@b.se'
     vi.mocked(fetchUserSources).mockResolvedValue([pref(3, true)])
     rendera()
-    await screen.findByRole('button', { name: 'Sluta följa SMHI' })
+    await screen.findByRole('button', { name: 'Följ SMHI', pressed: true })
     await userEvent.click(screen.getByRole('checkbox', { name: 'Bara de jag följer' }))
     expect(screen.getByText('SMHI')).toBeInTheDocument()
     expect(screen.queryByText('MSB')).toBeNull()
   })
 
-  it('en grupp där bara en del följs räknas som inte följd', async () => {
+  it('en grupp där en del följs räknas som följd, som i menyn', async () => {
     auth.isLoggedIn = true
     auth.email = 'a@b.se'
     vi.mocked(fetchUserSources).mockResolvedValue([pref(1, true)])
     rendera()
-    expect(await screen.findByRole('button', { name: 'Följ Polisen' })).toBeInTheDocument()
+    const knapp = await screen.findByRole('button', { name: 'Följ Polisen', pressed: true })
+    await userEvent.click(knapp)
+    await waitFor(() => expect(saveUserSources).toHaveBeenCalledTimes(1))
+    expect(
+      vi.mocked(saveUserSources).mock.calls[0][0].map((u) => [u.sourceId, u.isActive]),
+    ).toEqual([
+      [1, false],
+      [2, false],
+    ])
+  })
+
+  it('inloggad: innan valen hämtats sparar Följ ingenting', async () => {
+    auth.isLoggedIn = true
+    auth.email = 'a@b.se'
+    vi.mocked(fetchUserSources).mockReturnValue(new Promise(() => {}))
+    rendera()
+    const knapp = await screen.findByRole('button', { name: 'Följ SMHI' })
+    expect(knapp).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(knapp)
+    expect(saveUserSources).not.toHaveBeenCalled()
+    expect(screen.queryByText('Du följer')).toBeNull()
+  })
+
+  it('inloggad: kan valen inte hämtas visas ett fel och Följ sparar inget', async () => {
+    auth.isLoggedIn = true
+    auth.email = 'a@b.se'
+    vi.mocked(fetchUserSources).mockRejectedValue(new Error('nere'))
+    rendera()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Kunde inte hämta vilka källor/)
+    await userEvent.click(screen.getByRole('button', { name: 'Följ SMHI' }))
+    expect(saveUserSources).not.toHaveBeenCalled()
+  })
+
+  it('ny följd källa hamnar sist i ordningen', async () => {
+    auth.isLoggedIn = true
+    auth.email = 'a@b.se'
+    vi.mocked(fetchUserSources).mockResolvedValue([
+      { ...pref(3, true), sortOrder: 0 },
+      { ...pref(9, false), sortOrder: 7 },
+    ])
+    rendera()
+    await screen.findByRole('button', { name: 'Följ SMHI', pressed: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Följ MSB' }))
+    await waitFor(() => expect(saveUserSources).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(saveUserSources).mock.calls[0][0]).toEqual([
+      { sourceId: 4, isActive: true, sortOrder: 8 },
+    ])
+  })
+
+  it('inloggningsrutan: fokus stannar i rutan, Esc stänger och fokus går tillbaka', async () => {
+    rendera()
+    const folj = await screen.findByRole('button', { name: 'Följ SMHI' })
+    await userEvent.click(folj)
+    const ruta = screen.getByRole('dialog', { name: 'Följ SMHI' })
+    expect(within(ruta).getByRole('link', { name: 'Logga in' })).toHaveFocus()
+    await userEvent.tab()
+    await userEvent.tab()
+    expect(within(ruta).getByRole('button', { name: 'Inte nu' })).toHaveFocus()
+    await userEvent.tab()
+    expect(within(ruta).getByRole('link', { name: 'Logga in' })).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(folj).toHaveFocus()
   })
 })

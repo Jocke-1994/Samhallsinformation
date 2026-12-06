@@ -9,6 +9,7 @@ import {
 import { useAuth } from '../context/AuthContext'
 import { anvandarKallorNyckel } from '../lib/queryNycklar'
 import { useAnvandare } from './useAnvandare'
+import { foljerGrupp } from '../lib/amnesMeny'
 
 // Följ/sluta följa källor (sidan Alla källor, skiva 4). Samma sparade val som
 // Mina källor i profilen: en följd källa är en rad med isActive = true, och
@@ -19,7 +20,11 @@ export function useFoljKallor() {
   const nyckel = anvandarKallorNyckel(anvandare)
   const queryClient = useQueryClient()
 
-  const { data: prefs = [] } = useQuery({
+  const {
+    data: prefs = [],
+    isPending: valenLaddar,
+    isError: valenFel,
+  } = useQuery({
     queryKey: nyckel,
     queryFn: fetchUserSources,
     enabled: isLoggedIn,
@@ -52,14 +57,20 @@ export function useFoljKallor() {
     },
   })
 
-  /** Följer användaren alla källor i gruppen? */
+  /** Följer användaren gruppen? (se foljerGrupp) */
   function foljer(ids: number[]): boolean {
-    return ids.length > 0 && ids.every((id) => foljda.has(id))
+    return foljerGrupp(ids, foljda)
   }
 
+  // Valen måste vara hämtade innan något sparas: annars skulle en redan följd
+  // källa få en ny sortOrder (och hoppa i ordningen i Mina källor).
+  const redo = isLoggedIn && !valenLaddar && !valenFel
+
   function sattFoljer(ids: number[], folj: boolean) {
-    if (mutation.isPending || ids.length === 0) return
-    let nasta = foljda.size
+    if (!redo || mutation.isPending || ids.length === 0) return
+    // En ny källa hamnar sist: efter det högsta sortOrder som finns, inte efter
+    // antalet följda (ordningen numrerar även källor som inte följs).
+    let nasta = prefs.reduce((max, p) => Math.max(max, p.sortOrder + 1), 0)
     const uppdateringar: SourcePrefUpdate[] = ids.map((sourceId) => {
       const befintlig = prefs.find((p) => p.sourceId === sourceId)
       return {
@@ -74,8 +85,9 @@ export function useFoljKallor() {
   return {
     foljer,
     sattFoljer,
-    antalFoljda: foljda.size,
-    foljda,
+    redo,
+    valenLaddar: isLoggedIn && valenLaddar,
+    valenFel: isLoggedIn && valenFel,
     sparar: mutation.isPending,
     fel: mutation.isError,
   }

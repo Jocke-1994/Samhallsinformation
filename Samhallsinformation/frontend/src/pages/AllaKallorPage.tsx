@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useSwipeable } from 'react-swipeable'
@@ -7,7 +7,7 @@ import MobilTopBar from '../components/common/MobilTopBar'
 import NotFoundPage from './NotFoundPage'
 import { fetchAmnen, fetchSources } from '../api/sources'
 import { useAuth } from '../context/AuthContext'
-import { useFlags } from '../context/FeatureFlagsContext'
+import { useFlaggLäge, useFlags } from '../context/FeatureFlagsContext'
 import { useFoljKallor } from '../hooks/useFoljKallor'
 import { grupperaPerAmne, matcharSok } from '../lib/amnesMeny'
 import type { Source } from '../types'
@@ -18,7 +18,10 @@ import type { Source } from '../types'
 
 export default function AllaKallorPage() {
   const flaggor = useFlags()
-  if (!flaggor.alla_kallor) return <NotFoundPage />
+  const { laddat } = useFlaggLäge()
+  // Vänta på flaggorna: annars blinkar "sidan finns inte" förbi för den som
+  // öppnar en delad länk i en ny flik, innan flaggan hunnit hämtas.
+  if (!flaggor.alla_kallor) return laddat ? <NotFoundPage /> : null
   return <AllaKallor />
 }
 
@@ -29,7 +32,9 @@ function AllaKallor() {
   const [valtAmne, setValtAmne] = useState<string | null>(null)
   const [baraFoljda, setBaraFoljda] = useState(false)
   const [loggaInFor, setLoggaInFor] = useState<string | null>(null)
-  const { foljer, sattFoljer, sparar, fel } = useFoljKallor()
+  const { foljer, sattFoljer, redo, valenLaddar, valenFel, sparar, fel } = useFoljKallor()
+  // Följ-knappen som öppnade inloggningsrutan får tillbaka fokus när den stängs.
+  const foljKnapp = useRef<HTMLElement | null>(null)
 
   const swipeHandlers = useSwipeable({
     onSwipedRight: (e) => {
@@ -69,17 +74,18 @@ function AllaKallor() {
     .map(({ amne, kortnamn }) => ({
       amne,
       kortnamn: kortnamn.filter(
-        (k) =>
-          matcharSok(k, grupper.get(k)!, sok) && (!baraFoljda || !isLoggedIn || foljer(ids(k))),
+        (k) => matcharSok(k, grupper.get(k)!, sok) && (!baraFoljda || !redo || foljer(ids(k))),
       ),
     }))
     .filter(({ kortnamn }) => kortnamn.length > 0)
 
-  function tryckFolj(kortnamn: string) {
+  function tryckFolj(kortnamn: string, knapp: HTMLElement) {
     if (!isLoggedIn) {
+      foljKnapp.current = knapp
       setLoggaInFor(kortnamn)
       return
     }
+    if (!redo || sparar) return
     sattFoljer(ids(kortnamn), !foljer(ids(kortnamn)))
   }
 
@@ -122,7 +128,7 @@ function AllaKallor() {
                     : 'Logga in för att följa källor i Mitt flöde.'}
                 </p>
               </div>
-              {isLoggedIn && (
+              {redo && (
                 <p className="text-sm text-slate-600 dark:text-slate-300">
                   Du följer <strong>{antalFoljda}</strong>
                 </p>
@@ -150,7 +156,7 @@ function AllaKallor() {
                   className="flex-1 min-w-0 bg-transparent text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-500 outline-none"
                 />
               </label>
-              {isLoggedIn && (
+              {redo && (
                 <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                   <input
                     type="checkbox"
@@ -192,12 +198,14 @@ function AllaKallor() {
 
         <div className="px-4 md:px-10 py-6">
           <div className="max-w-5xl mx-auto flex flex-col gap-7">
-            {fel && (
+            {(fel || valenFel) && (
               <p
                 role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                className="rounded-xl border border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-300"
               >
-                Kunde inte spara. Försök igen.
+                {valenFel
+                  ? 'Kunde inte hämta vilka källor du följer, så Följ är avstängt. Ladda om sidan för att försöka igen.'
+                  : 'Kunde inte spara ändringen. Försök igen.'}
               </p>
             )}
             {isError ? (
@@ -208,7 +216,7 @@ function AllaKallor() {
               <p className="text-sm text-slate-600 dark:text-slate-300">Hämtar källor…</p>
             ) : synliga.length === 0 ? (
               <p className="text-sm text-slate-600 dark:text-slate-300">
-                {baraFoljda && isLoggedIn && antalFoljda === 0
+                {baraFoljda && redo && antalFoljda === 0
                   ? 'Du följer inga källor än.'
                   : 'Inga källor matchar.'}
               </p>
@@ -224,7 +232,9 @@ function AllaKallor() {
                   <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                     {kortnamn.map((k) => {
                       const grupp = grupper.get(k)!
-                      const f = isLoggedIn && foljer(ids(k))
+                      const f = redo && foljer(ids(k))
+                      // Inloggad men valen inte hämtade: knappen syns men gör inget än.
+                      const lasd = isLoggedIn && (!redo || sparar)
                       const flöden = grupp.map((s) => s.name).filter((n) => n !== k)
                       return (
                         <li
@@ -243,17 +253,17 @@ function AllaKallor() {
                           </div>
                           <button
                             type="button"
-                            onClick={() => tryckFolj(k)}
-                            disabled={sparar}
+                            onClick={(e) => tryckFolj(k, e.currentTarget)}
+                            aria-disabled={lasd || undefined}
                             aria-pressed={isLoggedIn ? f : undefined}
-                            aria-label={f ? `Sluta följa ${k}` : `Följ ${k}`}
-                            className={`shrink-0 min-h-9 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-60 ${
+                            aria-label={`Följ ${k}`}
+                            className={`shrink-0 min-h-9 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors aria-disabled:opacity-60 aria-disabled:cursor-wait ${
                               f
                                 ? 'border-violet-300 bg-violet-50 text-violet-700 dark:bg-violet-900/40 dark:text-violet-200 dark:border-violet-700'
                                 : 'border-slate-300 bg-white text-slate-700 hover:border-violet-400 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-600'
                             }`}
                           >
-                            {f ? 'Följer ✓' : '+ Följ'}
+                            {valenLaddar ? '…' : f ? 'Följer ✓' : '+ Följ'}
                           </button>
                         </li>
                       )
@@ -265,27 +275,75 @@ function AllaKallor() {
           </div>
         </div>
       </main>
-      {loggaInFor && <LoggaInDialog kortnamn={loggaInFor} onStang={() => setLoggaInFor(null)} />}
+      {loggaInFor && (
+        <LoggaInDialog
+          kortnamn={loggaInFor}
+          aterFokus={foljKnapp}
+          onStang={() => setLoggaInFor(null)}
+        />
+      )}
     </div>
   )
 }
 
-function LoggaInDialog({ kortnamn, onStang }: { kortnamn: string; onStang: () => void }) {
+function LoggaInDialog({
+  kortnamn,
+  aterFokus,
+  onStang,
+}: {
+  kortnamn: string
+  aterFokus: RefObject<HTMLElement | null>
+  onStang: () => void
+}) {
   const rubrikId = useId()
+  const ruta = useRef<HTMLDivElement>(null)
   const forsta = useRef<HTMLAnchorElement>(null)
+  // Senaste onStang i en ref, så effekten nedan bara körs när rutan öppnas och
+  // fokus inte rycks tillbaka till Logga in när sidan ritas om.
+  const stang = useRef(onStang)
   useEffect(() => {
+    stang.current = onStang
+  })
+
+  useEffect(() => {
+    const knapp = aterFokus.current
     forsta.current?.focus()
-    const tangent = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onStang()
+    function tangent(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        stang.current()
+        return
+      }
+      if (e.key !== 'Tab' || !ruta.current) return
+      // Fokusfälla: Tab cirkulerar mellan rutans länkar och knapp.
+      const fokuserbara = [...ruta.current.querySelectorAll<HTMLElement>('a[href], button')]
+      const forstaEl = fokuserbara[0]
+      const sistaEl = fokuserbara[fokuserbara.length - 1]
+      const aktivt = document.activeElement as HTMLElement | null
+      if (!aktivt || !ruta.current.contains(aktivt)) {
+        e.preventDefault()
+        forstaEl?.focus()
+      } else if (e.shiftKey && aktivt === forstaEl) {
+        e.preventDefault()
+        sistaEl?.focus()
+      } else if (!e.shiftKey && aktivt === sistaEl) {
+        e.preventDefault()
+        forstaEl?.focus()
+      }
     }
-    window.addEventListener('keydown', tangent)
-    return () => window.removeEventListener('keydown', tangent)
-  }, [onStang])
+    document.addEventListener('keydown', tangent, true)
+    return () => {
+      document.removeEventListener('keydown', tangent, true)
+      knapp?.focus()
+    }
+  }, [aterFokus])
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-slate-900/45" onClick={onStang} aria-hidden="true" />
       <div
+        ref={ruta}
         role="dialog"
         aria-modal="true"
         aria-labelledby={rubrikId}
