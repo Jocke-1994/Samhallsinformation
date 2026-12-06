@@ -107,7 +107,7 @@ export const FLAG_GRUPPER: FlagGrupp[] = [
       },
       {
         key: 'viktigt_nu',
-        label: 'Viktigt nu',
+        label: 'Just nu',
         beskrivning:
           'Meddelanden från myndigheter fästa överst i flödet. Kritisk visas som ett rött fält som inte går att dölja.',
         defaultAktiv: false,

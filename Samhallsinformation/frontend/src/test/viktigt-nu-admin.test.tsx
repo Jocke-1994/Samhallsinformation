@@ -57,7 +57,7 @@ beforeEach(() => {
   avsluta.mockReset()
 })
 
-describe('Adminpanelen Viktigt nu', () => {
+describe('Adminpanelen Just nu', () => {
   it('delar upp i Aktiva, Kommande och Historik', async () => {
     hämtaAlla.mockResolvedValue([
       rad('aktiv', -TIMME, TIMME),

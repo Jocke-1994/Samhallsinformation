@@ -136,7 +136,7 @@ function Ark({
             id={rubrikId}
             className="flex-1 text-xs font-bold tracking-wider uppercase text-amber-700 dark:text-amber-300"
           >
-            Viktigt nu
+            Just nu
           </h2>
           <button
             ref={stängRef}
@@ -168,7 +168,7 @@ function Ark({
 // Listan är redan sorterad med det viktigaste först.
 const MAX_PA_DATOR = 3
 
-// "Viktigt nu" överst i flödet: meddelanden från myndigheter (inte Kritisk,
+// "Just nu" överst i flödet: meddelanden från myndigheter (inte Kritisk,
 // som ligger i det röda fältet). Dator: listan direkt under rubriken. Mobil:
 // en rad ovanför rubriken som öppnar listan i ett ark, så flödet inte trycks
 // ner. Flödet anropar useViktigtNu en gång och skickar ner samma data till
@@ -197,13 +197,13 @@ export default function ViktigtNuSektion({
           type="button"
           onClick={() => setArkÖppet(true)}
           aria-haspopup="dialog"
-          aria-label={`Viktigt nu, ${antalText}. Öppna`}
+          aria-label={`Just nu, ${antalText}. Öppna`}
           className="md:hidden w-full min-h-12 flex items-center gap-2.5 px-4 py-2.5 text-left bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-900 shrink-0"
         >
           <Ikon className="text-amber-700 dark:text-amber-300 shrink-0" />
           <span className="flex-1 min-w-0">
             <span className="block text-[11px] font-bold tracking-wider uppercase text-amber-700 dark:text-amber-300">
-              Viktigt nu · {antal}
+              Just nu · {antal}
             </span>
             <span className="block text-[13px] font-semibold text-slate-900 dark:text-white truncate">
               {övriga[0].rubrik}
@@ -222,14 +222,14 @@ export default function ViktigtNuSektion({
 
   return (
     <section
-      aria-label="Viktigt nu"
+      aria-label="Just nu"
       className="max-md:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-10 py-4 shrink-0"
     >
       <div className="max-w-3xl mx-auto flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <Ikon className="text-violet-700 dark:text-violet-300" />
           <h2 className="text-xs font-bold tracking-wider uppercase text-violet-700 dark:text-violet-300">
-            Viktigt nu
+            Just nu
           </h2>
           <span className="text-xs text-slate-500 dark:text-slate-400">
             · {antalText} från myndigheter

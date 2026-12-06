@@ -155,7 +155,7 @@ public class ViktigtNuControllerTests
         var sparad = Assert.Single(db.ViktigtNuMeddelanden);
         Assert.Equal("Admin Testsson", sparad.SkapadAv);
         Assert.Equal("Hela landet", sparad.Omrade);
-        await logg.Received(1).LogAsync(AktörTyper.Admin, LoggTyper.Konfiguration, "Viktigt nu skapat", Arg.Any<string>());
+        await logg.Received(1).LogAsync(AktörTyper.Admin, LoggTyper.Konfiguration, "Just nu skapat", Arg.Any<string>());
     }
 
     [Theory]

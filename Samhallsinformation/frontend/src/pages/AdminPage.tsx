@@ -39,7 +39,7 @@ const SECTION_LABELS: Record<AdminSection, string> = {
   oversikt: 'Översikt',
   kallor: 'Källhantering',
   sandlada: 'Sandlåda',
-  'viktigt-nu': 'Viktigt nu',
+  'viktigt-nu': 'Just nu',
   uppdateringar: 'Uppdateringar',
   faq: 'FAQ-hantering',
   anvandare: 'Användarhantering',

@@ -11,7 +11,7 @@ using Samhallsinformation.Data;
 using Samhallsinformation.Models;
 using Samhallsinformation.Services;
 
-// "Viktigt nu": meddelanden från myndigheter som fästs överst i flödet.
+// "Just nu": meddelanden från myndigheter som fästs överst i flödet.
 // Publik läsning (bara pågående meddelanden), admin-styrd skrivning.
 // Meddelanden tas aldrig bort, de avslutas, så att Historik visar vad som
 // visats och när.
@@ -84,7 +84,7 @@ public class ViktigtNuController : ControllerBase
         _db.ViktigtNuMeddelanden.Add(meddelande);
         await _db.SaveChangesAsync();
         await _aktivitetslogg.LogAsync(
-            AktörTyper.Admin, LoggTyper.Konfiguration, "Viktigt nu skapat", LoggDetalj(meddelande));
+            AktörTyper.Admin, LoggTyper.Konfiguration, "Just nu skapat", LoggDetalj(meddelande));
         return Ok(AdminDto(meddelande));
     }
 
@@ -107,7 +107,7 @@ public class ViktigtNuController : ControllerBase
         Tillampa(meddelande, req, nu);
         await _db.SaveChangesAsync();
         await _aktivitetslogg.LogAsync(
-            AktörTyper.Admin, LoggTyper.Konfiguration, "Viktigt nu redigerat", LoggDetalj(meddelande));
+            AktörTyper.Admin, LoggTyper.Konfiguration, "Just nu redigerat", LoggDetalj(meddelande));
         return Ok(AdminDto(meddelande));
     }
 
@@ -127,7 +127,7 @@ public class ViktigtNuController : ControllerBase
             meddelande.UpdatedAt = nu;
             await _db.SaveChangesAsync();
             await _aktivitetslogg.LogAsync(
-                AktörTyper.Admin, LoggTyper.Konfiguration, "Viktigt nu avslutat", LoggDetalj(meddelande));
+                AktörTyper.Admin, LoggTyper.Konfiguration, "Just nu avslutat", LoggDetalj(meddelande));
         }
         return Ok(AdminDto(meddelande));
     }
