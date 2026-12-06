@@ -5,6 +5,7 @@ import { useNavigate, useLocation, Link } from 'react-router'
 import { fetchSources } from '../../api/sources'
 import SourceButton from './SourceButton'
 import SortableSourceButton from './SortableSourceButton'
+import AmnesMeny from './AmnesMeny'
 import { FeedbackModal } from '../Feedback/FeedbackButton'
 import type { Source } from '../../types'
 import { useAuth, type SystemRoll } from '../../context/AuthContext'
@@ -153,7 +154,7 @@ export default function Sidebar({
       />
       <nav
         className={`
-      flex flex-col w-56 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700 px-3 py-5 shrink-0
+      flex flex-col ${flaggor.meny_amnen ? 'w-64' : 'w-56'} bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700 px-3 py-5 shrink-0
       fixed inset-y-0 left-0 z-50 transition-transform duration-200
       md:static md:translate-x-0 md:z-auto
       ${isOpen ? 'translate-x-0' : '-translate-x-full'}
@@ -349,7 +350,7 @@ export default function Sidebar({
           {/* Källor — en knapp per myndighet oavsett antal feeds */}
           <div className="flex items-center justify-between px-3 py-3">
             <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Källor</p>
-            {isLoggedIn && (
+            {isLoggedIn && !flaggor.meny_amnen && (
               <button
                 onClick={() => setSorteraAktiv((v) => !v)}
                 title={sorteraAktiv ? 'Stäng sortering' : 'Sortera källor'}
@@ -395,7 +396,19 @@ export default function Sidebar({
               />
             )}
             <div className="border-t border-slate-100 dark:border-slate-800 my-1" />
-            {isLoggedIn ? (
+            {flaggor.meny_amnen ? (
+              <AmnesMeny
+                sourceGroups={sourceGroups}
+                ordning={orderedNames}
+                isLoggedIn={isLoggedIn}
+                aktivKalla={isProfilePage ? null : selectedShortName}
+                onValjKalla={(shortName) => {
+                  navigate('/', { state: { shortName } })
+                  onSelectSource(shortName)
+                  onClose()
+                }}
+              />
+            ) : isLoggedIn ? (
               <DndContext
                 sensors={sensors}
                 collisionDetection={closestCenter}
