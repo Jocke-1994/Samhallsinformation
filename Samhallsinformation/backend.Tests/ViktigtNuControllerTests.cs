@@ -125,6 +125,10 @@ public class ViktigtNuControllerTests
     // Apostrofer räknas inte som citattecken.
     [InlineData("’Gå inomhus.’", "’Gå inomhus.’")]
     [InlineData("'90-talets regler gäller enligt Lars'", "'90-talets regler gäller enligt Lars'")]
+    [InlineData("‘90-talets regler gäller enligt Lars’", "‘90-talets regler gäller enligt Lars’")]
+    // ? och ! efter citatet flyttas inte in.
+    [InlineData("”Skolorna är stängda”?", "”Skolorna är stängda”?")]
+    [InlineData("\u200B”Gå inomhus.”\u200E", "Gå inomhus.")]
     // Andra citattecken inuti: det yttre paret hör till källans text.
     [InlineData("»Gå inomhus« och «stäng»", "»Gå inomhus« och «stäng»")]
     // Olika skiljetecken före och efter: inget tas bort.
@@ -132,7 +136,7 @@ public class ViktigtNuControllerTests
     [InlineData("\uFEFF \uFEFF”Gå inomhus.”", "Gå inomhus.")]
     [InlineData("»Gå inomhus och stäng fönster»", "Gå inomhus och stäng fönster")]
     [InlineData("“Gå inomhus.“", "Gå inomhus.")]
-    [InlineData("‚Gå inomhus.‘", "Gå inomhus.")]
+    [InlineData("‚Gå inomhus.‘", "‚Gå inomhus.‘")]
     [InlineData("”Gå inomhus och stäng fönster”.", "Gå inomhus och stäng fönster.")]
     [InlineData("”Gå inomhus.”.", "Gå inomhus.")]
     [InlineData("\uFEFF”Gå inomhus.”", "Gå inomhus.")]

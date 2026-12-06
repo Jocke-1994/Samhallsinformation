@@ -124,7 +124,7 @@ describe('lib/viktigtNu', () => {
     expect(utanCitattecken('«Gå inomhus.»')).toBe('Gå inomhus.')
     expect(utanCitattecken('»Gå inomhus»')).toBe('Gå inomhus')
     expect(utanCitattecken('“Gå inomhus.“')).toBe('Gå inomhus.')
-    expect(utanCitattecken('‚Gå inomhus.‘')).toBe('Gå inomhus.')
+    expect(utanCitattecken('\u200B”Gå inomhus.”\u200E')).toBe('Gå inomhus.')
     expect(utanCitattecken('”Gå inomhus och stäng fönster”.')).toBe('Gå inomhus och stäng fönster.')
     expect(utanCitattecken('”Gå inomhus.”.')).toBe('Gå inomhus.')
   })
@@ -132,7 +132,7 @@ describe('lib/viktigtNu', () => {
   it('använder »…» runt citatet när källans text har egna ”…”', () => {
     expect(citat('Läget är ”allvarligt”')).toBe('»Läget är ”allvarligt”»')
     expect(citat('Läget är ”allvarligt”, se »Krisinformation»')).toBe(
-      '”Läget är ”allvarligt”, se »Krisinformation»”',
+      '„Läget är ”allvarligt”, se »Krisinformation»“',
     )
     expect(citat('Gå inomhus.')).toBe('”Gå inomhus.”')
   })
@@ -144,6 +144,8 @@ describe('lib/viktigtNu', () => {
       '"A" och "B"',
       "'90-talets regler gäller.",
       "'90-talets regler gäller enligt Lars'",
+      '‘90-talets regler gäller enligt Lars’',
+      '”Skolorna är stängda”?',
       '’Gå inomhus.’',
       '»Gå inomhus« och «stäng»',
       '”Varning, gå inomhus.”!',

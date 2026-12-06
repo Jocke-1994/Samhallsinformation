@@ -75,25 +75,25 @@ const CITAT_PAR: [string, string][] = [
   ['\u00AB', '\u00BB'],
   ['\u00BB', '\u00AB'],
   ['\u00BB', '\u00BB'],
-  ['\u2018', '\u2019'],
-  ['\u201A', '\u2018'],
   ['\u2039', '\u203A'],
 ]
-const ANDRA_CITATTECKEN = /["\u201D\u201C\u201E\u00AB\u00BB\u2018\u201A\u2039\u203A]/
+const ANDRA_CITATTECKEN = /["\u201D\u201C\u201E\u00AB\u00BB\u2039\u203A]/
 const SKILJETECKEN = '.!?'
-// Samma som backend: blanktecken (även NEL, U+0085) och BOM i båda ändar.
-const trimma = (s: string) => s.replace(/^[\s\u0085]+|[\s\u0085]+$/g, '')
+// Samma som backend: blanktecken (även NEL, U+0085), BOM och osynliga tecken
+// som följer med vid kopiering från webb och PDF, i båda ändar.
+const trimma = (s: string) =>
+  s.replace(/^[\s\u0085\u200B-\u200F\u2060\u00AD]+|[\s\u0085\u200B-\u200F\u2060\u00AD]+$/g, '')
 
 export function utanCitattecken(text: string): string {
   let t = trimma(text)
   while (t.length >= 2) {
-    // Ett skiljetecken direkt efter det stängande citattecknet ("”Gå inomhus”.")
-    // flyttas in, så att citatet blir helt.
+    // En punkt direkt efter det stängande citattecknet ("”Gå inomhus”.") flyttas
+    // in, så att citatet blir helt. ? och ! flyttas inte: de kan ändra vad källan sade.
     let efter = ''
     let kropp = t
     if (
       kropp.length >= 3 &&
-      SKILJETECKEN.includes(kropp.at(-1)!) &&
+      kropp.at(-1) === '.' &&
       CITAT_PAR.some(([, stäng]) => kropp.at(-2) === stäng)
     ) {
       efter = kropp.at(-1)!
@@ -113,11 +113,18 @@ export function utanCitattecken(text: string): string {
   return t
 }
 
-// Innehåller källans text egna ”…” används »…» runt citatet, så att det syns
-// var citatet börjar och slutar (om texten inte redan har »).
+// Citattecknen runt texten väljs så att de inte finns i källans text, så att
+// det syns var citatet börjar och slutar: ”…”, annars »…«, annars „…“.
+const OMSLUTANDE: [string, string][] = [
+  ['\u201D', '\u201D'],
+  ['\u00BB', '\u00BB'],
+  ['\u201E', '\u201C'],
+]
 export function citat(text: string): string {
   const t = utanCitattecken(text)
-  return t.includes('\u201D') && !t.includes('\u00BB') ? `\u00BB${t}\u00BB` : `\u201D${t}\u201D`
+  const [öppna, stäng] =
+    OMSLUTANDE.find(([ö, s]) => !t.includes(ö) && !t.includes(s)) ?? OMSLUTANDE[0]
+  return `${öppna}${t}${stäng}`
 }
 
 // Ett dolt meddelande kopplas till id + senaste ändring: ändrar admin texten

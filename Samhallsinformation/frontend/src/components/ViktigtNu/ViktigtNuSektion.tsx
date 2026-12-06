@@ -36,7 +36,12 @@ export function Kort({ m, onDölj }: { m: ViktigtNuMeddelande; onDölj?: (id: st
       <div className="flex-1 min-w-0">
         <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{m.rubrik}</h3>
         <p className="mt-0.5 text-[13px] leading-snug text-slate-600 dark:text-slate-300">
-          {citat(m.text)}
+          {m.text ? (
+            citat(m.text)
+          ) : (
+            // Bara i admins förhandsvisning: publicerade meddelanden har alltid text.
+            <span className="italic text-slate-400">Text från källan</span>
+          )}
         </p>
         <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
           {m.kalla}

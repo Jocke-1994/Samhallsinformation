@@ -182,27 +182,31 @@ public class ViktigtNuController : ControllerBase
 
     // Par av öppnande och stängande citattecken. Bara ett par som omsluter hela
     // texten tas bort, och bara om inga andra citattecken finns inuti: då hör
-    // de till källans text och ska stå kvar (ordagrant citat). Apostrofer (' ’)
-    // räknas inte, de är vanliga i löptext ("'90-talets", "Lars'").
+    // de till källans text och ska stå kvar (ordagrant citat). Enkla citattecken
+    // (' ‘ ’ ‚) räknas inte: de används också som apostrofer ("‘90-talets", "Lars’").
     private static readonly (char Oppna, char Stang)[] CitatPar =
     [
         ('"', '"'), ('\u201D', '\u201D'), ('\u201C', '\u201D'), ('\u201C', '\u201C'),
         ('\u201E', '\u201C'), ('\u201E', '\u201D'),
         ('\u00AB', '\u00BB'), ('\u00BB', '\u00AB'), ('\u00BB', '\u00BB'),
-        ('\u2018', '\u2019'), ('\u201A', '\u2018'), ('\u2039', '\u203A'),
+        ('\u2039', '\u203A'),
     ];
 
     // Tecken som inte får finnas inuti för att det yttre paret ska tas bort.
-    private const string AndraCitattecken = "\"\u201D\u201C\u201E\u00AB\u00BB\u2018\u201A\u2039\u203A";
+    private const string AndraCitattecken = "\"\u201D\u201C\u201E\u00AB\u00BB\u2039\u203A";
+
+    // Osynliga tecken som följer med vid kopiering från webb och PDF.
+    private static readonly char[] Osynliga =
+        ['\uFEFF', '\u200B', '\u200C', '\u200D', '\u200E', '\u200F', '\u2060', '\u00AD'];
 
     private const string Skiljetecken = ".!?";
 
-    // Samma som frontendens trimma(): blanktecken och BOM (U+FEFF) i båda ändar.
+    // Samma som frontendens trimma(): blanktecken och osynliga tecken i båda ändar.
     private static string Trimma(string s)
     {
         while (true)
         {
-            var n = s.Trim().Trim('\uFEFF');
+            var n = s.Trim().Trim(Osynliga);
             if (n == s) return n;
             s = n;
         }
@@ -213,11 +217,12 @@ public class ViktigtNuController : ControllerBase
         var t = Trimma(text ?? "");
         while (t.Length >= 2)
         {
-            // Ett skiljetecken direkt efter det stängande citattecknet
-            // ("”Gå inomhus”.") flyttas in, så att citatet blir helt.
+            // En punkt direkt efter det stängande citattecknet ("”Gå inomhus”.")
+            // flyttas in, så att citatet blir helt. ? och ! flyttas inte: de kan
+            // ändra vad källan sade.
             var efter = '\0';
             var kropp = t;
-            if (kropp.Length >= 3 && Skiljetecken.Contains(kropp[^1]) && CitatPar.Any(p => kropp[^2] == p.Stang))
+            if (kropp.Length >= 3 && kropp[^1] == '.' && CitatPar.Any(p => kropp[^2] == p.Stang))
             {
                 efter = kropp[^1];
                 kropp = kropp[..^1];
