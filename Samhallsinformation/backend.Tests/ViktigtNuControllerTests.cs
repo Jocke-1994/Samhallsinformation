@@ -35,11 +35,21 @@ public class ViktigtNuControllerTests
 
     private static ViktigtNuMeddelande Rad(
         string niva, DateTime fran, DateTime till, DateTime? avslutad = null, string rubrik = "R") => new()
-    {
-        Id = Guid.NewGuid(), Niva = niva, Rubrik = rubrik, Text = "T", Kalla = "MSB",
-        Omrade = "Hela landet", Lank = "https://msb.se", VisasFranUtc = fran, VisasTillUtc = till,
-        AvslutadUtc = avslutad, SkapadAv = "x", CreatedAt = fran, UpdatedAt = fran,
-    };
+        {
+            Id = Guid.NewGuid(),
+            Niva = niva,
+            Rubrik = rubrik,
+            Text = "T",
+            Kalla = "MSB",
+            Omrade = "Hela landet",
+            Lank = "https://msb.se",
+            VisasFranUtc = fran,
+            VisasTillUtc = till,
+            AvslutadUtc = avslutad,
+            SkapadAv = "x",
+            CreatedAt = fran,
+            UpdatedAt = fran,
+        };
 
     private static List<JsonElement> Lista(IActionResult resultat)
     {

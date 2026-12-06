@@ -23,6 +23,7 @@ import NotFoundPage from './pages/NotFoundPage'
 import ErrorBoundary from './components/common/ErrorBoundary'
 import EmailVerificationBanner from './components/common/EmailVerificationBanner'
 import Banderoll from './components/common/Banderoll'
+import KritiskLarm from './components/ViktigtNu/KritiskLarm'
 import VadArNytt from './components/common/VadArNytt'
 import { fetchSources } from './api/sources'
 import { useAuth } from './context/AuthContext'
@@ -157,6 +158,7 @@ export default function App() {
   return (
     <div className="h-dvh flex flex-col">
       <div className="flex flex-col shrink-0">
+        <KritiskLarm />
         <MaintenanceBanners />
         <EmailVerificationBanner />
       </div>

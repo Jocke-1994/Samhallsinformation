@@ -10,6 +10,7 @@ export type AdminSection =
   | 'oversikt'
   | 'kallor'
   | 'sandlada'
+  | 'viktigt-nu'
   | 'uppdateringar'
   | 'faq'
   | 'anvandare'
@@ -29,6 +30,7 @@ export const ADMIN_NAV: { key: AdminSection; label: string; ikon: string; roller
     { key: 'oversikt', label: 'Översikt', ikon: '🏠', roller: ['Admin'] },
     { key: 'kallor', label: 'Källhantering', ikon: '📡', roller: ['Admin'] },
     { key: 'sandlada', label: 'Sandlåda', ikon: '🧪', roller: ['Admin'] },
+    { key: 'viktigt-nu', label: 'Viktigt nu', ikon: '📢', roller: ['Admin'] },
     { key: 'uppdateringar', label: 'Uppdateringar', ikon: '📝', roller: ['Admin'] },
     { key: 'faq', label: 'FAQ-hantering', ikon: '❓', roller: ['Admin'] },
     { key: 'anvandare', label: 'Användare', ikon: '👥', roller: ['Admin', 'Support'] },
