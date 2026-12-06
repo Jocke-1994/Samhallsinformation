@@ -24,7 +24,8 @@ hamta_version() {
       curl -s --max-time 15 "$BACKEND/api/health" | jq -r '.version // empty' 2>/dev/null || true
       ;;
     frontend)
-      curl -s --max-time 15 -o sida.html "$FRONTEND/" || true
+      # Bara en hel sida ersätter sida.html, så att nästa steg aldrig läser en avbruten.
+      if curl -sf --max-time 15 -o sida.tmp "$FRONTEND/"; then mv sida.tmp sida.html; else rm -f sida.tmp sida.html; fi
       grep -o '<meta name="si-version" content="[^"]*"' sida.html 2>/dev/null | head -n1 | cut -d'"' -f4 || true
       ;;
   esac

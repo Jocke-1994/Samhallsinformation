@@ -4,8 +4,8 @@ using System.Threading.RateLimiting;
 
 /// <summary>
 /// Rate limit-policy för <c>GET /api/health</c>: 60 anrop/minut per klient-IP. Endpointen är
-/// anonym och varje anrop tar en databasanslutning ur poolen, så utan tak kan vem som helst
-/// konkurrera med ingestorn och riktiga besökare om anslutningarna. Kontrollen efter deploy
+/// anonym och varje anrop gör en liten databasfråga (med en anslutning ur poolen), så utan
+/// tak kan vem som helst konkurrera med ingestorn och riktiga besökare om anslutningarna. Kontrollen efter deploy
 /// frågar högst var 10:e sekund. Partitionen är per IP (IPv6 normaliserat till /64 via
 /// <see cref="ClientIpPartition"/>).
 /// </summary>

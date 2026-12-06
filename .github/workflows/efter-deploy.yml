@@ -68,6 +68,7 @@ jobs:
           set -u
           fel=0
           kolla() { # sökväg, jq-uttryck som ska vara sant
+            rm -f svar.json
             kod=$(curl -s -o svar.json -w '%{http_code}' --max-time 20 "$BACKEND$1" || true)
             if [ "$kod" != "200" ] || ! jq -e "$2" svar.json >/dev/null 2>&1; then
               echo "::error::$1 gav $kod."

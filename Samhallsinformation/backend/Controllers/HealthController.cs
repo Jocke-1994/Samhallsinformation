@@ -3,6 +3,7 @@ namespace Samhallsinformation.Controllers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using Samhallsinformation.Application.RateLimiting;
 using Samhallsinformation.Data;
 
@@ -40,12 +41,14 @@ public class HealthController : ControllerBase
         if (string.IsNullOrWhiteSpace(version))
             version = OkandVersion;
 
+        // En liten fråga i stället för CanConnectAsync: Npgsql öppnar då en ny
+        // anslutning utanför poolen varje gång, medan en vanlig fråga lånar en
+        // ur poolen. Den visar dessutom att tabellerna går att läsa.
         bool dbOk;
         try
         {
-            dbOk = await _db.Database.CanConnectAsync(ct);
-            if (!dbOk)
-                _logger.LogWarning("Hälsokoll: databasen svarar inte.");
+            await _db.Sources.AnyAsync(ct);
+            dbOk = true;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

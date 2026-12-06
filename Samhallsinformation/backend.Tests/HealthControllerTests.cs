@@ -26,7 +26,7 @@ public class HealthControllerTests
         .UseInMemoryDatabase(Guid.NewGuid().ToString())
         .Options);
 
-    // En SQLite-fil i en mapp som inte finns, öppnad skrivskyddat: CanConnectAsync svarar false.
+    // En SQLite-fil i en mapp som inte finns, öppnad skrivskyddat: frågan kastar ett undantag.
     private static AppDbContext TrasigDb() => new(new DbContextOptionsBuilder<AppDbContext>()
         .UseSqlite($"Data Source={Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "saknas.db")};Mode=ReadOnly")
         .Options);
@@ -83,7 +83,7 @@ public class HealthControllerTests
     }
 
     [Fact]
-    public async Task GetHealth_DatabasenSvararFalse_Ger503()
+    public async Task GetHealth_DatabasenGarInteAttOppna_Ger503()
     {
         using var db = TrasigDb();
 
