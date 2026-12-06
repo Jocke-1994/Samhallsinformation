@@ -43,7 +43,9 @@ public class HealthController : ControllerBase
 
         // En liten fråga i stället för CanConnectAsync: Npgsql öppnar då en ny
         // anslutning utanför poolen varje gång, medan en vanlig fråga lånar en
-        // ur poolen. Den visar dessutom att tabellerna går att läsa.
+        // ur poolen. Den visar dessutom att Sources-tabellen går att läsa. Är
+        // poolen full väntar frågan (Npgsql: högst 15 s) och svarar sedan 503;
+        // kontrollen efter deploy frågar igen var 10:e sekund.
         bool dbOk;
         try
         {
@@ -56,7 +58,7 @@ public class HealthController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Hälsokoll: anslutningen till databasen misslyckades.");
+            _logger.LogWarning(ex, "Hälsokoll: databasfrågan misslyckades.");
             dbOk = false;
         }
 

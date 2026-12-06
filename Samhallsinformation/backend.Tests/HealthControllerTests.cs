@@ -75,7 +75,7 @@ public class HealthControllerTests
     [Fact]
     public async Task GetHealth_AvbrytsAvKlienten_KastarVidare()
     {
-        using var db = TrasigDb();
+        using var db = InMemoryDb();
         using var avbryt = new CancellationTokenSource();
         avbryt.Cancel();
 
