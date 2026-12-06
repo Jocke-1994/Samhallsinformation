@@ -19,7 +19,8 @@ public class Source
 }
 
 // De fasta ämnena som källor sorteras under (beslut 2026-12-05). Listan finns
-// bara här; frontend hämtar den från GET /api/sources/amnen.
+// bara här; frontend hämtar den från GET /api/sources/amnen. (Mockläget i
+// frontend/src/api/sources.ts har en kopia, MOCK_AMNEN: uppdatera den också.)
 public static class Amnen
 {
     // Skrivskyddad: listan styr både menyns ordning och valideringen.

@@ -311,7 +311,13 @@ export function beräknaKällDelta(
     delta.category = utkast.kategori
   // Jämför med det sparade ämnet: att välja förvalet som visas sparar det
   // (och rättar övriga källor med samma kortnamn).
-  if (utkast.amne !== undefined && utkast.amne !== aktuell.valtAmne) delta.amne = utkast.amne
+  // Även när valet är källans eget sparade ämne men gruppen visar ett annat
+  // (äldre data där gruppens källor skiljer sig): då ska valet skickas.
+  if (
+    utkast.amne !== undefined &&
+    (utkast.amne !== aktuell.valtAmne || utkast.amne !== aktuell.amne)
+  )
+    delta.amne = utkast.amne
   if (utkast.publicerad !== undefined && utkast.publicerad !== aktuell.publicerad)
     delta.isPublished = utkast.publicerad
   return delta
@@ -346,6 +352,7 @@ export default function Kallhantering() {
     queryKey: ['amnen'],
     queryFn: fetchAmnen,
     staleTime: Infinity,
+    retry: 1,
   })
   // Flödet, sidomenyn och Mina källor läser ['sources']: en ändrad källa (t.ex.
   // nytt ämne eller namn) ska synas där utan omladdning.

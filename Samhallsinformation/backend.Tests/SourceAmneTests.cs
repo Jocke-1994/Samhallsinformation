@@ -293,6 +293,31 @@ public class SourceAmneTests
     }
 
     [Fact]
+    public async Task DeleteSource_GruppMedOlikaSparadeAmnen_KvarvarandeVisarSammaSomFore()
+    {
+        using var db = TestDb.Create();
+        // Som efter KEMI-bytet vid start: två sparade ämnen i samma grupp.
+        var a = AddSource(db, "Kemikalieinspektionen", "Livsmedel och produkter");
+        var b = AddSource(db, "Kemikalieinspektionen", "Kris och beredskap");
+
+        await NewController(db).DeleteSource(a.Id);
+
+        Assert.Equal("Livsmedel och produkter", (await db.Sources.AsNoTracking().SingleAsync(s => s.Id == b.Id)).Amne);
+    }
+
+    [Fact]
+    public async Task UpdateSource_KallaLamnarGruppMedOlikaAmnen_KvarvarandeVisarSammaSomFore()
+    {
+        using var db = TestDb.Create();
+        var a = AddSource(db, "Kemikalieinspektionen", "Livsmedel och produkter");
+        var b = AddSource(db, "Kemikalieinspektionen", "Kris och beredskap");
+
+        await NewController(db).UpdateSource(a.Id, new UpdateSourceRequest(null, "KEMI2", null, null, null, null));
+
+        Assert.Equal("Livsmedel och produkter", (await db.Sources.AsNoTracking().SingleAsync(s => s.Id == b.Id)).Amne);
+    }
+
+    [Fact]
     public async Task GetAdminAmnen_AllaKallor_GerAmnePerId()
     {
         using var db = TestDb.Create();

@@ -201,11 +201,12 @@ public class SourcesController : ControllerBase
         return visatFore == amne ? [] : kallor.Select(k => k.Name).ToList();
     }
 
-    // Sparar ämnet på källor som inte har något sparat, så att de behåller det
-    // de visar när gruppen ändras.
+    // Sparar ämnet som gruppen visar på alla dess källor. Då kan ett äldre,
+    // avvikande sparat ämne (t.ex. efter ett namnbyte vid start) inte ta över
+    // när gruppen ändras. Det visade ämnet ändras inte, så inget loggas.
     private static void LasAmne(IEnumerable<Source> kallor, string amne)
     {
-        foreach (var k in kallor) k.Amne ??= amne;
+        foreach (var k in kallor) k.Amne = amne;
     }
 
     private const string OgiltigtAmne = "Ämnet måste vara ett av de fasta ämnena.";
@@ -281,16 +282,17 @@ public class SourcesController : ControllerBase
             return BadRequest(new { error = "Dedikerade källor kan inaktiveras men inte raderas — sätt dem som inaktiva i stället." });
 
         // Övriga källor i gruppen behåller ämnet de visade, även om det var den
-        // här källan som bar det.
+        // här källan som bar det. Sparas först när borttagningen lyckats.
         var grupp = await _db.Sources.Where(s => s.ShortName == source.ShortName).ToListAsync();
-        if (grupp.Count > 1)
-        {
-            LasAmne(grupp.Where(s => s.Id != id), Amnen.GruppensAmne(grupp));
-            await _db.SaveChangesAsync();
-        }
+        var gruppensAmne = Amnen.GruppensAmne(grupp);
 
         var namn = source.Name;
         var r = await SourceDeletion.DeleteAsync(_db, id);
+        // DeleteAsync tömmer change trackern, så uppdateringen skrivs direkt.
+        var kvarIds = grupp.Where(s => s.Id != id).Select(s => s.Id).ToList();
+        if (kvarIds.Count > 0)
+            await _db.Sources.Where(s => kvarIds.Contains(s.Id))
+                .ExecuteUpdateAsync(u => u.SetProperty(s => s.Amne, gruppensAmne));
         await _aktivitetslogg.LogAsync(
             AktörTyper.Admin, LoggTyper.Konfiguration,
             $"Källa borttagen — {namn}",

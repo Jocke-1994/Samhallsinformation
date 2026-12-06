@@ -211,6 +211,13 @@ describe('beräknaKällDelta', () => {
     })
   })
 
+  it('skickar källans eget ämne när gruppen visar ett annat', () => {
+    const avvikande = { ...aktuell, amne: 'Polis och rätt', valtAmne: 'Myndighetsnyheter' }
+    expect(beräknaKällDelta(avvikande, { amne: 'Myndighetsnyheter' })).toEqual({
+      amne: 'Myndighetsnyheter',
+    })
+  })
+
   it('sparar förvalet som visas när inget ämne är sparat', () => {
     const utanVal = { ...aktuell, valtAmne: null }
     expect(beräknaKällDelta(utanVal, { amne: 'Myndighetsnyheter' })).toEqual({
