@@ -73,6 +73,6 @@ public static class Amnen
 
     public static string Effektivt(string? amne, string? kortnamn) =>
         !string.IsNullOrWhiteSpace(amne) ? amne
-        : kortnamn != null && Forval.TryGetValue(kortnamn.Trim(), out var forval) ? forval
+        : kortnamn != null && Forval.TryGetValue(kortnamn, out var forval) ? forval
         : Standard;
 }

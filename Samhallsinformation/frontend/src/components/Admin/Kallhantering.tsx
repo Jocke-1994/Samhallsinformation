@@ -356,10 +356,14 @@ export default function Kallhantering() {
   })
   // Flödet, sidomenyn och Mina källor läser ['sources']: en ändrad källa (t.ex.
   // nytt ämne eller namn) ska synas där utan omladdning.
+  // Returnerar löftet: mutationen räknas som pågående tills listan hämtats om,
+  // så att t.ex. Aktivera inte går att klicka två gånger på den gamla listan.
   function uppdateraKällor() {
-    queryClient.invalidateQueries({ queryKey: ['admin-sources'] })
-    queryClient.invalidateQueries({ queryKey: ['sources'] })
-    queryClient.invalidateQueries({ queryKey: ['admin-amnen'] })
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['admin-sources'] }),
+      queryClient.invalidateQueries({ queryKey: ['sources'] }),
+      queryClient.invalidateQueries({ queryKey: ['admin-amnen'] }),
+    ])
   }
 
   const createMutation = useMutation({

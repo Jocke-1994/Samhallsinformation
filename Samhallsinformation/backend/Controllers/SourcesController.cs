@@ -38,7 +38,7 @@ public class SourcesController : ControllerBase
         // de finns kvar i /api/admin/sources.
         // Alla källor läses för ämnet: en opublicerad källa i samma grupp kan
         // vara den som bär gruppens valda ämne.
-        var alla = await _db.Sources.AsNoTracking().ToListAsync();
+        var alla = await LasForAmnen();
         var amnen = Amnen.PerKortnamn(alla);
         return Ok(alla
             .Where(s => s.IsPublished)
@@ -56,7 +56,7 @@ public class SourcesController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> GetAdminAmnen()
     {
-        var alla = await _db.Sources.AsNoTracking().ToListAsync();
+        var alla = await LasForAmnen();
         var amnen = Amnen.PerKortnamn(alla);
         return Ok(alla.ToDictionary(s => s.Id, s => amnen[s.ShortName]));
     }
@@ -180,7 +180,8 @@ public class SourcesController : ControllerBase
             var andrade = SattAmne(syskon, req.Amne, syskonVisadeFore);
             if (req.Amne != amneFore || andrade.Count > 0)
                 ändringar.Add($"Ämne: {amneFore} → {req.Amne}"
-                    + (andrade.Count > 0 ? $" (även {string.Join(", ", andrade)})" : ""));
+                    + (andrade.Count > 0
+                        ? $" (även {string.Join(", ", andrade)}, som visade {syskonVisadeFore})" : ""));
         }
         if (req.IsActive.HasValue && req.IsActive.Value != source.IsActive) { ändringar.Add($"Aktiv: {source.IsActive} → {req.IsActive.Value}"); source.IsActive = req.IsActive.Value; }
         if (req.IsPublished.HasValue && req.IsPublished.Value != source.IsPublished) { ändringar.Add($"Publicerad: {source.IsPublished} → {req.IsPublished.Value}"); source.IsPublished = req.IsPublished.Value; }
@@ -200,6 +201,21 @@ public class SourcesController : ControllerBase
         foreach (var k in kallor) k.Amne = amne;
         return visatFore == amne ? [] : kallor.Select(k => k.Name).ToList();
     }
+
+    // Bara kolumnerna som behövs för ämnen och den publika listan (anropas på
+    // varje sidladdning, även för opublicerade källor i sandlådan).
+    private Task<List<Source>> LasForAmnen() =>
+        _db.Sources.AsNoTracking()
+            .Select(s => new Source
+            {
+                Id = s.Id,
+                Name = s.Name,
+                ShortName = s.ShortName,
+                IsActive = s.IsActive,
+                IsPublished = s.IsPublished,
+                Amne = s.Amne,
+            })
+            .ToListAsync();
 
     // Sparar ämnet som gruppen visar på alla dess källor. Då kan ett äldre,
     // avvikande sparat ämne (t.ex. efter ett namnbyte vid start) inte ta över
@@ -282,17 +298,17 @@ public class SourcesController : ControllerBase
             return BadRequest(new { error = "Dedikerade källor kan inaktiveras men inte raderas — sätt dem som inaktiva i stället." });
 
         // Övriga källor i gruppen behåller ämnet de visade, även om det var den
-        // här källan som bar det. Sparas först när borttagningen lyckats.
-        var grupp = await _db.Sources.Where(s => s.ShortName == source.ShortName).ToListAsync();
+        // här källan som bar det. Skrivs före borttagningen: det visade ämnet
+        // ändras inte av det, så det gör inget om borttagningen sedan misslyckas.
+        var grupp = await _db.Sources.AsNoTracking().Where(s => s.ShortName == source.ShortName).ToListAsync();
         var gruppensAmne = Amnen.GruppensAmne(grupp);
-
-        var namn = source.Name;
-        var r = await SourceDeletion.DeleteAsync(_db, id);
-        // DeleteAsync tömmer change trackern, så uppdateringen skrivs direkt.
         var kvarIds = grupp.Where(s => s.Id != id).Select(s => s.Id).ToList();
         if (kvarIds.Count > 0)
             await _db.Sources.Where(s => kvarIds.Contains(s.Id))
                 .ExecuteUpdateAsync(u => u.SetProperty(s => s.Amne, gruppensAmne));
+
+        var namn = source.Name;
+        var r = await SourceDeletion.DeleteAsync(_db, id);
         await _aktivitetslogg.LogAsync(
             AktörTyper.Admin, LoggTyper.Konfiguration,
             $"Källa borttagen — {namn}",

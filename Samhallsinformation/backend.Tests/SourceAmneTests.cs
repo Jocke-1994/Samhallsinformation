@@ -222,7 +222,7 @@ public class SourceAmneTests
             new UpdateSourceRequest(null, null, null, null, null, null, "Polis och rätt"));
 
         Assert.Equal("Polis och rätt", (await db.Sources.AsNoTracking().SingleAsync(s => s.Id == syskon.Id)).Amne);
-        Assert.Contains("(även Polisen Efterlysningar)", (await db.AdminActivityLogs.SingleAsync()).Detalj);
+        Assert.Contains("(även Polisen Efterlysningar, som visade ", (await db.AdminActivityLogs.SingleAsync()).Detalj);
     }
 
     [Fact]
@@ -277,7 +277,7 @@ public class SourceAmneTests
             new UpdateSourceRequest(null, "Polisen", null, null, null, null, "Väder och natur"));
 
         Assert.Equal("Väder och natur", (await db.Sources.AsNoTracking().SingleAsync(x => x.Id == b.Id)).Amne);
-        Assert.Contains("(även Polisen B)", (await db.AdminActivityLogs.SingleAsync()).Detalj);
+        Assert.Contains("(även Polisen B, som visade Polis och rätt)", (await db.AdminActivityLogs.SingleAsync()).Detalj);
     }
 
     [Fact]
