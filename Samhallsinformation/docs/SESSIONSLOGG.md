@@ -9,6 +9,24 @@ inte historik. Sessioner 1–28 arkiverades hit redan 2026-09-12, sessioner
 
 ---
 
+### Session 65 — 2026-12-06
+**What was done:**
+- **Skiva 3, meny med ämnen (PR #783):** sidomenyn visar källorna under utfällbara ämnen med sökning, och inloggade ser Mina källor överst med sortering (även med tangentbord, också i gamla menyn). Bakom `meny_amnen`. Två granskningsrundor
+- **Skiva 4, Alla källor och Följ (PR #784):** ny sida `/kallor` med alla källor per ämne, sökning, ämnesfilter och Bara de jag följer. Inloggade följer med samma val som Mina källor; besökare får en ruta om att logga in. Bakom `alla_kallor`. Två granskningsrundor
+- **Lanseringsnot för fredag 2026-12-11** i Obsidian (`1. Översikt/Rapporter/SI/Lansering fredag 2026-12-11.md`): uppdateringstext (version 1.2), de fyra flaggorna och checklista. Ägaren schemalägger och slår på själv
+- Frontend 690 gröna tester
+
+**Problem och lösningar:**
+- `git pull` på main misslyckas tyst i skript när arbetskatalogen har en ändrad fil (pull med rebase). **Stasha eller committa först**, och kontrollera `origin/main` efteråt
+- Heredocs i Git Bash tappar backslash i inbäddad kod. Skriv skript med Write-verktyget i stället
+- Skärmbilder för godkännande ska skickas precis före frågan, inte tidigt (sparat som minne)
+
+**Next session:**
+- Före fredag: kolla att inga testmeddelanden är aktiva i Just nu, prova de fyra flaggorna som endast admin på telefonen (särskilt sidledssvep i ämnesraden på `/kallor`), schemalägg uppdateringen
+- Valfritt: ett Prova själv-mål som leder till `/kallor`
+
+---
+
 ### Session 64 — 2026-11-16
 **What was done:**
 - **Granskning av opublicerade källor:** besvarat var man ser händelserna per källa innan publicering. **Sandlåda** visar händelser från aktiva, opublicerade källor som samma `NewsItem`-kort som besökarna ser. **Händelsesök** filtrerar på vilken källa som helst. Ingen ny kod
