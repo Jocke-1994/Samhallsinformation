@@ -137,7 +137,7 @@ public class ViktigtNuController : ControllerBase
         // UpdatedAt är "senaste innehållsändring": den ingår i nyckeln för dolda
         // meddelanden hos besökare, så att ändrad text visas igen. Bara nya
         // tider ska inte ta fram ett meddelande som någon dolt.
-        var nyttInnehall = m.Niva != req.Niva || m.Rubrik != req.Rubrik || m.Text != req.Text
+        var nyttInnehall = m.Niva != req.Niva || m.Rubrik != req.Rubrik || UtanCitattecken(m.Text) != req.Text
             || m.Kalla != req.Kalla || m.Omrade != req.Omrade || m.Lank != req.Lank;
         m.Niva = req.Niva;
         m.Rubrik = req.Rubrik;
@@ -155,7 +155,7 @@ public class ViktigtNuController : ControllerBase
     {
         Niva = (req.Niva ?? "").Trim(),
         Rubrik = (req.Rubrik ?? "").Trim(),
-        Text = (req.Text ?? "").Trim(),
+        Text = UtanCitattecken(req.Text),
         Kalla = (req.Kalla ?? "").Trim(),
         Omrade = string.IsNullOrWhiteSpace(req.Omrade) ? ViktigtNuGranser.HelaLandet : req.Omrade.Trim(),
         Lank = (req.Lank ?? "").Trim(),
@@ -178,6 +178,52 @@ public class ViktigtNuController : ControllerBase
         if (!ArKallLank(req.Lank)) return "Länk till källan krävs (https://…).";
         if (req.VisasTillUtc <= req.VisasFranUtc) return "Visas till måste vara efter Visas från.";
         return null;
+    }
+
+    // Par av öppnande och stängande citattecken. Bara ett par som omsluter hela
+    // texten tas bort, och bara om inga andra citattecken finns inuti: då hör
+    // de till källans text och ska stå kvar (ordagrant citat). Enkla citattecken
+    // (' ‘ ’ ‚) räknas inte: de används också som apostrofer ("‘90-talets", "Lars’").
+    private static readonly (char Oppna, char Stang)[] CitatPar =
+    [
+        ('"', '"'), ('\u201D', '\u201D'), ('\u201C', '\u201D'), ('\u201C', '\u201C'),
+        ('\u201E', '\u201C'), ('\u201E', '\u201D'),
+        ('\u00AB', '\u00BB'), ('\u00BB', '\u00AB'), ('\u00BB', '\u00BB'),
+        ('\u2039', '\u203A'), ('\u203A', '\u203A'), ('\u0022', '\u201D'), ('\u201D', '\u0022'),
+    ];
+
+    // Tecken som inte får finnas inuti för att det yttre paret ska tas bort.
+    private const string AndraCitattecken = "\"\u201D\u201C\u201E\u00AB\u00BB\u2039\u203A";
+
+    // Osynliga tecken som följer med vid kopiering från webb och PDF.
+    private static readonly char[] Osynliga =
+        ['\uFEFF', '\u200B', '\u200C', '\u200D', '\u200E', '\u200F', '\u2060', '\u00AD'];
+
+    // Samma som frontendens trimma(): blanktecken och osynliga tecken i båda ändar.
+    private static string Trimma(string s)
+    {
+        while (true)
+        {
+            var n = s.Trim().Trim(Osynliga);
+            if (n == s) return n;
+            s = n;
+        }
+    }
+
+    // Bara citattecknen tas bort; inget annat tecken flyttas eller tas bort
+    // (information omformuleras aldrig). "”Gå inomhus”." lämnas därför orört.
+    internal static string UtanCitattecken(string? text)
+    {
+        var t = Trimma(text ?? "");
+        while (t.Length >= 2)
+        {
+            var inre = t[1..^1];
+            if (!CitatPar.Any(p => t[0] == p.Oppna && t[^1] == p.Stang)
+                || inre.IndexOfAny(AndraCitattecken.ToCharArray()) >= 0)
+                break;
+            t = Trimma(inre);
+        }
+        return t;
     }
 
     // Ett meddelande som redan har gått ut skulle hamna direkt i Historik, där

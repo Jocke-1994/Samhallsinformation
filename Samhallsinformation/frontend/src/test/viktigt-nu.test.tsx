@@ -17,8 +17,17 @@ vi.mock('../api/viktigtNu', () => ({ fetchViktigtNu: () => hämta() }))
 const { default: KritiskLarm } = await import('../components/ViktigtNu/KritiskLarm')
 const { default: ViktigtNuSektion } = await import('../components/ViktigtNu/ViktigtNuSektion')
 const { useViktigtNu } = await import('../components/ViktigtNu/useViktigtNu')
-const { delaUpp, doldNyckel, formatUtfärdat, läggTillDold, läsDolda, pågår, säkerLänk } =
-  await import('../lib/viktigtNu')
+const {
+  citat,
+  delaUpp,
+  doldNyckel,
+  formatUtfärdat,
+  läggTillDold,
+  läsDolda,
+  pågår,
+  säkerLänk,
+  utanCitattecken,
+} = await import('../lib/viktigtNu')
 
 function meddelande(id: string, niva: ViktigtNuMeddelande['niva'], rubrik = id): ViktigtNuAktivt {
   const kvar = 7 * 24 * 60 * 60
@@ -109,6 +118,44 @@ describe('lib/viktigtNu', () => {
     expect(läsDolda()).toEqual(['a'])
   })
 
+  it('visar texten som citat utan dubbla citattecken', () => {
+    expect(citat('Gå inomhus.')).toBe('”Gå inomhus.”')
+    expect(citat('  "Gå inomhus."  ')).toBe('”Gå inomhus.”')
+    expect(utanCitattecken('«Gå inomhus.»')).toBe('Gå inomhus.')
+    expect(utanCitattecken('»Gå inomhus»')).toBe('Gå inomhus')
+    expect(utanCitattecken('“Gå inomhus.“')).toBe('Gå inomhus.')
+    expect(utanCitattecken('\u200B”Gå inomhus.”\u200E')).toBe('Gå inomhus.')
+    expect(utanCitattecken('”Gå inomhus och stäng fönster”.')).toBe(
+      '”Gå inomhus och stäng fönster”.',
+    )
+    expect(utanCitattecken('"Gå inomhus.”')).toBe('Gå inomhus.')
+  })
+
+  it('använder »…» runt citatet när källans text har egna ”…”', () => {
+    expect(citat('Läget är ”allvarligt”')).toBe('»Läget är ”allvarligt”»')
+    expect(citat('A ”b” »c» „d“')).toBe('A ”b” »c» „d“')
+    expect(citat('Läget är ”allvarligt”, se »Krisinformation»')).toBe(
+      '„Läget är ”allvarligt”, se »Krisinformation»“',
+    )
+    expect(citat('Gå inomhus.')).toBe('”Gå inomhus.”')
+  })
+
+  it('låter citattecken som hör till källans text stå kvar', () => {
+    for (const text of [
+      'Myndigheten kallar läget "allvarligt"',
+      '"Gå inomhus", säger MSB.',
+      '"A" och "B"',
+      "'90-talets regler gäller.",
+      "'90-talets regler gäller enligt Lars'",
+      '‘90-talets regler gäller enligt Lars’',
+      '”Skolorna är stängda”?',
+      '’Gå inomhus.’',
+      '»Gå inomhus« och «stäng»',
+      '”Varning, gå inomhus.”!',
+    ])
+      expect(utanCitattecken(text)).toBe(text)
+  })
+
   it('godtar bara http(s)-länkar', () => {
     expect(säkerLänk('https://msb.se/a')).toBe('https://msb.se/a')
     expect(säkerLänk('javascript:alert(1)')).toBeNull()
@@ -123,6 +170,7 @@ describe('Just nu i flödet', () => {
 
     expect(await screen.findByRole('region', { name: 'Just nu' })).toBeInTheDocument()
     expect(screen.getByText('SE-Alert tas i bruk')).toBeInTheDocument()
+    expect(screen.getByText('”Text för SE-Alert tas i bruk”')).toBeInTheDocument()
     const länk = screen.getByRole('link', { name: /Läs mer hos källan/ })
     expect(länk).toHaveAttribute('href', 'https://www.krisinformation.se/x')
     expect(länk).toHaveAttribute('rel', expect.stringContaining('noopener'))

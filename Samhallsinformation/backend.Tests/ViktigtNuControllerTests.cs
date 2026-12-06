@@ -117,6 +117,77 @@ public class ViktigtNuControllerTests
         Assert.Single(Lista(await NewController(db, roll: "Admin").GetAktiva()));
     }
 
+    [Theory]
+    [InlineData("Gå inomhus.", "Gå inomhus.")]
+    [InlineData("  ”Gå inomhus.”  ", "Gå inomhus.")]
+    [InlineData("\"Gå inomhus.\"", "Gå inomhus.")]
+    [InlineData("«Gå inomhus.»", "Gå inomhus.")]
+    // Apostrofer räknas inte som citattecken.
+    [InlineData("’Gå inomhus.’", "’Gå inomhus.’")]
+    [InlineData("'90-talets regler gäller enligt Lars'", "'90-talets regler gäller enligt Lars'")]
+    [InlineData("‘90-talets regler gäller enligt Lars’", "‘90-talets regler gäller enligt Lars’")]
+    // ? och ! efter citatet flyttas inte in.
+    [InlineData("”Skolorna är stängda”?", "”Skolorna är stängda”?")]
+    [InlineData("\u200B”Gå inomhus.”\u200E", "Gå inomhus.")]
+    // Andra citattecken inuti: det yttre paret hör till källans text.
+    [InlineData("»Gå inomhus« och «stäng»", "»Gå inomhus« och «stäng»")]
+    // Olika skiljetecken före och efter: inget tas bort.
+    [InlineData("”Varning, gå inomhus.”!", "”Varning, gå inomhus.”!")]
+    [InlineData("\uFEFF \uFEFF”Gå inomhus.”", "Gå inomhus.")]
+    [InlineData("»Gå inomhus och stäng fönster»", "Gå inomhus och stäng fönster")]
+    [InlineData("“Gå inomhus.“", "Gå inomhus.")]
+    [InlineData("‚Gå inomhus.‘", "‚Gå inomhus.‘")]
+    // Inget annat än citattecknen tas bort: punkten utanför står kvar.
+    [InlineData("”Gå inomhus och stäng fönster”.", "”Gå inomhus och stäng fönster”.")]
+    [InlineData("\"Gå inomhus.”", "Gå inomhus.")]
+    [InlineData("›Gå inomhus.›", "Gå inomhus.")]
+    [InlineData("\uFEFF”Gå inomhus.”", "Gå inomhus.")]
+    // Citattecken som hör till källans text står kvar.
+    [InlineData("Myndigheten kallar läget \"allvarligt\"", "Myndigheten kallar läget \"allvarligt\"")]
+    [InlineData("\"Gå inomhus\", säger MSB.", "\"Gå inomhus\", säger MSB.")]
+    [InlineData("\"A\" och \"B\"", "\"A\" och \"B\"")]
+    [InlineData("'90-talets regler gäller.", "'90-talets regler gäller.")]
+    public async Task Create_TextMedCitattecken_SparasUtanDem(string text, string forvantat)
+    {
+        using var db = NewDb();
+
+        await NewController(db).Create(Giltig() with { Text = text });
+
+        Assert.Equal(forvantat, db.ViktigtNuMeddelanden.Single().Text);
+    }
+
+    [Fact]
+    public async Task Update_BaraNyTidPaTextMedCitattecken_BehallerUpdatedAt()
+    {
+        using var db = NewDb();
+        var rad = Rad("Viktigt", DateTime.UtcNow.AddHours(-1), DateTime.UtcNow.AddDays(1));
+        rad.Text = "”Gå inomhus.”";
+        rad.UpdatedAt = DateTime.UtcNow.AddDays(-1);
+        db.ViktigtNuMeddelanden.Add(rad);
+        await db.SaveChangesAsync();
+        var fore = rad.UpdatedAt;
+
+        await NewController(db).Update(rad.Id, Giltig(till: DateTime.UtcNow.AddDays(5)) with
+        {
+            Niva = rad.Niva,
+            Rubrik = rad.Rubrik,
+            Text = "Gå inomhus.",
+            Kalla = rad.Kalla,
+            Omrade = rad.Omrade,
+            Lank = rad.Lank,
+        });
+
+        Assert.Equal(fore, db.ViktigtNuMeddelanden.Single().UpdatedAt);
+    }
+
+    [Fact]
+    public async Task Create_BaraCitattecken_Nekas()
+    {
+        using var db = NewDb();
+
+        Assert.IsType<BadRequestObjectResult>(await NewController(db).Create(Giltig() with { Text = "”  ”" }));
+    }
+
     [Fact]
     public async Task Create_SlutIDatid_Nekas()
     {

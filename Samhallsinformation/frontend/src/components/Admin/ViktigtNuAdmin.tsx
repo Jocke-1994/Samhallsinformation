@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   VIKTIGT_NU_NIVAER,
@@ -11,7 +11,7 @@ import {
   type ViktigtNuRequest,
 } from '../../api/viktigtNu'
 import { LÄN_KOMMUNER } from '../Profile/MinaKallor/kallorUtils'
-import { NIVA_STIL, VIKTIGT_NU_QUERY_KEY, ärKällänk } from '../../lib/viktigtNu'
+import { NIVA_STIL, VIKTIGT_NU_QUERY_KEY, utanCitattecken, ärKällänk } from '../../lib/viktigtNu'
 import { formatSvensktDatumTid, isoTillDatetimeLocal } from '../../lib/tid'
 import { useNu } from '../../hooks/useNu'
 import { HamtningsFel, MutationFel } from '../common/HamtningsStatus'
@@ -75,6 +75,7 @@ function Formular({
 }) {
   const queryClient = useQueryClient()
   const nu = useNu()
+  const hjälpId = useId()
   const [standard] = useState(standardTider)
   const [niva, setNiva] = useState<ViktigtNuNiva>(redigerar?.niva ?? 'Viktigt')
   const [rubrik, setRubrik] = useState(redigerar?.rubrik ?? '')
@@ -100,8 +101,8 @@ function Formular({
   const kanSpara =
     rubrik.trim() !== '' &&
     rubrik.trim().length <= RUBRIK_MAX &&
-    text.trim() !== '' &&
-    text.trim().length <= TEXT_MAX &&
+    utanCitattecken(text) !== '' &&
+    utanCitattecken(text).length <= TEXT_MAX &&
     kalla.trim() !== '' &&
     lankGiltig &&
     tiderGiltiga
@@ -109,7 +110,7 @@ function Formular({
   const req = (): ViktigtNuRequest => ({
     niva,
     rubrik: rubrik.trim(),
-    text: text.trim(),
+    text: utanCitattecken(text),
     kalla: kalla.trim(),
     omrade,
     lank: lankTrim,
@@ -179,13 +180,15 @@ function Formular({
 
       <label className={etikett}>
         <span className="flex justify-between">
-          <span>Kort text</span>
+          <span>Text från källan (kopiera ordagrant)</span>
           <span
             className={
-              text.trim().length > TEXT_MAX ? 'text-red-600' : 'text-slate-500 font-normal'
+              utanCitattecken(text).length > TEXT_MAX
+                ? 'text-red-600'
+                : 'text-slate-500 font-normal'
             }
           >
-            {text.trim().length}/{TEXT_MAX}
+            {utanCitattecken(text).length}/{TEXT_MAX}
           </span>
         </span>
         <textarea
@@ -193,9 +196,15 @@ function Formular({
           onChange={(e) => setText(e.target.value)}
           rows={3}
           maxLength={TEXT_MAX + 20}
+          aria-describedby={hjälpId}
           className={`${fält} resize-y`}
         />
       </label>
+      {/* Utanför etiketten: annars läses hjälptexten upp två gånger. */}
+      <p id={hjälpId} className="-mt-2 text-sm text-slate-500">
+        Klistra in en eller två meningar precis som källan skrev dem. Skriv inte om eller
+        sammanfatta: sajten förmedlar, den tolkar inte. Citattecken läggs till automatiskt.
+      </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label className={etikett}>
@@ -278,7 +287,7 @@ function Formular({
               id: 'forhandsvisning',
               niva,
               rubrik: rubrik.trim() || 'Rubrik',
-              text: text.trim() || 'Kort text',
+              text: utanCitattecken(text),
               kalla: kalla.trim() || 'Källa',
               omrade,
               lank: lankTrim,

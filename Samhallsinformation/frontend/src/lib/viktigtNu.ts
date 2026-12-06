@@ -60,6 +60,59 @@ export function läggTillDold(nyckel: string, nu = Date.now()): string[] {
   return poster.map((p) => p.n)
 }
 
+// Texten är ett ordagrant citat från källan (beslut 2026-12-06). Ett par
+// citattecken som omsluter hela texten (och följt med vid kopieringen) tas
+// bort; gränssnittet sätter egna. Finns andra citattecken inuti hör de till
+// källans text, och då rörs inget. Apostrofer (' ’) räknas inte, de är vanliga
+// i löptext. Samma regel som backend (ViktigtNuController.UtanCitattecken).
+const CITAT_PAR: [string, string][] = [
+  ['"', '"'],
+  ['\u201D', '\u201D'],
+  ['\u201C', '\u201D'],
+  ['\u201C', '\u201C'],
+  ['\u201E', '\u201C'],
+  ['\u201E', '\u201D'],
+  ['\u00AB', '\u00BB'],
+  ['\u00BB', '\u00AB'],
+  ['\u00BB', '\u00BB'],
+  ['\u2039', '\u203A'],
+  ['\u203A', '\u203A'],
+  ['"', '\u201D'],
+  ['\u201D', '"'],
+]
+const ANDRA_CITATTECKEN = /["\u201D\u201C\u201E\u00AB\u00BB\u2039\u203A]/
+// Samma som backend: blanktecken (även NEL, U+0085), BOM och osynliga tecken
+// som följer med vid kopiering från webb och PDF, i båda ändar.
+const trimma = (s: string) =>
+  s.replace(/^[\s\u0085\u200B-\u200F\u2060\u00AD]+|[\s\u0085\u200B-\u200F\u2060\u00AD]+$/g, '')
+
+// Bara citattecknen tas bort; inget annat tecken flyttas eller tas bort
+// (information omformuleras aldrig). "”Gå inomhus”." lämnas därför orört.
+export function utanCitattecken(text: string): string {
+  let t = trimma(text)
+  while (t.length >= 2) {
+    const inre = t.slice(1, -1)
+    const par = CITAT_PAR.some(([öppna, stäng]) => t.startsWith(öppna) && t.endsWith(stäng))
+    if (!par || ANDRA_CITATTECKEN.test(inre)) break
+    t = trimma(inre)
+  }
+  return t
+}
+
+// Citattecknen runt texten väljs så att de inte finns i källans text, så att
+// det syns var citatet börjar och slutar: ”…”, annars »…», annars „…“. Har
+// texten alla tre visas den utan egna citattecken.
+const OMSLUTANDE: [string, string][] = [
+  ['\u201D', '\u201D'],
+  ['\u00BB', '\u00BB'],
+  ['\u201E', '\u201C'],
+]
+export function citat(text: string): string {
+  const t = utanCitattecken(text)
+  const par = OMSLUTANDE.find(([ö, s]) => !t.includes(ö) && !t.includes(s))
+  return par ? `${par[0]}${t}${par[1]}` : t
+}
+
 // Ett dolt meddelande kopplas till id + senaste ändring: ändrar admin texten
 // visas det igen.
 export function doldNyckel(m: Pick<ViktigtNuMeddelande, 'id' | 'updatedAt'>): string {
