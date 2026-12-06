@@ -11,13 +11,19 @@ import SortableSourceButton from './SortableSourceButton'
 import {
   DndContext,
   closestCenter,
+  KeyboardSensor,
   PointerSensor,
   TouchSensor,
   useSensor,
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core'
-import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable'
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+  arrayMove,
+  sortableKeyboardCoordinates,
+} from '@dnd-kit/sortable'
 
 // Skiva 3 (flaggan meny_amnen): källorna listas under sina ämnen i stället för
 // en lång rad med en knapp per källa, så menyn håller även med 100+ källor.
@@ -52,6 +58,8 @@ export default function AmnesMeny({
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } }),
+    // Tangentbord: mellanslag på handtaget lyfter, piltangenter flyttar.
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
   const { data: amnen = [] } = useQuery({
@@ -72,14 +80,19 @@ export default function AmnesMeny({
     return ordning.filter((k) => sourceGroups.get(k)?.some((s) => tillagda.has(s.id)))
   }, [isLoggedIn, prefs, ordning, sourceGroups])
 
+  // Med en eller ingen källa finns inget att sortera (och ingen knapp att stänga med).
+  const sorterar = sorteraAktiv && minaKallor.length > 1
+
   const perAmne = useMemo(() => grupperaPerAmne(sourceGroups, amnen), [sourceGroups, amnen])
 
   // Ämnet med den valda källan fälls ut, så att man ser var man är. Väljs en
   // ny källa glöms ett tidigare eget val för dess ämne, så att den syns.
   const aktivGrupp = aktivKalla ? sourceGroups.get(aktivKalla) : undefined
   const aktivtAmne = aktivGrupp ? gruppensAmne(aktivGrupp) : null
+  // Bara ett byte till en annan källa räknas: att gå till profilsidan och
+  // tillbaka (vald källa null → samma igen) ska inte ångra ett eget val.
   const [forraAktiv, setForraAktiv] = useState(aktivKalla)
-  if (aktivKalla !== forraAktiv) {
+  if (aktivKalla !== null && aktivKalla !== forraAktiv) {
     setForraAktiv(aktivKalla)
     if (aktivtAmne && aktivtAmne in valt) {
       const { [aktivtAmne]: _glomt, ...ovriga } = valt
@@ -107,7 +120,7 @@ export default function AmnesMeny({
   }
 
   function vaxla(amne: string) {
-    setValt((fore) => ({ ...fore, [amne]: !arOppet(amne) }))
+    setValt((fore) => ({ ...fore, [amne]: !(fore[amne] ?? amne === aktivtAmne) }))
   }
 
   const kallknapp = (kortnamn: string, indrag = false) => (
@@ -169,11 +182,11 @@ export default function AmnesMeny({
                 {minaKallor.length > 1 && (
                   <button
                     type="button"
-                    onClick={() => setSorteraAktiv((v) => !v)}
-                    aria-pressed={sorteraAktiv}
-                    aria-label={sorteraAktiv ? 'Klar med sortering' : 'Sortera mina källor'}
-                    title={sorteraAktiv ? 'Klar med sortering' : 'Sortera mina källor'}
-                    className={`p-1 rounded transition-colors ${sorteraAktiv ? 'text-violet-600' : 'text-slate-400 hover:text-slate-600'}`}
+                    onClick={() => setSorteraAktiv(!sorterar)}
+                    aria-pressed={sorterar}
+                    aria-label={sorterar ? 'Klar med sortering' : 'Sortera mina källor'}
+                    title={sorterar ? 'Klar med sortering' : 'Sortera mina källor'}
+                    className={`p-1 rounded transition-colors ${sorterar ? 'text-violet-600' : 'text-slate-400 hover:text-slate-600'}`}
                   >
                     <svg
                       className="w-3.5 h-3.5"
@@ -202,7 +215,7 @@ export default function AmnesMeny({
                     <SortableSourceButton
                       key={k}
                       shortName={k}
-                      sorteraAktiv={sorteraAktiv}
+                      sorteraAktiv={sorterar}
                       active={aktivKalla === k}
                       onClick={() => valj(k)}
                     />
@@ -212,9 +225,11 @@ export default function AmnesMeny({
             </>
           )}
 
-          <p className="px-3 pt-3 pb-1 text-[11px] font-bold text-slate-500 uppercase tracking-widest">
-            Ämnen
-          </p>
+          {perAmne.length > 0 && (
+            <p className="px-3 pt-3 pb-1 text-[11px] font-bold text-slate-500 uppercase tracking-widest">
+              Ämnen
+            </p>
+          )}
           {perAmne.map(({ amne, kortnamn }, i) => {
             const oppet = arOppet(amne)
             // Index, inte ämnesnamnet: ett id får inte innehålla mellanslag.

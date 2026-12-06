@@ -78,7 +78,7 @@ describe('grupperaPerAmne', () => {
     expect(r.map((x) => x.amne)).toEqual([
       'Polis och rätt',
       'Kris och beredskap',
-      // Okända ämnen hamnar sist, i den ordning de dök upp.
+      // Okända ämnen hamnar sist, i bokstavsordning med Myndighetsnyheter sist.
       'Väder och natur',
       'Myndighetsnyheter',
     ])
