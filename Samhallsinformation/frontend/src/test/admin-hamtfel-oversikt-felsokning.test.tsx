@@ -52,7 +52,10 @@ function rendera(ui: React.ReactElement) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
+  return {
+    queryClient,
+    ...render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>),
+  }
 }
 
 beforeEach(() => {
@@ -202,6 +205,19 @@ describe('Felsökning / Systemhälsa — hälsofel är inte "frisk"', () => {
     vi.mocked(fetchAdminSources).mockResolvedValue([källa(1)])
     rendera(<Felsökning />)
     expect(await screen.findByText('Källa 1')).toBeInTheDocument()
+  })
+
+  it('lyckad aktiv-toggle uppdaterar även källistan som sidomenyn läser', async () => {
+    vi.mocked(fetchAdminSources).mockResolvedValue([källa(1)])
+    vi.mocked(fetchAdminHealth).mockResolvedValue(hälsa())
+    vi.mocked(updateAdminSource).mockResolvedValue(källa(1, { isActive: false }))
+    const { queryClient } = rendera(<Felsökning />)
+    const ogiltigförklara = vi.spyOn(queryClient, 'invalidateQueries')
+
+    await screen.findByText('Källa 1')
+    await userEvent.click(screen.getByText('Aktiv').nextElementSibling as HTMLElement)
+
+    await waitFor(() => expect(ogiltigförklara).toHaveBeenCalledWith({ queryKey: ['sources'] }))
   })
 
   it('misslyckad aktiv-toggle visas som fel vid källorna', async () => {
