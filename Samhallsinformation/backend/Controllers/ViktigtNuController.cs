@@ -137,7 +137,7 @@ public class ViktigtNuController : ControllerBase
         // UpdatedAt är "senaste innehållsändring": den ingår i nyckeln för dolda
         // meddelanden hos besökare, så att ändrad text visas igen. Bara nya
         // tider ska inte ta fram ett meddelande som någon dolt.
-        var nyttInnehall = m.Niva != req.Niva || m.Rubrik != req.Rubrik || m.Text != req.Text
+        var nyttInnehall = m.Niva != req.Niva || m.Rubrik != req.Rubrik || UtanCitattecken(m.Text) != req.Text
             || m.Kalla != req.Kalla || m.Omrade != req.Omrade || m.Lank != req.Lank;
         m.Niva = req.Niva;
         m.Rubrik = req.Rubrik;
@@ -180,12 +180,29 @@ public class ViktigtNuController : ControllerBase
         return null;
     }
 
-    // Texten är ett ordagrant citat från källan; citattecken som följt med vid
-    // kopieringen tas bort, gränssnittet sätter egna.
-    private static readonly char[] Citattecken = ['"', '”', '“', '«', '»', '„', (char)39]; // (char)39 = apostrof
+    // Par av öppnande och stängande citattecken. Bara ett par som omsluter hela
+    // texten tas bort, och bara om det inte finns fler av samma tecken inuti:
+    // citattecken som hör till källans text ska stå kvar (ordagrant citat).
+    private static readonly (char Oppna, char Stang)[] CitatPar =
+    [
+        ('"', '"'), ('\u201D', '\u201D'), ('\u201C', '\u201D'), ('\u201E', '\u201C'), ('\u201E', '\u201D'),
+        ('\u00AB', '\u00BB'), ('\u00BB', '\u00AB'), ('\u2019', '\u2019'), ('\u2018', '\u2019'),
+        ('\u2039', '\u203A'), ('\u0027', '\u0027'),
+    ];
 
-    internal static string UtanCitattecken(string? text) =>
-        (text ?? "").Trim().Trim(Citattecken).Trim();
+    internal static string UtanCitattecken(string? text)
+    {
+        var t = (text ?? "").Trim();
+        while (t.Length >= 2)
+        {
+            var inre = t[1..^1];
+            if (!CitatPar.Any(p => t[0] == p.Oppna && t[^1] == p.Stang
+                    && !inre.Contains(p.Oppna) && !inre.Contains(p.Stang)))
+                break;
+            t = inre.Trim();
+        }
+        return t;
+    }
 
     // Ett meddelande som redan har gått ut skulle hamna direkt i Historik, där
     // det inte går att redigera.

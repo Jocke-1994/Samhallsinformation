@@ -122,6 +122,12 @@ public class ViktigtNuControllerTests
     [InlineData("  ”Gå inomhus.”  ", "Gå inomhus.")]
     [InlineData("\"Gå inomhus.\"", "Gå inomhus.")]
     [InlineData("«Gå inomhus.»", "Gå inomhus.")]
+    [InlineData("’Gå inomhus.’", "Gå inomhus.")]
+    // Citattecken som hör till källans text står kvar.
+    [InlineData("Myndigheten kallar läget \"allvarligt\"", "Myndigheten kallar läget \"allvarligt\"")]
+    [InlineData("\"Gå inomhus\", säger MSB.", "\"Gå inomhus\", säger MSB.")]
+    [InlineData("\"A\" och \"B\"", "\"A\" och \"B\"")]
+    [InlineData("'90-talets regler gäller.", "'90-talets regler gäller.")]
     public async Task Create_TextMedCitattecken_SparasUtanDem(string text, string forvantat)
     {
         using var db = NewDb();
@@ -129,6 +135,30 @@ public class ViktigtNuControllerTests
         await NewController(db).Create(Giltig() with { Text = text });
 
         Assert.Equal(forvantat, db.ViktigtNuMeddelanden.Single().Text);
+    }
+
+    [Fact]
+    public async Task Update_BaraNyTidPaTextMedCitattecken_BehallerUpdatedAt()
+    {
+        using var db = NewDb();
+        var rad = Rad("Viktigt", DateTime.UtcNow.AddHours(-1), DateTime.UtcNow.AddDays(1));
+        rad.Text = "”Gå inomhus.”";
+        rad.UpdatedAt = DateTime.UtcNow.AddDays(-1);
+        db.ViktigtNuMeddelanden.Add(rad);
+        await db.SaveChangesAsync();
+        var fore = rad.UpdatedAt;
+
+        await NewController(db).Update(rad.Id, Giltig(till: DateTime.UtcNow.AddDays(5)) with
+        {
+            Niva = rad.Niva,
+            Rubrik = rad.Rubrik,
+            Text = "Gå inomhus.",
+            Kalla = rad.Kalla,
+            Omrade = rad.Omrade,
+            Lank = rad.Lank,
+        });
+
+        Assert.Equal(fore, db.ViktigtNuMeddelanden.Single().UpdatedAt);
     }
 
     [Fact]

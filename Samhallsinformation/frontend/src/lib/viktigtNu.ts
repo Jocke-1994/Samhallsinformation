@@ -60,13 +60,36 @@ export function läggTillDold(nyckel: string, nu = Date.now()): string[] {
   return poster.map((p) => p.n)
 }
 
-// Texten är ett ordagrant citat från källan (beslut 2026-12-06). Citattecken
-// som följt med vid kopieringen tas bort; gränssnittet sätter egna.
+// Texten är ett ordagrant citat från källan (beslut 2026-12-06). Ett par
+// citattecken som omsluter hela texten (och följt med vid kopieringen) tas
+// bort; gränssnittet sätter egna. Citattecken som hör till källans text står
+// kvar. Samma regel som backend (ViktigtNuController.UtanCitattecken).
+const CITAT_PAR: [string, string][] = [
+  ['"', '"'],
+  ['\u201D', '\u201D'],
+  ['\u201C', '\u201D'],
+  ['\u201E', '\u201C'],
+  ['\u201E', '\u201D'],
+  ['\u00AB', '\u00BB'],
+  ['\u00BB', '\u00AB'],
+  ['\u2019', '\u2019'],
+  ['\u2018', '\u2019'],
+  ['\u2039', '\u203A'],
+  ["'", "'"],
+]
+
 export function utanCitattecken(text: string): string {
-  return text
-    .trim()
-    .replace(/^["”“«»„']+|["”“«»„']+$/g, '')
-    .trim()
+  let t = text.trim()
+  while (t.length >= 2) {
+    const inre = t.slice(1, -1)
+    const par = CITAT_PAR.some(
+      ([öppna, stäng]) =>
+        t.startsWith(öppna) && t.endsWith(stäng) && !inre.includes(öppna) && !inre.includes(stäng),
+    )
+    if (!par) break
+    t = inre.trim()
+  }
+  return t
 }
 
 export function citat(text: string): string {

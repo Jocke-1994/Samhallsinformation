@@ -285,7 +285,7 @@ function Formular({
               id: 'forhandsvisning',
               niva,
               rubrik: rubrik.trim() || 'Rubrik',
-              text: text.trim() || 'Kort text',
+              text: utanCitattecken(text) || 'Text från källan',
               kalla: kalla.trim() || 'Källa',
               omrade,
               lank: lankTrim,

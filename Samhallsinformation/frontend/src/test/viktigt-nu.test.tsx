@@ -122,6 +122,17 @@ describe('lib/viktigtNu', () => {
     expect(citat('Gå inomhus.')).toBe('”Gå inomhus.”')
     expect(citat('  "Gå inomhus."  ')).toBe('”Gå inomhus.”')
     expect(utanCitattecken('«Gå inomhus.»')).toBe('Gå inomhus.')
+    expect(utanCitattecken('’Gå inomhus.’')).toBe('Gå inomhus.')
+  })
+
+  it('låter citattecken som hör till källans text stå kvar', () => {
+    for (const text of [
+      'Myndigheten kallar läget "allvarligt"',
+      '"Gå inomhus", säger MSB.',
+      '"A" och "B"',
+      "'90-talets regler gäller.",
+    ])
+      expect(utanCitattecken(text)).toBe(text)
   })
 
   it('godtar bara http(s)-länkar', () => {
