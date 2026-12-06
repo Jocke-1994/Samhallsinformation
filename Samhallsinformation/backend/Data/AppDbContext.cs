@@ -36,6 +36,7 @@ public class AppDbContext : DbContext
     public DbSet<FaqItem> FaqItems => Set<FaqItem>();
     public DbSet<SiteSettings> SiteSettings => Set<SiteSettings>();
     public DbSet<MaintenanceBanner> MaintenanceBanners => Set<MaintenanceBanner>();
+    public DbSet<ViktigtNuMeddelande> ViktigtNuMeddelanden => Set<ViktigtNuMeddelande>();
     public DbSet<PushDispatchClaim> PushDispatchClaims => Set<PushDispatchClaim>();
     public DbSet<EventShareLog> EventShareLogs => Set<EventShareLog>();
     public DbSet<Uppdatering> Uppdateringar => Set<Uppdatering>();
@@ -270,6 +271,20 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<FeatureFlagOverride>(entity =>
         {
             entity.HasKey(e => e.Key);
+        });
+
+        // Viktigt nu: den publika listan frågar på tidsfönstret.
+        modelBuilder.Entity<ViktigtNuMeddelande>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Niva).HasMaxLength(20);
+            entity.Property(e => e.Rubrik).HasMaxLength(ViktigtNuGranser.RubrikMax);
+            entity.Property(e => e.Text).HasMaxLength(ViktigtNuGranser.TextMax);
+            entity.Property(e => e.Kalla).HasMaxLength(ViktigtNuGranser.KallaMax);
+            entity.Property(e => e.Omrade).HasMaxLength(60);
+            entity.Property(e => e.Lank).HasMaxLength(ViktigtNuGranser.LankMax);
+            entity.Property(e => e.SkapadAv).HasMaxLength(200);
+            entity.HasIndex(e => new { e.VisasFranUtc, e.VisasTillUtc });
         });
 
         modelBuilder.Entity<FaqItem>(entity =>

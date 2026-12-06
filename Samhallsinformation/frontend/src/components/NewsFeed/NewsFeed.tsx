@@ -13,6 +13,8 @@ import { ALLA_HANDELSER_LABEL, MITT_FLODE_LABEL } from '../../lib/navLabels'
 import { useMittFlode, useSparatFlode, type ServerFlode } from '../../hooks/useServerFlode'
 import { useFlags } from '../../context/FeatureFlagsContext'
 import Platsfilter from './Platsfilter'
+import ViktigtNuSektion from '../ViktigtNu/ViktigtNuSektion'
+import { useViktigtNu } from '../ViktigtNu/useViktigtNu'
 
 type ViewMode = 'Allt' | 'Mitt'
 type MittUnderflik = 'Flöde' | 'Sparat'
@@ -119,6 +121,7 @@ export default function NewsFeed({
   const { isLoggedIn } = useAuth()
   const navigate = useNavigate()
   const flaggor = useFlags()
+  const { övriga: viktigtNu, dölj: döljViktigtNu } = useViktigtNu()
   const { sparade, lage: sparadeIdLage } = useSavedEvents()
   // "Prova själv"-länkar (lib/provaSjalv.ts) öppnar en bestämd flik via adressen:
   // /?vy=plats → Filtrera på plats, /?vy=sparat → Mitt flöde → Sparat. Gäller vid
@@ -261,6 +264,12 @@ export default function NewsFeed({
   return (
     <div className="flex flex-col h-full bg-slate-50 dark:bg-slate-900">
       <MobilTopBar onOpenSidebar={onOpenSidebar} />
+      {/* Monteras bara när det finns något att visa: då nollställs arket när
+          sista meddelandet döljs eller går ut, och öppnar sig inte av sig
+          självt när nästa kommer. */}
+      {viktigtNu.length > 0 && (
+        <ViktigtNuSektion vy="mobil" övriga={viktigtNu} onDölj={döljViktigtNu} />
+      )}
 
       {/* Header */}
       <div className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4 md:px-10 py-5 md:py-10 shrink-0 relative">
@@ -284,6 +293,10 @@ export default function NewsFeed({
           </div>
         )}
       </div>
+
+      {viktigtNu.length > 0 && (
+        <ViktigtNuSektion vy="dator" övriga={viktigtNu} onDölj={döljViktigtNu} />
+      )}
 
       {/* Flöde / Sparat — bara i Mitt flöde */}
       {flaggor.flode_sparat && viewMode === 'Mitt' && (

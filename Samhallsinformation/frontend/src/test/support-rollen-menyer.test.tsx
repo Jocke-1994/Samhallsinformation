@@ -18,6 +18,7 @@ const ADMIN_MENY = [
   'Översikt',
   'Källhantering',
   'Sandlåda',
+  'Viktigt nu',
   'Uppdateringar',
   'FAQ-hantering',
   'Användare',
@@ -42,7 +43,7 @@ describe('adminNavigering', () => {
 
   it('Admin når alla sektioner', () => {
     expect(tillåtnaSektioner('Admin')).toHaveLength(ADMIN_NAV.length)
-    expect(tillåtnaSektioner('Admin')).toHaveLength(14)
+    expect(tillåtnaSektioner('Admin')).toHaveLength(15)
   })
 
   it('Support startar i Support-inbox, Admin i Översikt', () => {
@@ -148,6 +149,7 @@ vi.mock('../components/Admin/AdminFaq', () => stub('FAQ-innehåll'))
 vi.mock('../components/Admin/FeatureFlagsAdmin', () => stub('Flaggor-innehåll'))
 vi.mock('../components/Admin/SiteSettingsAdmin', () => stub('Sajtinställningar-innehåll'))
 vi.mock('../components/Admin/MaintenanceBannerAdmin', () => stub('Driftbanderoll-innehåll'))
+vi.mock('../components/Admin/ViktigtNuAdmin', () => stub('Viktigt nu-innehåll'))
 vi.mock('../components/Admin/FunktionsIdePipeline', () => stub('Idéer-innehåll'))
 vi.mock('../components/Admin/Sandlada', () => stub('Sandlåda-innehåll'))
 vi.mock('../components/Admin/Handelsesok', () => stub('Händelsesök-innehåll'))

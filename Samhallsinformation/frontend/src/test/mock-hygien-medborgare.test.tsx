@@ -40,6 +40,7 @@ const LEVANDE_FLAGGOR: FlagKey[] = [
   'flode_sparat',
   'flode_dela',
   'flode_platsfilter',
+  'viktigt_nu',
   'kallor_lagg_till',
   'kallor_aktiva',
   'kallor_alla',

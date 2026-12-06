@@ -22,6 +22,7 @@ import AdminFaq from '../components/Admin/AdminFaq'
 import FeatureFlagsAdmin from '../components/Admin/FeatureFlagsAdmin'
 import SiteSettingsAdmin from '../components/Admin/SiteSettingsAdmin'
 import MaintenanceBannerAdmin from '../components/Admin/MaintenanceBannerAdmin'
+import ViktigtNuAdmin from '../components/Admin/ViktigtNuAdmin'
 import FunktionsIdePipeline from '../components/Admin/FunktionsIdePipeline'
 import Sandlada from '../components/Admin/Sandlada'
 import Handelsesok from '../components/Admin/Handelsesok'
@@ -38,6 +39,7 @@ const SECTION_LABELS: Record<AdminSection, string> = {
   oversikt: 'Översikt',
   kallor: 'Källhantering',
   sandlada: 'Sandlåda',
+  'viktigt-nu': 'Viktigt nu',
   uppdateringar: 'Uppdateringar',
   faq: 'FAQ-hantering',
   anvandare: 'Användarhantering',
@@ -471,6 +473,7 @@ export default function AdminPage() {
               />
             )}
 
+            {aktivSektion === 'viktigt-nu' && <ViktigtNuAdmin />}
             {aktivSektion === 'uppdateringar' && <AdminUppdateringar />}
             {aktivSektion === 'faq' && <AdminFaq />}
             {aktivSektion === 'rapporter' && <Rapporter onNavigate={setSection} />}
