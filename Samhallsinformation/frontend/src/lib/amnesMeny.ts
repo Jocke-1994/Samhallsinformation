@@ -55,3 +55,13 @@ export function flyttaInomDelmangd(ordning: string[], nyDelmangd: string[]): str
   let i = 0
   return ordning.map((k) => (del.has(k) ? nyDelmangd[i++] : k))
 }
+
+/**
+ * Följer användaren gruppen (källor med samma kortnamn)? Räcker att en av
+ * källorna följs: servern följer hela gruppen på en gång, så en delvis följd
+ * grupp uppstår bara när en ny källa lagts till i den efteråt. Samma regel i
+ * menyn (Mina källor) och på sidan Alla källor.
+ */
+export function foljerGrupp(ids: number[], foljda: ReadonlySet<number>): boolean {
+  return ids.some((id) => foljda.has(id))
+}

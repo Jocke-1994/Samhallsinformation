@@ -19,6 +19,7 @@ import BevakningsToastHost from './components/NewsFeed/BevakningsToastHost'
 import OmPage from './pages/OmPage'
 import VillkorPage from './pages/VillkorPage'
 import UppdateringarPage from './pages/UppdateringarPage'
+import AllaKallorPage from './pages/AllaKallorPage'
 import NotFoundPage from './pages/NotFoundPage'
 import ErrorBoundary from './components/common/ErrorBoundary'
 import EmailVerificationBanner from './components/common/EmailVerificationBanner'
@@ -179,6 +180,7 @@ export default function App() {
             <Route path="/profil" element={<ProfilePage />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/om" element={<OmPage />} />
+            <Route path="/kallor" element={<AllaKallorPage />} />
             <Route path="/villkor" element={<VillkorPage />} />
             <Route path="/uppdateringar" element={<UppdateringarPage />} />
             <Route path="*" element={<NotFoundPage />} />

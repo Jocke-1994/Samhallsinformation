@@ -1,11 +1,18 @@
 import { useId, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import { fetchAmnen } from '../../api/sources'
 import { fetchUserSources } from '../../api/userSources'
 import { useAnvandare } from '../../hooks/useAnvandare'
 import { anvandarKallorNyckel } from '../../lib/queryNycklar'
 import type { Source } from '../../types'
-import { flyttaInomDelmangd, grupperaPerAmne, gruppensAmne, matcharSok } from '../../lib/amnesMeny'
+import {
+  flyttaInomDelmangd,
+  foljerGrupp,
+  grupperaPerAmne,
+  gruppensAmne,
+  matcharSok,
+} from '../../lib/amnesMeny'
 import SourceButton from './SourceButton'
 import SortableSourceButton from './SortableSourceButton'
 import {
@@ -38,6 +45,8 @@ interface Props {
   onValjKalla: (shortName: string) => void
   /** Sparar en ny helordning (samma som den gamla menyns drag och släpp). */
   sparaOrdning: (ordning: string[]) => void
+  /** Länken till sidan Alla källor (flaggan alla_kallor); utelämnad = ingen länk. */
+  onOppnaAllaKallor?: () => void
 }
 
 export default function AmnesMeny({
@@ -47,6 +56,7 @@ export default function AmnesMeny({
   aktivKalla,
   onValjKalla,
   sparaOrdning,
+  onOppnaAllaKallor,
 }: Props) {
   const idPrefix = useId()
   const anvandare = useAnvandare()
@@ -77,7 +87,12 @@ export default function AmnesMeny({
   const minaKallor = useMemo(() => {
     if (!isLoggedIn) return []
     const tillagda = new Set(prefs.filter((p) => p.isActive).map((p) => p.sourceId))
-    return ordning.filter((k) => sourceGroups.get(k)?.some((s) => tillagda.has(s.id)))
+    return ordning.filter((k) =>
+      foljerGrupp(
+        (sourceGroups.get(k) ?? []).map((s) => s.id),
+        tillagda,
+      ),
+    )
   }, [isLoggedIn, prefs, ordning, sourceGroups])
 
   // Med en eller ingen källa finns inget att sortera (och ingen knapp att stänga med).
@@ -276,6 +291,16 @@ export default function AmnesMeny({
             )
           })}
         </>
+      )}
+
+      {onOppnaAllaKallor && (
+        <Link
+          to="/kallor"
+          onClick={onOppnaAllaKallor}
+          className="mt-3 mx-1 rounded-lg border border-dashed border-violet-300 dark:border-violet-700 px-3 py-2.5 text-center text-[13px] font-semibold text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-slate-800"
+        >
+          Bläddra bland alla {sourceGroups.size} källor
+        </Link>
       )}
     </div>
   )

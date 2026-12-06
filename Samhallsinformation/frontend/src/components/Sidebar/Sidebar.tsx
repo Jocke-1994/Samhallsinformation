@@ -410,6 +410,7 @@ export default function Sidebar({
                 isLoggedIn={isLoggedIn}
                 aktivKalla={isProfilePage ? null : selectedShortName}
                 sparaOrdning={sparaOrdning}
+                onOppnaAllaKallor={flaggor.alla_kallor ? onClose : undefined}
                 onValjKalla={(shortName) => {
                   navigate('/', { state: { shortName } })
                   onSelectSource(shortName)

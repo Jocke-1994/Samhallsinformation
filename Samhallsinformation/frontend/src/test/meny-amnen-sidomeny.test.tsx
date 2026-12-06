@@ -73,4 +73,22 @@ describe('Sidomenyn med och utan meny_amnen', () => {
     // Hopfällda tills man väljer ett ämne.
     expect(screen.queryByRole('button', { name: 'Polisen' })).toBeNull()
   })
+
+  it('alla_kallor på: länk till sidan Alla källor med antalet källor', async () => {
+    flaggor.meny_amnen = true
+    flaggor.alla_kallor = true
+    rendera()
+    expect(
+      await screen.findByRole('link', { name: 'Bläddra bland alla 2 källor' }),
+    ).toHaveAttribute('href', '/kallor')
+    flaggor.alla_kallor = false
+  })
+
+  it('alla_kallor av: ingen länk', async () => {
+    flaggor.meny_amnen = true
+    flaggor.alla_kallor = false
+    rendera()
+    await screen.findByRole('button', { name: /Polis och rätt/ })
+    expect(screen.queryByRole('link', { name: /Bläddra bland alla/ })).toBeNull()
+  })
 })
