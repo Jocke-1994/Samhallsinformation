@@ -134,6 +134,9 @@ builder.Services.AddRateLimiter(options =>
     // 30/min per IP, se LinkStatusRateLimit.
     options.AddPolicy(LinkStatusRateLimit.PolicyName, LinkStatusRateLimit.GetPartition);
 
+    // GET /api/health — anonym hälsokoll, 60/min per IP, se HealthRateLimit.
+    options.AddPolicy(HealthRateLimit.PolicyName, HealthRateLimit.GetPartition);
+
     // POST /api/events/{id}/share — anonym skrivning av delningsstatistik.
     // 20/min per IP, se ShareLogRateLimit.
     options.AddPolicy(ShareLogRateLimit.PolicyName, ShareLogRateLimit.GetPartition);
