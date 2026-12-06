@@ -35,6 +35,21 @@ function AllaKallor() {
   const { foljer, sattFoljer, redo, valenLaddar, valenFel, sparar, fel } = useFoljKallor()
   // Följ-knappen som öppnade inloggningsrutan får tillbaka fokus när den stängs.
   const foljKnapp = useRef<HTMLElement | null>(null)
+  // Ämnesraden scrollar i sidled på mobil. Sidans svep (öppna/stäng menyn)
+  // lyssnar på <main> och skulle annars ta över svepet, så rörelser som börjar
+  // i raden stannar där.
+  const amnesRad = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const rad = amnesRad.current
+    if (!rad) return
+    const stanna = (e: TouchEvent) => e.stopPropagation()
+    const typer = ['touchstart', 'touchmove', 'touchend'] as const
+    typer.forEach((t) => rad.addEventListener(t, stanna))
+    return () => typer.forEach((t) => rad.removeEventListener(t, stanna))
+  }, [])
+  // Med "Bara de jag följer" på ligger en källa man just slutat följa kvar tills
+  // rutan ändras, så att knappen (och tangentbordsfokus) inte försvinner.
+  const [kvar, setKvar] = useState<ReadonlySet<string>>(new Set())
 
   const swipeHandlers = useSwipeable({
     onSwipedRight: (e) => {
@@ -74,7 +89,9 @@ function AllaKallor() {
     .map(({ amne, kortnamn }) => ({
       amne,
       kortnamn: kortnamn.filter(
-        (k) => matcharSok(k, grupper.get(k)!, sok) && (!baraFoljda || !redo || foljer(ids(k))),
+        (k) =>
+          matcharSok(k, grupper.get(k)!, sok) &&
+          (!baraFoljda || !redo || foljer(ids(k)) || kvar.has(k)),
       ),
     }))
     .filter(({ kortnamn }) => kortnamn.length > 0)
@@ -86,6 +103,7 @@ function AllaKallor() {
       return
     }
     if (!redo || sparar) return
+    if (baraFoljda && foljer(ids(kortnamn))) setKvar((k) => new Set(k).add(kortnamn))
     sattFoljer(ids(kortnamn), !foljer(ids(kortnamn)))
   }
 
@@ -161,7 +179,10 @@ function AllaKallor() {
                   <input
                     type="checkbox"
                     checked={baraFoljda}
-                    onChange={(e) => setBaraFoljda(e.target.checked)}
+                    onChange={(e) => {
+                      setBaraFoljda(e.target.checked)
+                      setKvar(new Set())
+                    }}
                     className="h-4 w-4 accent-violet-600"
                   />
                   Bara de jag följer
@@ -169,6 +190,7 @@ function AllaKallor() {
               )}
             </div>
             <div
+              ref={amnesRad}
               role="group"
               aria-label="Filtrera på ämne"
               className="flex gap-1.5 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap"

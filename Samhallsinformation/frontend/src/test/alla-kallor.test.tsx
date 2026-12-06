@@ -237,4 +237,21 @@ describe('Alla källor', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(folj).toHaveFocus()
   })
+
+  it('Bara de jag följer: en källa man slutar följa ligger kvar med fokus', async () => {
+    auth.isLoggedIn = true
+    auth.email = 'a@b.se'
+    vi.mocked(fetchUserSources).mockResolvedValue([pref(3, true)])
+    rendera()
+    await screen.findByRole('button', { name: 'Följ SMHI', pressed: true })
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Bara de jag följer' }))
+    const knapp = screen.getByRole('button', { name: 'Följ SMHI' })
+    await userEvent.click(knapp)
+    await waitFor(() => expect(knapp).toHaveAttribute('aria-pressed', 'false'))
+    expect(knapp).toBeInTheDocument()
+    expect(knapp).toHaveFocus()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Bara de jag följer' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Bara de jag följer' }))
+    expect(screen.queryByText('SMHI')).toBeNull()
+  })
 })

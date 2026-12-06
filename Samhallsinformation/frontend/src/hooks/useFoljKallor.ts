@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext'
 import { anvandarKallorNyckel } from '../lib/queryNycklar'
 import { useAnvandare } from './useAnvandare'
 import { foljerGrupp } from '../lib/amnesMeny'
+import type { Source } from '../types'
 
 // Följ/sluta följa källor (sidan Alla källor, skiva 4). Samma sparade val som
 // Mina källor i profilen: en följd källa är en rad med isActive = true, och
@@ -45,7 +46,11 @@ export function useFoljKallor() {
         for (const v of variables) {
           byId.set(v.sourceId, {
             sourceId: v.sourceId,
-            shortName: byId.get(v.sourceId)?.shortName ?? '',
+            shortName:
+              byId.get(v.sourceId)?.shortName ??
+              queryClient.getQueryData<Source[]>(['sources'])?.find((s) => s.id === v.sourceId)
+                ?.shortName ??
+              '',
             isActive: v.isActive,
             sortOrder: v.sortOrder,
           })
