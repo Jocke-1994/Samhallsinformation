@@ -28,8 +28,7 @@ export default function SortableSourceButton({ shortName, sorteraAktiv, active, 
         <button
           {...attributes}
           {...listeners}
-          tabIndex={-1}
-          aria-label="Dra för att sortera"
+          aria-label={`Flytta ${shortName} (mellanslag, sedan piltangenter)`}
           className="shrink-0 px-1 py-2 text-slate-400 cursor-grab active:cursor-grabbing touch-none"
         >
           <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">

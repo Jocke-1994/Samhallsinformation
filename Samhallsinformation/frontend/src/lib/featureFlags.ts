@@ -5,6 +5,7 @@ export type FlagKey =
   | 'flode_platsfilter'
   | 'viktigt_nu'
   | 'flode_amnen'
+  | 'meny_amnen'
   | 'kallor_lagg_till'
   | 'kallor_aktiva'
   | 'kallor_rekommenderade'
@@ -120,6 +121,15 @@ export const FLAG_GRUPPER: FlagGrupp[] = [
         label: 'Ämnen i flödet',
         beskrivning:
           'Varje källa hör till ett ämne som visas efter källnamnet, och kantfärgen följer allvaret i stället för källan.',
+        defaultAktiv: false,
+        roadmap: 'Del av det nya flödet för 100+ källor, lanseras fredag 2026-12-11.',
+        roadmapSedan: '2026-12-06',
+      },
+      {
+        key: 'meny_amnen',
+        label: 'Meny med ämnen',
+        beskrivning:
+          'Sidomenyn visar källorna under sina ämnen (utfällbara) med sökning, och inloggade ser sina egna källor överst.',
         defaultAktiv: false,
         roadmap: 'Del av det nya flödet för 100+ källor, lanseras fredag 2026-12-11.',
         roadmapSedan: '2026-12-06',
