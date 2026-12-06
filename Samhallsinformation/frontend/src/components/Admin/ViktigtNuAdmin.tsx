@@ -22,6 +22,7 @@ import { Kort } from '../ViktigtNu/ViktigtNuSektion'
 const RUBRIK_MAX = 120
 const TEXT_MAX = 280
 const KALLA_MAX = 80
+const LANK_MAX = 500
 const HELA_LANDET = 'Hela landet'
 const OMRADEN = [HELA_LANDET, ...Object.keys(LÄN_KOMMUNER)]
 const ADMIN_QUERY_KEY = ['admin-viktigt-nu'] as const
@@ -38,6 +39,21 @@ function flikFör(m: ViktigtNuAdminMeddelande, nu: number): Flik {
   if (m.avslutadUtc || new Date(m.visasTillUtc).getTime() <= nu) return 'historik'
   if (new Date(m.visasFranUtc).getTime() > nu) return 'kommande'
   return 'aktiva'
+}
+
+// Tidsintervallet i listan. Ett meddelande som avslutades innan det hann
+// börja visades aldrig; annars slutar det vid det som kom först av sluttiden
+// och Avsluta nu.
+function visningsTid(m: ViktigtNuAdminMeddelande): string {
+  const från = formatSvensktDatumTid(m.visasFranUtc)
+  if (m.avslutadUtc && new Date(m.avslutadUtc) <= new Date(m.visasFranUtc)) {
+    return `Planerad från ${från}, avslutad innan start`
+  }
+  const slut =
+    m.avslutadUtc && new Date(m.avslutadUtc) < new Date(m.visasTillUtc)
+      ? m.avslutadUtc
+      : m.visasTillUtc
+  return `${från} – ${formatSvensktDatumTid(slut)}`
 }
 
 // Ett tomt formulär börjar nu och gäller en vecka.
@@ -75,7 +91,7 @@ function Formular({
   const [förhandsvisa, setFörhandsvisa] = useState(false)
 
   const lankTrim = lank.trim()
-  const lankGiltig = ärKällänk(lankTrim)
+  const lankGiltig = ärKällänk(lankTrim) && lankTrim.length <= LANK_MAX
   const tiderIOrdning = från !== '' && till !== '' && new Date(till) > new Date(från)
   // Ett meddelande som redan gått ut hamnar direkt i Historik, där det inte går
   // att redigera. Backend nekar det också.
@@ -211,6 +227,7 @@ function Formular({
           onChange={(e) => setLank(e.target.value)}
           type="url"
           inputMode="url"
+          maxLength={LANK_MAX}
           placeholder="https://"
           className={fält}
         />
@@ -432,8 +449,7 @@ export default function ViktigtNuAdmin() {
                 </div>
                 <p className="text-sm font-semibold text-slate-900">{m.rubrik}</p>
                 <p className="text-xs text-slate-500">
-                  {formatSvensktDatumTid(m.visasFranUtc)} –{' '}
-                  {formatSvensktDatumTid(m.avslutadUtc ?? m.visasTillUtc)} · Lagt in av {m.skapadAv}
+                  {visningsTid(m)} · Lagt in av {m.skapadAv}
                 </p>
                 {kanÄndras && (
                   <div className="flex gap-2 mt-0.5">

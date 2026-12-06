@@ -252,6 +252,35 @@ public class ViktigtNuControllerTests
     }
 
     [Fact]
+    public async Task Update_BaraNyTid_BehallerUpdatedAt()
+    {
+        using var db = NewDb();
+        var c = NewController(db);
+        await c.Create(Giltig());
+        var forst = db.ViktigtNuMeddelanden.Single();
+        var gammal = forst.UpdatedAt;
+        await Task.Delay(5);
+
+        await c.Update(forst.Id, Giltig(till: DateTime.UtcNow.AddDays(10)));
+        Assert.Equal(gammal, db.ViktigtNuMeddelanden.Single().UpdatedAt);
+
+        await c.Update(forst.Id, Giltig() with { Text = "Koka vattnet." });
+        Assert.NotEqual(gammal, db.ViktigtNuMeddelanden.Single().UpdatedAt);
+    }
+
+    [Fact]
+    public async Task Avsluta_RedanUtgang_AndrarInget()
+    {
+        using var db = NewDb();
+        var rad = Rad("Viktigt", DateTime.UtcNow.AddDays(-2), DateTime.UtcNow.AddDays(-1));
+        db.ViktigtNuMeddelanden.Add(rad);
+        await db.SaveChangesAsync();
+
+        Assert.IsType<OkObjectResult>(await NewController(db).Avsluta(rad.Id));
+        Assert.Null(db.ViktigtNuMeddelanden.Single().AvslutadUtc);
+    }
+
+    [Fact]
     public async Task Update_AvslutatMeddelande_Nekas()
     {
         using var db = NewDb();

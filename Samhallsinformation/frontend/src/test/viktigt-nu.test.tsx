@@ -78,7 +78,8 @@ describe('lib/viktigtNu', () => {
     const m = meddelande('v', 'Viktigt')
     expect(pågår(m, Date.now())).toBe(true)
     expect(pågår(m, new Date(m.visasTillUtc).getTime())).toBe(false)
-    expect(pågår(m, new Date(m.visasFranUtc).getTime() - 1)).toBe(false)
+    // Starttiden avgör servern: en klocka som går efter döljer inget.
+    expect(pågår(m, new Date(m.visasFranUtc).getTime() - 5 * 60_000)).toBe(true)
   })
 
   it('visar datum när ett meddelande inte utfärdades i dag', () => {
@@ -154,6 +155,10 @@ describe('Viktigt nu i flödet', () => {
     fireEvent.click(rad)
     const ark = screen.getByRole('dialog', { name: 'Viktigt nu' })
     expect(ark).toHaveTextContent('Andra')
+    expect(screen.getByRole('button', { name: 'Stäng' })).toHaveFocus()
+
+    // Att dölja ett meddelande i arket håller kvar fokus i arket.
+    fireEvent.click(screen.getByRole('button', { name: 'Dölj meddelandet Första' }))
     expect(screen.getByRole('button', { name: 'Stäng' })).toHaveFocus()
 
     fireEvent.keyDown(document, { key: 'Escape' })

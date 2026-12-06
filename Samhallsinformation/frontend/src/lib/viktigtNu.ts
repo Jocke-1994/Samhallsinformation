@@ -48,9 +48,11 @@ export function doldNyckel(m: Pick<ViktigtNuMeddelande, 'id' | 'updatedAt'>): st
 
 // Servern skickar bara pågående meddelanden, men svaret kan vara några minuter
 // gammalt (eller sista lyckade hämtningen om servern inte svarar). Ett
-// meddelande som gått ut ska ändå försvinna i tid.
+// meddelande som gått ut ska ändå försvinna i tid. Bara sluttiden kollas här:
+// starttiden har servern redan avgjort, och en enhet vars klocka går efter
+// får aldrig dölja ett nytt Kritisk-meddelande.
 export function pågår(m: ViktigtNuMeddelande, nu: number): boolean {
-  return new Date(m.visasFranUtc).getTime() <= nu && nu < new Date(m.visasTillUtc).getTime()
+  return nu < new Date(m.visasTillUtc).getTime()
 }
 
 // Kritisk går aldrig att dölja, och visas i det röda fältet överst i stället

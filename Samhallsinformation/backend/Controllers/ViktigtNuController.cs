@@ -115,9 +115,11 @@ public class ViktigtNuController : ControllerBase
     {
         var meddelande = await _db.ViktigtNuMeddelanden.FindAsync(id);
         if (meddelande == null) return NotFound();
-        if (meddelande.AvslutadUtc == null)
+        var nu = DateTime.UtcNow;
+        // Ett meddelande som redan gått ut har slutat visas; att avsluta det
+        // skulle bara ge en missvisande sluttid i Historik.
+        if (meddelande.AvslutadUtc == null && meddelande.VisasTillUtc > nu)
         {
-            var nu = DateTime.UtcNow;
             meddelande.AvslutadUtc = nu;
             meddelande.UpdatedAt = nu;
             await _db.SaveChangesAsync();
@@ -129,6 +131,11 @@ public class ViktigtNuController : ControllerBase
 
     private static void Tillampa(ViktigtNuMeddelande m, ViktigtNuRequest req, DateTime nu)
     {
+        // UpdatedAt är "senaste innehållsändring": den ingår i nyckeln för dolda
+        // meddelanden hos besökare, så att ändrad text visas igen. Bara nya
+        // tider ska inte ta fram ett meddelande som någon dolt.
+        var nyttInnehall = m.Niva != req.Niva || m.Rubrik != req.Rubrik || m.Text != req.Text
+            || m.Kalla != req.Kalla || m.Omrade != req.Omrade || m.Lank != req.Lank;
         m.Niva = req.Niva;
         m.Rubrik = req.Rubrik;
         m.Text = req.Text;
@@ -137,7 +144,7 @@ public class ViktigtNuController : ControllerBase
         m.Lank = req.Lank;
         m.VisasFranUtc = req.VisasFranUtc;
         m.VisasTillUtc = req.VisasTillUtc;
-        m.UpdatedAt = nu;
+        if (nyttInnehall || m.UpdatedAt == default) m.UpdatedAt = nu;
     }
 
     // V3-6: en JSON-sträng utan "Z" ger Kind=Unspecified, som Npgsql vägrar mot timestamptz.

@@ -115,7 +115,8 @@ function Ark({
     document.addEventListener('keydown', vidTangent, true)
     return () => {
       document.removeEventListener('keydown', vidTangent, true)
-      tidigare?.focus?.()
+      // Knappen som öppnade arket finns inte kvar om sista meddelandet doldes.
+      if (tidigare?.isConnected) tidigare.focus()
     }
   }, [])
 
@@ -147,7 +148,15 @@ function Ark({
           </button>
         </div>
         {meddelanden.map((m) => (
-          <Kort key={m.id} m={m} onDölj={onDölj} />
+          <Kort
+            key={m.id}
+            m={m}
+            onDölj={(id) => {
+              onDölj(id)
+              // Den dolda knappen försvinner: håll fokus kvar i arket.
+              stängRef.current?.focus()
+            }}
+          />
         ))}
       </div>
     </div>,

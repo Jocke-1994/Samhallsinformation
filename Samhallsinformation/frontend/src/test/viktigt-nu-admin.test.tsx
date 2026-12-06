@@ -142,6 +142,15 @@ describe('Adminpanelen Viktigt nu', () => {
     expect(await screen.findByRole('heading', { name: 'Nytt meddelande' })).toBeInTheDocument()
   })
 
+  it('visar att ett meddelande avslutades innan det började', async () => {
+    const m = rad('tidig', 2 * TIMME, 3 * TIMME, new Date().toISOString())
+    hämtaAlla.mockResolvedValue([m])
+    visa()
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Historik' }))
+    expect(screen.getByText(/avslutad innan start/)).toBeInTheDocument()
+  })
+
   it('Avsluta nu frågar först och avslutar sedan', async () => {
     hämtaAlla.mockResolvedValue([rad('aktiv', -TIMME, TIMME)])
     avsluta.mockResolvedValue(rad('aktiv', -TIMME, TIMME, new Date().toISOString()))
