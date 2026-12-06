@@ -183,8 +183,13 @@ labels används inte längre sedan issues ersattes av Obsidian-valvet).
   CI är grön.
 * **`main` skyddas av rulesetet "Skydda main"** (sedan 2026-11-30). Det
   krävs PR, force-push och radering är blockerade, och checkarna
-  `Backend klar` och `Frontend klar` måste vara gröna. Direkt push till
-  `main` går inte, inte ens som admin.
+  `Backend klar`, `Frontend klar`, `E2E klar` och `Migrationsspärr klar`
+  måste vara gröna. Direkt push till `main` går inte, inte ens som admin.
+* **Migrationsspärren** (`.github/workflows/migrationssparr.yml`) stoppar
+  ändringar som kan radera, döpa om eller skriva över befintlig data. Den
+  släpps bara igenom med etiketten `migration-ok`, som **bara en människa**
+  sätter efter att ha läst ändringen. Claude sätter den aldrig. Etiketten tas
+  bort automatiskt vid varje ny push.
 * **En separat PR/branch per oberoende funktion**, aldrig en blandad PR
   eller staplade branches — även när flera orelaterade saker byggs i
   samma session. Varje feature-branch grenas direkt från `main` (aldrig
