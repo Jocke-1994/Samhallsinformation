@@ -72,28 +72,54 @@ const CITAT_PAR: [string, string][] = [
   ['\u201E', '\u201D'],
   ['\u00AB', '\u00BB'],
   ['\u00BB', '\u00AB'],
+  ['\u201C', '\u201C'],
+  ['\u00BB', '\u00BB'],
   ['\u2019', '\u2019'],
   ['\u2018', '\u2019'],
+  ['\u201A', '\u2018'],
   ['\u2039', '\u203A'],
   ["'", "'"],
 ]
 
+const SKILJETECKEN = '.!?'
+// Samma som backend: trim() tar även bort BOM (U+FEFF).
+const trimma = (s: string) => s.trim()
+
 export function utanCitattecken(text: string): string {
-  let t = text.trim()
+  let t = trimma(text)
   while (t.length >= 2) {
-    const inre = t.slice(1, -1)
+    // Ett skiljetecken direkt efter det stängande citattecknet ("”Gå inomhus”.")
+    // flyttas in, så att citatet blir helt.
+    let efter = ''
+    let kropp = t
+    if (
+      kropp.length >= 3 &&
+      SKILJETECKEN.includes(kropp.at(-1)!) &&
+      CITAT_PAR.some(([, stäng]) => kropp.at(-2) === stäng)
+    ) {
+      efter = kropp.at(-1)!
+      kropp = kropp.slice(0, -1)
+    }
+    const inre = kropp.slice(1, -1)
     const par = CITAT_PAR.some(
       ([öppna, stäng]) =>
-        t.startsWith(öppna) && t.endsWith(stäng) && !inre.includes(öppna) && !inre.includes(stäng),
+        kropp.startsWith(öppna) &&
+        kropp.endsWith(stäng) &&
+        !inre.includes(öppna) &&
+        !inre.includes(stäng),
     )
     if (!par) break
-    t = inre.trim()
+    const ny = trimma(inre)
+    t = efter && ny && !SKILJETECKEN.includes(ny.at(-1)!) ? ny + efter : ny
   }
   return t
 }
 
+// Innehåller källans text egna ”…” används »…» runt citatet, så att det syns
+// var citatet börjar och slutar.
 export function citat(text: string): string {
-  return `”${utanCitattecken(text)}”`
+  const t = utanCitattecken(text)
+  return t.includes('\u201D') ? `\u00BB${t}\u00BB` : `\u201D${t}\u201D`
 }
 
 // Ett dolt meddelande kopplas till id + senaste ändring: ändrar admin texten

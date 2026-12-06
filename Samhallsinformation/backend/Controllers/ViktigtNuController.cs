@@ -186,20 +186,36 @@ public class ViktigtNuController : ControllerBase
     private static readonly (char Oppna, char Stang)[] CitatPar =
     [
         ('"', '"'), ('\u201D', '\u201D'), ('\u201C', '\u201D'), ('\u201E', '\u201C'), ('\u201E', '\u201D'),
-        ('\u00AB', '\u00BB'), ('\u00BB', '\u00AB'), ('\u2019', '\u2019'), ('\u2018', '\u2019'),
+        ('\u00AB', '\u00BB'), ('\u00BB', '\u00AB'), ('\u00BB', '\u00BB'), ('\u201C', '\u201C'),
+        ('\u2019', '\u2019'), ('\u2018', '\u2019'), ('\u201A', '\u2018'),
         ('\u2039', '\u203A'), ('\u0027', '\u0027'),
     ];
 
+    // Samma blanktecken som frontendens trim(), inklusive BOM (U+FEFF).
+    private static string Trimma(string s) => s.Trim().Trim('\uFEFF').Trim();
+
+    private const string Skiljetecken = ".!?";
+
     internal static string UtanCitattecken(string? text)
     {
-        var t = (text ?? "").Trim();
+        var t = Trimma(text ?? "");
         while (t.Length >= 2)
         {
-            var inre = t[1..^1];
-            if (!CitatPar.Any(p => t[0] == p.Oppna && t[^1] == p.Stang
+            // Ett skiljetecken direkt efter det stängande citattecknet
+            // ("”Gå inomhus”.") flyttas in, så att citatet blir helt.
+            var efter = "";
+            var kropp = t;
+            if (kropp.Length >= 3 && Skiljetecken.Contains(kropp[^1]) && CitatPar.Any(p => kropp[^2] == p.Stang))
+            {
+                efter = kropp[^1..];
+                kropp = kropp[..^1];
+            }
+            var inre = kropp[1..^1];
+            if (!CitatPar.Any(p => kropp[0] == p.Oppna && kropp[^1] == p.Stang
                     && !inre.Contains(p.Oppna) && !inre.Contains(p.Stang)))
                 break;
-            t = inre.Trim();
+            var ny = Trimma(inre);
+            t = efter.Length > 0 && ny.Length > 0 && !Skiljetecken.Contains(ny[^1]) ? ny + efter : ny;
         }
         return t;
     }

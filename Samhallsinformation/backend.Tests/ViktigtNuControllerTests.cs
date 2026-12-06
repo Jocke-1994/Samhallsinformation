@@ -123,6 +123,12 @@ public class ViktigtNuControllerTests
     [InlineData("\"Gå inomhus.\"", "Gå inomhus.")]
     [InlineData("«Gå inomhus.»", "Gå inomhus.")]
     [InlineData("’Gå inomhus.’", "Gå inomhus.")]
+    [InlineData("»Gå inomhus och stäng fönster»", "Gå inomhus och stäng fönster")]
+    [InlineData("“Gå inomhus.“", "Gå inomhus.")]
+    [InlineData("‚Gå inomhus.‘", "Gå inomhus.")]
+    [InlineData("”Gå inomhus och stäng fönster”.", "Gå inomhus och stäng fönster.")]
+    [InlineData("”Gå inomhus.”.", "Gå inomhus.")]
+    [InlineData("\uFEFF”Gå inomhus.”", "Gå inomhus.")]
     // Citattecken som hör till källans text står kvar.
     [InlineData("Myndigheten kallar läget \"allvarligt\"", "Myndigheten kallar läget \"allvarligt\"")]
     [InlineData("\"Gå inomhus\", säger MSB.", "\"Gå inomhus\", säger MSB.")]

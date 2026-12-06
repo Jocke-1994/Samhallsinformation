@@ -123,6 +123,16 @@ describe('lib/viktigtNu', () => {
     expect(citat('  "Gå inomhus."  ')).toBe('”Gå inomhus.”')
     expect(utanCitattecken('«Gå inomhus.»')).toBe('Gå inomhus.')
     expect(utanCitattecken('’Gå inomhus.’')).toBe('Gå inomhus.')
+    expect(utanCitattecken('»Gå inomhus»')).toBe('Gå inomhus')
+    expect(utanCitattecken('“Gå inomhus.“')).toBe('Gå inomhus.')
+    expect(utanCitattecken('‚Gå inomhus.‘')).toBe('Gå inomhus.')
+    expect(utanCitattecken('”Gå inomhus och stäng fönster”.')).toBe('Gå inomhus och stäng fönster.')
+    expect(utanCitattecken('”Gå inomhus.”.')).toBe('Gå inomhus.')
+  })
+
+  it('använder »…» runt citatet när källans text har egna ”…”', () => {
+    expect(citat('Läget är ”allvarligt”')).toBe('»Läget är ”allvarligt”»')
+    expect(citat('Gå inomhus.')).toBe('”Gå inomhus.”')
   })
 
   it('låter citattecken som hör till källans text stå kvar', () => {

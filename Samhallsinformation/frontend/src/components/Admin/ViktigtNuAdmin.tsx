@@ -198,11 +198,12 @@ function Formular({
           aria-describedby="text-fran-kallan-hjalp"
           className={`${fält} resize-y`}
         />
-        <span id="text-fran-kallan-hjalp" className="font-normal text-slate-500">
-          Klistra in en eller två meningar precis som källan skrev dem. Skriv inte om eller
-          sammanfatta: sajten förmedlar, den tolkar inte. Citattecken läggs till automatiskt.
-        </span>
       </label>
+      {/* Utanför etiketten: annars läses hjälptexten upp två gånger. */}
+      <p id="text-fran-kallan-hjalp" className="-mt-2 text-sm text-slate-500">
+        Klistra in en eller två meningar precis som källan skrev dem. Skriv inte om eller
+        sammanfatta: sajten förmedlar, den tolkar inte. Citattecken läggs till automatiskt.
+      </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label className={etikett}>
