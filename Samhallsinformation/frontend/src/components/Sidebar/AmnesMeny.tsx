@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import { fetchAmnen } from '../../api/sources'
 import { fetchUserSources } from '../../api/userSources'
 import { useAnvandare } from '../../hooks/useAnvandare'
@@ -38,6 +39,8 @@ interface Props {
   onValjKalla: (shortName: string) => void
   /** Sparar en ny helordning (samma som den gamla menyns drag och släpp). */
   sparaOrdning: (ordning: string[]) => void
+  /** Länken till sidan Alla källor (flaggan alla_kallor); utelämnad = ingen länk. */
+  onOppnaAllaKallor?: () => void
 }
 
 export default function AmnesMeny({
@@ -47,6 +50,7 @@ export default function AmnesMeny({
   aktivKalla,
   onValjKalla,
   sparaOrdning,
+  onOppnaAllaKallor,
 }: Props) {
   const idPrefix = useId()
   const anvandare = useAnvandare()
@@ -276,6 +280,16 @@ export default function AmnesMeny({
             )
           })}
         </>
+      )}
+
+      {onOppnaAllaKallor && (
+        <Link
+          to="/kallor"
+          onClick={onOppnaAllaKallor}
+          className="mt-3 mx-1 rounded-lg border border-dashed border-violet-300 dark:border-violet-700 px-3 py-2.5 text-center text-[13px] font-semibold text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-slate-800"
+        >
+          Bläddra bland alla {sourceGroups.size} källor
+        </Link>
       )}
     </div>
   )

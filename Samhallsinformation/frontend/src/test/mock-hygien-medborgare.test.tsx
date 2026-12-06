@@ -43,6 +43,7 @@ const LEVANDE_FLAGGOR: FlagKey[] = [
   'viktigt_nu',
   'flode_amnen',
   'meny_amnen',
+  'alla_kallor',
   'kallor_lagg_till',
   'kallor_aktiva',
   'kallor_alla',

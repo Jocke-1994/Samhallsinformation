@@ -19,6 +19,7 @@ public static class FeatureFlagDefaults
         ["viktigt_nu"] = false,
         ["flode_amnen"] = false,
         ["meny_amnen"] = false,
+        ["alla_kallor"] = false,
         ["kallor_lagg_till"] = false,
         ["kallor_aktiva"] = true,
         ["kallor_rekommenderade"] = false,
