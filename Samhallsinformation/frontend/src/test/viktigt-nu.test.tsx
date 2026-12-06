@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import type { ViktigtNuAktivt, ViktigtNuMeddelande } from '../api/viktigtNu'
 
-// Viktigt nu: listan överst i flödet, det röda fältet för Kritisk och
+// Just nu: listan överst i flödet, det röda fältet för Kritisk och
 // att dolda meddelanden sparas i webbläsaren.
 
 const flaggor = { viktigt_nu: true }
@@ -116,12 +116,12 @@ describe('lib/viktigtNu', () => {
   })
 })
 
-describe('Viktigt nu i flödet', () => {
+describe('Just nu i flödet', () => {
   it('visar meddelandena med länk till källan på dator', async () => {
     hämta.mockResolvedValue([meddelande('v', 'Viktigt', 'SE-Alert tas i bruk')])
     visa(<Flöde vy="dator" />)
 
-    expect(await screen.findByRole('region', { name: 'Viktigt nu' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Just nu' })).toBeInTheDocument()
     expect(screen.getByText('SE-Alert tas i bruk')).toBeInTheDocument()
     const länk = screen.getByRole('link', { name: /Läs mer hos källan/ })
     expect(länk).toHaveAttribute('href', 'https://www.krisinformation.se/x')
@@ -150,7 +150,7 @@ describe('Viktigt nu i flödet', () => {
     visa(<Flöde vy="dator" />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Dölj meddelandet Första' }))
-    expect(screen.queryByRole('region', { name: 'Viktigt nu' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Just nu' })).not.toBeInTheDocument()
   })
 
   it('på mobil öppnar raden ett ark som Esc stänger', async () => {
@@ -160,9 +160,9 @@ describe('Viktigt nu i flödet', () => {
     ])
     visa(<Flöde vy="mobil" />)
 
-    const rad = await screen.findByRole('button', { name: 'Viktigt nu, 2 meddelanden. Öppna' })
+    const rad = await screen.findByRole('button', { name: 'Just nu, 2 meddelanden. Öppna' })
     fireEvent.click(rad)
-    const ark = screen.getByRole('dialog', { name: 'Viktigt nu' })
+    const ark = screen.getByRole('dialog', { name: 'Just nu' })
     expect(ark).toHaveTextContent('Andra')
     expect(screen.getByRole('button', { name: 'Stäng' })).toHaveFocus()
 
@@ -207,7 +207,7 @@ describe('Kritisk', () => {
     expect(larm).toHaveTextContent('VMA Göteborg')
     expect(larm).toHaveTextContent('Kan inte döljas')
     expect(screen.queryByRole('button', { name: /Dölj meddelandet VMA/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Viktigt nu' })).not.toHaveTextContent('VMA Göteborg')
+    expect(screen.getByRole('region', { name: 'Just nu' })).not.toHaveTextContent('VMA Göteborg')
   })
 })
 
@@ -235,7 +235,7 @@ describe('arket på mobil', () => {
       </QueryClientProvider>,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: /Viktigt nu, 1 meddelande/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Just nu, 1 meddelande/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Dölj meddelandet Första' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
@@ -244,9 +244,7 @@ describe('arket på mobil', () => {
       meddelande('b', 'Viktigt', 'Nytt'),
     ])
     await qc.refetchQueries()
-    expect(
-      await screen.findByRole('button', { name: /Viktigt nu, 1 meddelande/ }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Just nu, 1 meddelande/ })).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

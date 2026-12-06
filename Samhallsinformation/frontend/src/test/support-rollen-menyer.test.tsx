@@ -18,7 +18,7 @@ const ADMIN_MENY = [
   'Översikt',
   'Källhantering',
   'Sandlåda',
-  'Viktigt nu',
+  'Just nu',
   'Uppdateringar',
   'FAQ-hantering',
   'Användare',
@@ -149,7 +149,7 @@ vi.mock('../components/Admin/AdminFaq', () => stub('FAQ-innehåll'))
 vi.mock('../components/Admin/FeatureFlagsAdmin', () => stub('Flaggor-innehåll'))
 vi.mock('../components/Admin/SiteSettingsAdmin', () => stub('Sajtinställningar-innehåll'))
 vi.mock('../components/Admin/MaintenanceBannerAdmin', () => stub('Driftbanderoll-innehåll'))
-vi.mock('../components/Admin/ViktigtNuAdmin', () => stub('Viktigt nu-innehåll'))
+vi.mock('../components/Admin/ViktigtNuAdmin', () => stub('Just nu-innehåll'))
 vi.mock('../components/Admin/FunktionsIdePipeline', () => stub('Idéer-innehåll'))
 vi.mock('../components/Admin/Sandlada', () => stub('Sandlåda-innehåll'))
 vi.mock('../components/Admin/Handelsesok', () => stub('Händelsesök-innehåll'))
