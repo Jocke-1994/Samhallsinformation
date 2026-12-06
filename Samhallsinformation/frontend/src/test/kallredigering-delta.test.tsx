@@ -78,6 +78,21 @@ describe('Källredigering skickar delta (V3-21, E6#15)', () => {
     expect(updateAdminSource).toHaveBeenCalledWith(7, { name: 'Nytt namn' })
   })
 
+  it('skickar valt ämne och uppdaterar källistan som flödet läser', async () => {
+    const qc = renderaMedQuery()
+    const ogiltigförklara = vi.spyOn(qc, 'invalidateQueries')
+    await öppnaRedigering()
+    const väljare = await screen.findByLabelText('Ämne')
+    await waitFor(() => expect(väljare).toBeEnabled())
+    await userEvent.selectOptions(väljare, 'Polis och rätt')
+    await userEvent.click(sparaKnapp())
+
+    await waitFor(() =>
+      expect(updateAdminSource).toHaveBeenCalledWith(7, { amne: 'Polis och rätt' }),
+    )
+    await waitFor(() => expect(ogiltigförklara).toHaveBeenCalledWith({ queryKey: ['sources'] }))
+  })
+
   it('skickar isPublished bara när formulärets publicera-växel rörts', async () => {
     renderaMedQuery()
     await öppnaRedigering()

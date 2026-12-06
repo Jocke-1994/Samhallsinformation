@@ -60,17 +60,17 @@ public class SourceAmneTests
     }
 
     [Fact]
-    public void Forval_PekarBaraPaFastaAmnen()
+    public void Effektivt_Forval_PekarBaraPaFastaAmnen()
     {
         foreach (var kortnamn in new[] { "Polisen", "Krisinformation", "SMHI", "Trafikverket",
-                     "Folkhälsomyndigheten", "Läkemedelsverket", "Livsmedelsverket", "Kemikalieinspektionen" })
+                     "Folkhälsomyndigheten", "Läkemedelsverket", "Livsmedelsverket", "Kemikalieinspektionen", "KEMI" })
             Assert.Contains(Amnen.Effektivt(null, kortnamn), Amnen.Alla);
         Assert.Contains(Amnen.Standard, Amnen.Alla);
         Assert.Equal(8, Amnen.Alla.Length);
     }
 
     [Fact]
-    public async Task GetSources_GerEffektivtAmne()
+    public async Task GetSources_MedOchUtanValtAmne_GerEffektivtAmne()
     {
         using var db = TestDb.Create();
         AddSource(db, "Polisen");
@@ -86,7 +86,7 @@ public class SourceAmneTests
     }
 
     [Fact]
-    public void GetAmnen_GerDenFastaListanIOrdning()
+    public void GetAmnen_Anrop_GerDenFastaListanIOrdning()
     {
         var ok = Assert.IsType<OkObjectResult>(NewController(TestDb.Create()).GetAmnen());
         Assert.Equal(Amnen.Alla, Assert.IsType<string[]>(ok.Value));
@@ -105,6 +105,63 @@ public class SourceAmneTests
         Assert.Equal("Kommun och region", (await db.Sources.AsNoTracking().SingleAsync()).Amne);
         var logg = await db.AdminActivityLogs.SingleAsync();
         Assert.Contains("Ämne: Polis och rätt → Kommun och region", logg.Detalj);
+    }
+
+    [Fact]
+    public async Task Patch_Amne_GallerAllaKallorMedSammaKortnamn()
+    {
+        using var db = TestDb.Create();
+        var polisen = AddSource(db, "Polisen");
+        var efterlysningar = AddSource(db, "Polisen");
+        var smhi = AddSource(db, "SMHI");
+
+        await NewController(db).UpdateSource(polisen.Id,
+            new UpdateSourceRequest(null, null, null, null, null, null, "Kommun och region"));
+
+        var rader = await db.Sources.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.Amne);
+        Assert.Equal("Kommun och region", rader[polisen.Id]);
+        Assert.Equal("Kommun och region", rader[efterlysningar.Id]);
+        Assert.Null(rader[smhi.Id]);
+    }
+
+    [Fact]
+    public async Task Patch_SammaSomForval_SparasMenLoggasInte()
+    {
+        using var db = TestDb.Create();
+        var src = AddSource(db, "Polisen");
+
+        await NewController(db).UpdateSource(src.Id,
+            new UpdateSourceRequest(null, null, null, null, null, null, "Polis och rätt"));
+
+        Assert.Equal("Polis och rätt", (await db.Sources.AsNoTracking().SingleAsync()).Amne);
+        Assert.Empty(db.AdminActivityLogs);
+    }
+
+    [Fact]
+    public async Task Patch_NyttKortnamnOchAmne_LoggarAmnetSomVisadesFore()
+    {
+        using var db = TestDb.Create();
+        var src = AddSource(db, "Polisen");
+
+        await NewController(db).UpdateSource(src.Id,
+            new UpdateSourceRequest(null, "Polis", null, null, null, null, "Kommun och region"));
+
+        var logg = await db.AdminActivityLogs.SingleAsync();
+        Assert.Contains("Ämne: Polis och rätt → Kommun och region", logg.Detalj);
+    }
+
+    [Fact]
+    public async Task Patch_NyttKortnamnUtanAmne_BehallerAmnetSomVisades()
+    {
+        using var db = TestDb.Create();
+        var src = AddSource(db, "Krisinformation");
+
+        await NewController(db).UpdateSource(src.Id,
+            new UpdateSourceRequest(null, "Krisinfo", null, null, null, null));
+
+        var sparad = await db.Sources.AsNoTracking().SingleAsync();
+        Assert.Equal("Krisinfo", sparad.ShortName);
+        Assert.Equal("Kris och beredskap", Amnen.Effektivt(sparad.Amne, sparad.ShortName));
     }
 
     [Fact]

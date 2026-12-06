@@ -18,8 +18,8 @@ public class Source
     public string? LastFetchError { get; set; }
 }
 
-// De fasta ämnena som källor sorteras under (beslut 2026-12-05). Ändras listan
-// måste frontendens AMNEN i src/lib/amnen.ts ändras likadant (paritetstest).
+// De fasta ämnena som källor sorteras under (beslut 2026-12-05). Listan finns
+// bara här; frontend hämtar den från GET /api/sources/amnen.
 public static class Amnen
 {
     public static readonly string[] Alla =
@@ -49,6 +49,9 @@ public static class Amnen
         ["Läkemedelsverket"] = "Hälsa och vård",
         ["Livsmedelsverket"] = "Livsmedel och produkter",
         ["Kemikalieinspektionen"] = "Livsmedel och produkter",
+        // Kurerade listan i Källhantering skapar KEMI; bootstrappern döper om
+        // den till Kemikalieinspektionen först vid nästa start.
+        ["KEMI"] = "Livsmedel och produkter",
     };
 
     public static string Effektivt(string? amne, string? kortnamn) =>

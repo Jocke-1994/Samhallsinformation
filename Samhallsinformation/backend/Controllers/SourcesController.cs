@@ -115,12 +115,36 @@ public class SourcesController : ControllerBase
         if (source == null) return NotFound();
         if (!ArGiltigtAmne(req.Amne)) return BadRequest(OgiltigtAmne);
 
+        // Ämnet som visas innan något ändras: förvalet beror på kortnamnet,
+        // som kan bytas i samma anrop.
+        var amneFore = Amnen.Effektivt(source.Amne, source.ShortName);
+
         var ändringar = new List<string>();
         if (req.Name != null && req.Name != source.Name) { ändringar.Add($"Namn: {source.Name} → {req.Name}"); source.Name = req.Name; }
-        if (req.ShortName != null && req.ShortName != source.ShortName) { ändringar.Add($"Kortnamn: {source.ShortName} → {req.ShortName}"); source.ShortName = req.ShortName; }
+        if (req.ShortName != null && req.ShortName != source.ShortName)
+        {
+            ändringar.Add($"Kortnamn: {source.ShortName} → {req.ShortName}");
+            // Ett nytt kortnamn får inte tyst byta ämne via förvalet: lås det
+            // ämne som visades.
+            source.Amne ??= amneFore;
+            source.ShortName = req.ShortName;
+        }
         if (req.Url != null && req.Url != source.Url) { ändringar.Add($"URL: {source.Url} → {req.Url}"); source.Url = req.Url; }
         if (req.Category != null && req.Category != source.Category) { ändringar.Add($"Kategori: {source.Category} → {req.Category}"); source.Category = req.Category; }
-        if (req.Amne != null && req.Amne != source.Amne) { ändringar.Add($"Ämne: {Amnen.Effektivt(source.Amne, source.ShortName)} → {req.Amne}"); source.Amne = req.Amne; }
+        if (req.Amne != null)
+        {
+            // Källor med samma kortnamn (t.ex. Polisen och Polisen Efterlysningar)
+            // visas som en källa i menyn och ska alltid ha samma ämne. Ett valt
+            // ämne sparas även när det är samma som förvalet, så att det står kvar.
+            var syskon = await _db.Sources
+                .Where(s => s.ShortName == source.ShortName && s.Id != source.Id)
+                .ToListAsync();
+            source.Amne = req.Amne;
+            foreach (var s in syskon) s.Amne = req.Amne;
+            if (req.Amne != amneFore)
+                ändringar.Add($"Ämne: {amneFore} → {req.Amne}"
+                    + (syskon.Count > 0 ? $" (även {string.Join(", ", syskon.Select(s => s.Name))})" : ""));
+        }
         if (req.IsActive.HasValue && req.IsActive.Value != source.IsActive) { ändringar.Add($"Aktiv: {source.IsActive} → {req.IsActive.Value}"); source.IsActive = req.IsActive.Value; }
         if (req.IsPublished.HasValue && req.IsPublished.Value != source.IsPublished) { ändringar.Add($"Publicerad: {source.IsPublished} → {req.IsPublished.Value}"); source.IsPublished = req.IsPublished.Value; }
 

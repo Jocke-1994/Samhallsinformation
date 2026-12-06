@@ -8,6 +8,7 @@ import {
   type AdminSearchEvent,
 } from '../../api/eventSearch'
 import NewsItem from '../NewsFeed/NewsItem'
+import { useKallAmnen } from '../../hooks/useKallAmnen'
 import {
   fetchAdminUsers,
   saveAdminUserEvent,
@@ -167,6 +168,7 @@ interface HandelsesokProps {
 }
 
 export default function Handelsesok({ onÖppnaAnvändare }: HandelsesokProps) {
+  const kallAmnen = useKallAmnen('publik')
   // Support får söka men inte spara händelser åt en användare (skrivåtgärden är
   // Admin-only i backend, D1/V3-10): ingen markering, ingen "Spara till användare",
   // och användarlistan behövs inte (den hämtades bara till spara-väljaren).
@@ -537,6 +539,7 @@ export default function Handelsesok({ onÖppnaAnvändare }: HandelsesokProps) {
                       event={e}
                       isRead
                       sourceName={e.sourceName}
+                      sourceAmne={kallAmnen[e.sourceId]}
                       checkbox={
                         skrivskyddad
                           ? undefined

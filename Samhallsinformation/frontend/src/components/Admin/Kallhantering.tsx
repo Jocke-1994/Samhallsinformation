@@ -332,24 +332,34 @@ export default function Kallhantering() {
     queryFn: fetchAdminSources,
     retry: 1,
   })
-  const { data: amnen = [] } = useQuery({
+  const {
+    data: amnen = [],
+    isPending: amnenLaddar,
+    isError: amnenFel,
+  } = useQuery({
     queryKey: ['amnen'],
     queryFn: fetchAmnen,
     staleTime: Infinity,
   })
+  // Flödet, sidomenyn och Mina källor läser ['sources']: en ändrad källa (t.ex.
+  // nytt ämne eller namn) ska synas där utan omladdning.
+  function uppdateraKällor() {
+    queryClient.invalidateQueries({ queryKey: ['admin-sources'] })
+    queryClient.invalidateQueries({ queryKey: ['sources'] })
+  }
 
   const createMutation = useMutation({
     mutationFn: createAdminSource,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-sources'] }),
+    onSuccess: uppdateraKällor,
   })
   const updateMutation = useMutation({
     mutationFn: ({ id, req }: { id: number; req: Parameters<typeof updateAdminSource>[1] }) =>
       updateAdminSource(id, req),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-sources'] }),
+    onSuccess: uppdateraKällor,
   })
   const deleteMutation = useMutation({
     mutationFn: deleteAdminSource,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-sources'] }),
+    onSuccess: uppdateraKällor,
     onError: (err, id) => {
       // Visa serverns text (t.ex. att dedikerade källor inte kan raderas) på källans rad — samma ruta som omsynk.
       setResyncResultat({
@@ -918,6 +928,8 @@ export default function Kallhantering() {
                               id={`amne-${redigerar.id}`}
                               value={redigerar.amne}
                               onChange={(e) => setUtkast((u) => ({ ...u, amne: e.target.value }))}
+                              disabled={amnenLaddar || amnenFel}
+                              aria-describedby={amnenFel ? `amne-fel-${redigerar.id}` : undefined}
                               className={selectCls}
                             >
                               {(amnen.includes(redigerar.amne)
@@ -929,6 +941,11 @@ export default function Kallhantering() {
                                 </option>
                               ))}
                             </select>
+                            {amnenFel && (
+                              <p id={`amne-fel-${redigerar.id}`} className="text-xs text-red-600">
+                                Kunde inte hämta ämnena. Ladda om sidan för att byta ämne.
+                              </p>
+                            )}
                           </div>
                         </div>
                         <div className="flex items-center gap-2 mt-3">
