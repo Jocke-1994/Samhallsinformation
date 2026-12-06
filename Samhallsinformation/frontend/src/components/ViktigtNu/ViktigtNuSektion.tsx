@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ViktigtNuMeddelande } from '../../api/viktigtNu'
-import { NIVA_STIL, citat, formatKortDatum, säkerLänk } from '../../lib/viktigtNu'
+import { NIVA_STIL, citat, formatKortDatum, säkerLänk, utanCitattecken } from '../../lib/viktigtNu'
 
 function Ikon({ className }: { className: string }) {
   return (
@@ -36,7 +36,7 @@ export function Kort({ m, onDölj }: { m: ViktigtNuMeddelande; onDölj?: (id: st
       <div className="flex-1 min-w-0">
         <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{m.rubrik}</h3>
         <p className="mt-0.5 text-[13px] leading-snug text-slate-600 dark:text-slate-300">
-          {m.text ? (
+          {utanCitattecken(m.text) ? (
             citat(m.text)
           ) : (
             // Bara i admins förhandsvisning: publicerade meddelanden har alltid text.

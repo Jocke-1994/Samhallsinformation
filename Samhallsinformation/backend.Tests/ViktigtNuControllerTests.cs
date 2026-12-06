@@ -137,8 +137,10 @@ public class ViktigtNuControllerTests
     [InlineData("»Gå inomhus och stäng fönster»", "Gå inomhus och stäng fönster")]
     [InlineData("“Gå inomhus.“", "Gå inomhus.")]
     [InlineData("‚Gå inomhus.‘", "‚Gå inomhus.‘")]
-    [InlineData("”Gå inomhus och stäng fönster”.", "Gå inomhus och stäng fönster.")]
-    [InlineData("”Gå inomhus.”.", "Gå inomhus.")]
+    // Inget annat än citattecknen tas bort: punkten utanför står kvar.
+    [InlineData("”Gå inomhus och stäng fönster”.", "”Gå inomhus och stäng fönster”.")]
+    [InlineData("\"Gå inomhus.”", "Gå inomhus.")]
+    [InlineData("›Gå inomhus.›", "Gå inomhus.")]
     [InlineData("\uFEFF”Gå inomhus.”", "Gå inomhus.")]
     // Citattecken som hör till källans text står kvar.
     [InlineData("Myndigheten kallar läget \"allvarligt\"", "Myndigheten kallar läget \"allvarligt\"")]

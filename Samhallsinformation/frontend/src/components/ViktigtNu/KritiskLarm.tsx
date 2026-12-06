@@ -1,4 +1,4 @@
-import { citat, formatUtfärdat, säkerLänk } from '../../lib/viktigtNu'
+import { citat, formatUtfärdat, säkerLänk, utanCitattecken } from '../../lib/viktigtNu'
 import { useViktigtNu } from './useViktigtNu'
 
 // Kritiska meddelanden (t.ex. VMA) som ett rött fält högst upp på sajten.
@@ -37,7 +37,9 @@ export default function KritiskLarm() {
                 Kritisk · Gäller nu{m.omrade !== 'Hela landet' ? ` · ${m.omrade}` : ''}
               </p>
               <p className="mt-0.5 text-base font-bold">{m.rubrik}</p>
-              <p className="mt-1 text-sm leading-snug">{citat(m.text)}</p>
+              {utanCitattecken(m.text) && (
+                <p className="mt-1 text-sm leading-snug">{citat(m.text)}</p>
+              )}
               <p className="mt-1.5 text-xs text-red-100">
                 {m.kalla} · {formatUtfärdat(m.visasFranUtc, nu)}
                 {länk && (

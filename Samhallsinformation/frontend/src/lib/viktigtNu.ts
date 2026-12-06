@@ -76,45 +76,32 @@ const CITAT_PAR: [string, string][] = [
   ['\u00BB', '\u00AB'],
   ['\u00BB', '\u00BB'],
   ['\u2039', '\u203A'],
+  ['\u203A', '\u203A'],
+  ['"', '\u201D'],
+  ['\u201D', '"'],
 ]
 const ANDRA_CITATTECKEN = /["\u201D\u201C\u201E\u00AB\u00BB\u2039\u203A]/
-const SKILJETECKEN = '.!?'
 // Samma som backend: blanktecken (även NEL, U+0085), BOM och osynliga tecken
 // som följer med vid kopiering från webb och PDF, i båda ändar.
 const trimma = (s: string) =>
   s.replace(/^[\s\u0085\u200B-\u200F\u2060\u00AD]+|[\s\u0085\u200B-\u200F\u2060\u00AD]+$/g, '')
 
+// Bara citattecknen tas bort; inget annat tecken flyttas eller tas bort
+// (information omformuleras aldrig). "”Gå inomhus”." lämnas därför orört.
 export function utanCitattecken(text: string): string {
   let t = trimma(text)
   while (t.length >= 2) {
-    // En punkt direkt efter det stängande citattecknet ("”Gå inomhus”.") flyttas
-    // in, så att citatet blir helt. ? och ! flyttas inte: de kan ändra vad källan sade.
-    let efter = ''
-    let kropp = t
-    if (
-      kropp.length >= 3 &&
-      kropp.at(-1) === '.' &&
-      CITAT_PAR.some(([, stäng]) => kropp.at(-2) === stäng)
-    ) {
-      efter = kropp.at(-1)!
-      kropp = kropp.slice(0, -1)
-    }
-    const inre = kropp.slice(1, -1)
-    const par = CITAT_PAR.some(([öppna, stäng]) => kropp.startsWith(öppna) && kropp.endsWith(stäng))
+    const inre = t.slice(1, -1)
+    const par = CITAT_PAR.some(([öppna, stäng]) => t.startsWith(öppna) && t.endsWith(stäng))
     if (!par || ANDRA_CITATTECKEN.test(inre)) break
-    const ny = trimma(inre)
-    if (efter && ny && SKILJETECKEN.includes(ny.at(-1)!)) {
-      // Samma tecken två gånger: ett räcker. Olika tecken lämnas orörda.
-      if (ny.at(-1) !== efter) break
-      efter = ''
-    }
-    t = efter && ny ? ny + efter : ny
+    t = trimma(inre)
   }
   return t
 }
 
 // Citattecknen runt texten väljs så att de inte finns i källans text, så att
-// det syns var citatet börjar och slutar: ”…”, annars »…«, annars „…“.
+// det syns var citatet börjar och slutar: ”…”, annars »…», annars „…“. Har
+// texten alla tre visas den utan egna citattecken.
 const OMSLUTANDE: [string, string][] = [
   ['\u201D', '\u201D'],
   ['\u00BB', '\u00BB'],
@@ -122,9 +109,8 @@ const OMSLUTANDE: [string, string][] = [
 ]
 export function citat(text: string): string {
   const t = utanCitattecken(text)
-  const [öppna, stäng] =
-    OMSLUTANDE.find(([ö, s]) => !t.includes(ö) && !t.includes(s)) ?? OMSLUTANDE[0]
-  return `${öppna}${t}${stäng}`
+  const par = OMSLUTANDE.find(([ö, s]) => !t.includes(ö) && !t.includes(s))
+  return par ? `${par[0]}${t}${par[1]}` : t
 }
 
 // Ett dolt meddelande kopplas till id + senaste ändring: ändrar admin texten

@@ -189,7 +189,7 @@ public class ViktigtNuController : ControllerBase
         ('"', '"'), ('\u201D', '\u201D'), ('\u201C', '\u201D'), ('\u201C', '\u201C'),
         ('\u201E', '\u201C'), ('\u201E', '\u201D'),
         ('\u00AB', '\u00BB'), ('\u00BB', '\u00AB'), ('\u00BB', '\u00BB'),
-        ('\u2039', '\u203A'),
+        ('\u2039', '\u203A'), ('\u203A', '\u203A'), ('\u0022', '\u201D'), ('\u201D', '\u0022'),
     ];
 
     // Tecken som inte får finnas inuti för att det yttre paret ska tas bort.
@@ -198,8 +198,6 @@ public class ViktigtNuController : ControllerBase
     // Osynliga tecken som följer med vid kopiering från webb och PDF.
     private static readonly char[] Osynliga =
         ['\uFEFF', '\u200B', '\u200C', '\u200D', '\u200E', '\u200F', '\u2060', '\u00AD'];
-
-    private const string Skiljetecken = ".!?";
 
     // Samma som frontendens trimma(): blanktecken och osynliga tecken i båda ändar.
     private static string Trimma(string s)
@@ -212,34 +210,18 @@ public class ViktigtNuController : ControllerBase
         }
     }
 
+    // Bara citattecknen tas bort; inget annat tecken flyttas eller tas bort
+    // (information omformuleras aldrig). "”Gå inomhus”." lämnas därför orört.
     internal static string UtanCitattecken(string? text)
     {
         var t = Trimma(text ?? "");
         while (t.Length >= 2)
         {
-            // En punkt direkt efter det stängande citattecknet ("”Gå inomhus”.")
-            // flyttas in, så att citatet blir helt. ? och ! flyttas inte: de kan
-            // ändra vad källan sade.
-            var efter = '\0';
-            var kropp = t;
-            if (kropp.Length >= 3 && kropp[^1] == '.' && CitatPar.Any(p => kropp[^2] == p.Stang))
-            {
-                efter = kropp[^1];
-                kropp = kropp[..^1];
-            }
-            var inre = kropp[1..^1];
-            if (!CitatPar.Any(p => kropp[0] == p.Oppna && kropp[^1] == p.Stang)
+            var inre = t[1..^1];
+            if (!CitatPar.Any(p => t[0] == p.Oppna && t[^1] == p.Stang)
                 || inre.IndexOfAny(AndraCitattecken.ToCharArray()) >= 0)
                 break;
-            var ny = Trimma(inre);
-            if (efter != '\0' && ny.Length > 0 && Skiljetecken.Contains(ny[^1]))
-            {
-                // ”Gå inomhus.”. → samma tecken två gånger, ett räcker. Olika
-                // tecken (”… inomhus.”!) lämnas orörda: inget ska försvinna.
-                if (ny[^1] != efter) break;
-                efter = '\0';
-            }
-            t = efter != '\0' && ny.Length > 0 ? ny + efter : ny;
+            t = Trimma(inre);
         }
         return t;
     }
