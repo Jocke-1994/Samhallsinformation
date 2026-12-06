@@ -23,7 +23,7 @@ vi.mock('../api/activityLog', () => ({ createActivityLogEntry: vi.fn() }))
 // Ämnet på träffarna (useKallAmnen): inga riktiga nätverksanrop i testet.
 vi.mock('../api/sources', () => ({
   fetchSources: async () => [],
-  fetchAdminSources: async () => [],
+  fetchAdminAmnen: async () => ({}),
 }))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ roll: 'Admin', aktivVy: 'Admin' }) }))
 // NewsItem drar in flera kontexter som inte är relevanta här — en enkel stand-in räcker.

@@ -110,6 +110,14 @@ export async function fetchAdminSources(): Promise<AdminSource[]> {
   return res.json()
 }
 
+// Källa-id → ämne för alla källor, även opublicerade (lättare än adminlistan,
+// som räknar händelser). Nycklarna kommer som strängar i JSON.
+export async function fetchAdminAmnen(): Promise<Record<number, string>> {
+  const res = await adminFetch('/api/admin/sources/amnen')
+  if (!res.ok) throw await felFranSvar(res, 'fetchAdminAmnen')
+  return res.json()
+}
+
 export async function createAdminSource(req: {
   name: string
   shortName: string

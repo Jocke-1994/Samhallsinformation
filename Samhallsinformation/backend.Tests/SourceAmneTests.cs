@@ -240,6 +240,74 @@ public class SourceAmneTests
     }
 
     [Fact]
+    public async Task UpdateSource_KallaLamnarGruppen_KvarvarandeBehallerAmnet()
+    {
+        using var db = TestDb.Create();
+        var a = AddSource(db, "Foo", "Kris och beredskap");
+        var b = AddSource(db, "Foo");
+
+        await NewController(db).UpdateSource(a.Id, new UpdateSourceRequest(null, "Foo2", null, null, null, null));
+
+        Assert.Equal("Kris och beredskap", (await db.Sources.AsNoTracking().SingleAsync(s => s.Id == b.Id)).Amne);
+        Assert.Equal("Kris och beredskap", (await db.Sources.AsNoTracking().SingleAsync(s => s.Id == a.Id)).Amne);
+    }
+
+    [Fact]
+    public async Task DeleteSource_KallanSomBarAmnet_KvarvarandeBehallerDet()
+    {
+        using var db = TestDb.Create();
+        var a = AddSource(db, "Foo", "Kris och beredskap");
+        var b = AddSource(db, "Foo");
+
+        Assert.IsType<NoContentResult>(await NewController(db).DeleteSource(a.Id));
+
+        Assert.Equal("Kris och beredskap", (await db.Sources.AsNoTracking().SingleAsync(s => s.Id == b.Id)).Amne);
+    }
+
+    [Fact]
+    public async Task UpdateSource_NyttKortnamnOchAmne_LoggarNyaGruppensKallor()
+    {
+        using var db = TestDb.Create();
+        var s = AddSource(db, "SMHI");
+        var b = AddSource(db, "Polisen");
+        b.Name = "Polisen B";
+        db.SaveChanges();
+
+        await NewController(db).UpdateSource(s.Id,
+            new UpdateSourceRequest(null, "Polisen", null, null, null, null, "Väder och natur"));
+
+        Assert.Equal("Väder och natur", (await db.Sources.AsNoTracking().SingleAsync(x => x.Id == b.Id)).Amne);
+        Assert.Contains("(även Polisen B)", (await db.AdminActivityLogs.SingleAsync()).Detalj);
+    }
+
+    [Fact]
+    public async Task CreateSource_SammaKortnamnUtanAmne_SparasPaAllaIGruppen()
+    {
+        using var db = TestDb.Create();
+        AddSource(db, "Polisen");
+
+        await NewController(db).CreateSource(
+            new CreateSourceRequest("Polisen Nattflöde", "Polisen", "https://x.se", null, null, SourceType.RSS));
+
+        Assert.All(await db.Sources.AsNoTracking().ToListAsync(), s => Assert.Equal("Polis och rätt", s.Amne));
+    }
+
+    [Fact]
+    public async Task GetAdminAmnen_AllaKallor_GerAmnePerId()
+    {
+        using var db = TestDb.Create();
+        var a = AddSource(db, "Polisen");
+        var b = AddSource(db, "Okänd");
+        b.IsPublished = false;
+        db.SaveChanges();
+
+        var ok = Assert.IsType<OkObjectResult>(await NewController(db).GetAdminAmnen());
+        var karta = Assert.IsType<Dictionary<int, string>>(ok.Value);
+        Assert.Equal("Polis och rätt", karta[a.Id]);
+        Assert.Equal("Myndighetsnyheter", karta[b.Id]);
+    }
+
+    [Fact]
     public async Task UpdateSource_OgiltigtAmne_NekasOchAndrarInget()
     {
         using var db = TestDb.Create();

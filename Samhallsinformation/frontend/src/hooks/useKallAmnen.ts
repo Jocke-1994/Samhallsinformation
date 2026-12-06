@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchAdminSources, fetchSources } from '../api/sources'
+import { fetchAdminAmnen, fetchSources } from '../api/sources'
 import type { Source } from '../types'
 
 // Källans ämne per källa-id, för vyer som visar händelser utanför flödet.
@@ -13,16 +13,13 @@ export function useKallAmnen(läge: 'publik' | 'admin' = 'publik'): Record<numbe
     enabled: läge === 'publik',
   })
   const admin = useQuery({
-    queryKey: ['admin-sources'],
-    queryFn: fetchAdminSources,
+    queryKey: ['admin-amnen'],
+    queryFn: fetchAdminAmnen,
     enabled: läge === 'admin',
-    // Admin-listan räknar alla händelser per källa; här behövs bara ämnena.
     staleTime: 5 * 60_000,
-    refetchOnWindowFocus: false,
   })
   return useMemo(() => {
-    if (läge === 'admin')
-      return Object.fromEntries((admin.data ?? []).map((s) => [s.id, s.effektivtAmne]))
+    if (läge === 'admin') return admin.data ?? {}
     return Object.fromEntries((publik.data ?? []).flatMap((s) => (s.amne ? [[s.id, s.amne]] : [])))
   }, [läge, admin.data, publik.data])
 }

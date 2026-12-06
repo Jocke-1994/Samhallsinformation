@@ -352,6 +352,7 @@ export default function Kallhantering() {
   function uppdateraKällor() {
     queryClient.invalidateQueries({ queryKey: ['admin-sources'] })
     queryClient.invalidateQueries({ queryKey: ['sources'] })
+    queryClient.invalidateQueries({ queryKey: ['admin-amnen'] })
   }
 
   const createMutation = useMutation({

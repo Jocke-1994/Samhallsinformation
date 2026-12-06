@@ -109,7 +109,7 @@ vi.mock('../api/activityLog', () => ({ createActivityLogEntry: vi.fn() }))
 vi.mock('../api/sources', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/sources')>()),
   fetchSources: async () => [],
-  fetchAdminSources: async () => [],
+  fetchAdminAmnen: async () => ({}),
 }))
 vi.mock('../api/events', () => ({ checkEventLinkStatus: vi.fn() }))
 vi.mock('../api/eventSearch', () => ({
