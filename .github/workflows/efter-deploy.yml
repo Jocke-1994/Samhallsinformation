@@ -4,9 +4,12 @@ name: Efter deploy
 # Vercel (frontend) rapporterar sina deployer till GitHub, så kontrollen
 # startar när deployen faktiskt är klar, utan gissad väntetid.
 #
-# Backend: väntar tills /api/health svarar med den nya commiten, och testar
-# sedan de publika anrop som startsidan behöver, plus CORS mot frontend.
-# Frontend: startsidan laddar och dess JavaScript går att hämta.
+# Båda delarna väntar först tills produktionen kör just den commit som
+# deployades (backend: /api/health, frontend: <meta name="si-version"> i
+# index.html), se .github/scripts/vanta_pa_version.sh. Annars kan en gammal,
+# fungerande version ge grönt.
+# Backend: sedan de publika anrop som startsidan behöver, plus CORS.
+# Frontend: sedan att startsidans JavaScript går att hämta.
 #
 # Går något fel blir körningen röd och GitHub mejlar. Ingen automatisk
 # återställning här:
@@ -25,11 +28,17 @@ permissions:
 # Ingen concurrency-grupp: varje deploy skickar flera statusar (pågår,
 # klar, inaktiv), och en grupp skulle låta en överhoppad status avbryta
 # kontrollen av en klar deploy. Att en nyare version redan kör hanteras i
-# stället i backend-jobbet.
+# stället av vänte-skriptet.
 
 env:
   BACKEND: https://samhallsinformation-production.up.railway.app
   FRONTEND: https://samhallsinformation.se
+  SHA: ${{ github.event.deployment.sha }}
+  # Högst så här länge väntar kontrollen på att den nya versionen kör.
+  MAX_SEKUNDER: 600
+
+# GitHub kör stegen med bash -eo pipefail: rör som kan misslyckas avslutas
+# med "|| true" så att felet skrivs ut i stället för att steget avbryts tyst.
 
 jobs:
   backend:
@@ -40,38 +49,18 @@ jobs:
       endsWith(github.event.deployment.environment, '/ production')
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # GitHub kör stegen med bash -eo pipefail: rör som kan misslyckas
-    # avslutas med "|| true" så att felet skrivs ut i stället för att steget
-    # avbryts tyst.
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - name: Vänta på den nya versionen
         id: version
         env:
-          SHA: ${{ github.event.deployment.sha }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          # Railway rapporterar klart lite innan trafiken har flyttats, så
-          # vänta tills /api/health svarar med just den här commiten.
-          for i in $(seq 1 60); do
-            version=$(curl -s --max-time 15 "$BACKEND/api/health" | jq -r '.version // empty' 2>/dev/null || true)
-            if [ "$version" = "$SHA" ]; then
-              echo "Den nya versionen kör efter $((i * 10)) s."
-              echo "kontrollera=true" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            # Har en ännu nyare commit hunnit ut kontrollerar dess egen körning.
-            if [ -n "$version" ] && [ "$version" != "okand" ]; then
-              status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$SHA...$version" --jq .status 2>/dev/null || true)
-              if [ "$status" = "ahead" ]; then
-                echo "::notice::En nyare version ($version) kör redan. Dess egen kontroll gäller."
-                echo "kontrollera=false" >> "$GITHUB_OUTPUT"
-                exit 0
-              fi
-            fi
-            sleep 10
-          done
-          echo "::error::Backend svarar inte med commit $SHA efter 10 minuter (senast: '${version:-inget svar}')."
-          exit 1
+        run: bash .github/scripts/vanta_pa_version.sh backend
 
       - name: Kontrollera publika anrop
         if: steps.version.outputs.kontrollera == 'true'
@@ -81,7 +70,9 @@ jobs:
           kolla() { # sökväg, jq-uttryck som ska vara sant
             kod=$(curl -s -o svar.json -w '%{http_code}' --max-time 20 "$BACKEND$1" || true)
             if [ "$kod" != "200" ] || ! jq -e "$2" svar.json >/dev/null 2>&1; then
-              echo "::error::$1 gav $kod: $(head -c 200 svar.json 2>/dev/null)"
+              echo "::error::$1 gav $kod."
+              head -c 300 svar.json 2>/dev/null || true
+              echo
               fel=1
             else
               echo "ok  $1"
@@ -98,7 +89,7 @@ jobs:
           cors=$(curl -s -D - -o /dev/null --max-time 20 -H "Origin: $FRONTEND" "$BACKEND/api/settings/site" \
             | tr -d '\r' | awk -F': ' 'tolower($1) == "access-control-allow-origin" {print $2}' || true)
           if [ "$cors" != "$FRONTEND" ]; then
-            echo "::error::CORS: backend svarar '$cors' i stället för $FRONTEND."
+            echo "::error::CORS: backend svarar inte med $FRONTEND som tillåtet ursprung."
             fel=1
           else
             echo "ok  CORS"
@@ -112,19 +103,27 @@ jobs:
       github.event.deployment.creator.login == 'vercel[bot]' &&
       github.event.deployment.environment == 'Production'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Vänta på den nya versionen
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/vanta_pa_version.sh frontend
+
+      # sida.html är startsidan som vänte-steget hämtade med rätt version.
       - name: Kontrollera startsidan
+        if: steps.version.outputs.kontrollera == 'true'
         run: |
           set -u
-          # Några försök: domänen kan peka om några sekunder efter att Vercel rapporterat klart.
-          for i in 1 2 3 4 5 6; do
-            kod=$(curl -s -o sida.html -w '%{http_code}' --max-time 20 "$FRONTEND/" || true)
-            if [ "$kod" = "200" ] && grep -q '<div id="root">' sida.html; then break; fi
-            sleep 10
-          done
-          if [ "$kod" != "200" ] || ! grep -q '<div id="root">' sida.html; then
-            echo "::error::Startsidan gav $kod eller saknar appens rotelement."
+          if ! grep -q '<div id="root">' sida.html; then
+            echo "::error::Startsidan saknar appens rotelement."
             exit 1
           fi
           skript=$(grep -o 'src="/assets/[^"]*\.js"' sida.html | head -n1 | cut -d'"' -f2 || true)

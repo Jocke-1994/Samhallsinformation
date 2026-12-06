@@ -52,7 +52,7 @@ public class AnonymousEndpointsGuardTests
         new("SiteSettingsController", "GetSiteSettings", "GET", "Globala sajtinställningar (visa Logga in/Skapa konto-knappar) som utloggade besökare behöver."),
         new("SourcesController", "GetSources",      "GET",  "Publik källista i sidomenyn; bara publicerade källor."),
         new("UppdateringarController", "GetUppdateringar", "GET", "Publik changelog/Nyheter; bara publicerade poster. Anonyma får bara punkter med Synlighet=\"alla\"; giltig JWT (läses via User, ingen [Authorize]) ger även \"inloggade\"-punkter."),
-        new("HealthController", "GetHealth",        "GET",  "Hälsokollen efter varje deploy körs från GitHub utan konto. Svarar bara med status och commit (som redan är publik), ingen data; en databasanslutning ur poolen per anrop."),
+        new("HealthController", "GetHealth",        "GET",  "Hälsokollen efter varje deploy körs från GitHub utan konto. Svarar bara med status och commit (som redan är publik), ingen data; en databasanslutning ur poolen per anrop, därför egen rate limit-policy (60/min/IP)."),
         new("PushController", "GetPublicKey",       "GET",  "Publik VAPID-nyckel som webbläsaren behöver för pushManager.subscribe() (publik per design)."),
 
         // --- Publik skrivning / tjänst-till-tjänst ---

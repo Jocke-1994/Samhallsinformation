@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using Samhallsinformation.Controllers;
 using Samhallsinformation.Data;
 using Xunit;
@@ -15,7 +16,7 @@ public class HealthControllerTests
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { [HealthController.VersionVariabel] = version })
             .Build();
-        return new HealthController(db, config)
+        return new HealthController(db, config, NullLogger<HealthController>.Instance)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
@@ -25,7 +26,7 @@ public class HealthControllerTests
         .UseInMemoryDatabase(Guid.NewGuid().ToString())
         .Options);
 
-    // En SQLite-fil i en mapp som inte finns, öppnad skrivskyddat: anslutningen misslyckas.
+    // En SQLite-fil i en mapp som inte finns, öppnad skrivskyddat: CanConnectAsync svarar false.
     private static AppDbContext TrasigDb() => new(new DbContextOptionsBuilder<AppDbContext>()
         .UseSqlite($"Data Source={Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "saknas.db")};Mode=ReadOnly")
         .Options);
@@ -44,18 +45,45 @@ public class HealthControllerTests
         Assert.Equal("no-store", controller.Response.Headers.CacheControl.ToString());
     }
 
-    [Fact]
-    public async Task GetHealth_VersionSaknas_GerOkand()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task GetHealth_VersionSaknasEllerTom_GerOkand(string? version)
     {
         using var db = InMemoryDb();
 
-        var resultat = Assert.IsType<OkObjectResult>(await NewController(db, null).GetHealth(CancellationToken.None));
+        var resultat = Assert.IsType<OkObjectResult>(await NewController(db, version).GetHealth(CancellationToken.None));
 
-        Assert.Equal("okand", Assert.IsType<HealthResponse>(resultat.Value).Version);
+        Assert.Equal(HealthController.OkandVersion, Assert.IsType<HealthResponse>(resultat.Value).Version);
+    }
+
+    // Ett undantag från databasen (här: en kontext som redan stängts) ska ge 503, inte 500.
+    [Fact]
+    public async Task GetHealth_DatabasenKastarUndantag_Ger503()
+    {
+        var db = InMemoryDb();
+        var controller = NewController(db, "abc123");
+        db.Dispose();
+
+        var resultat = Assert.IsType<ObjectResult>(await controller.GetHealth(CancellationToken.None));
+
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, resultat.StatusCode);
+        Assert.Equal("databasen-svarar-inte", Assert.IsType<HealthResponse>(resultat.Value).Status);
     }
 
     [Fact]
-    public async Task GetHealth_DatabasenSvararInte_Ger503()
+    public async Task GetHealth_AvbrytsAvKlienten_KastarVidare()
+    {
+        using var db = TrasigDb();
+        using var avbryt = new CancellationTokenSource();
+        avbryt.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => NewController(db, "abc123").GetHealth(avbryt.Token));
+    }
+
+    [Fact]
+    public async Task GetHealth_DatabasenSvararFalse_Ger503()
     {
         using var db = TrasigDb();
 
