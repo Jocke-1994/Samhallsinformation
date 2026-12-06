@@ -181,20 +181,32 @@ public class ViktigtNuController : ControllerBase
     }
 
     // Par av öppnande och stängande citattecken. Bara ett par som omsluter hela
-    // texten tas bort, och bara om det inte finns fler av samma tecken inuti:
-    // citattecken som hör till källans text ska stå kvar (ordagrant citat).
+    // texten tas bort, och bara om inga andra citattecken finns inuti: då hör
+    // de till källans text och ska stå kvar (ordagrant citat). Apostrofer (' ’)
+    // räknas inte, de är vanliga i löptext ("'90-talets", "Lars'").
     private static readonly (char Oppna, char Stang)[] CitatPar =
     [
-        ('"', '"'), ('\u201D', '\u201D'), ('\u201C', '\u201D'), ('\u201E', '\u201C'), ('\u201E', '\u201D'),
-        ('\u00AB', '\u00BB'), ('\u00BB', '\u00AB'), ('\u00BB', '\u00BB'), ('\u201C', '\u201C'),
-        ('\u2019', '\u2019'), ('\u2018', '\u2019'), ('\u201A', '\u2018'),
-        ('\u2039', '\u203A'), ('\u0027', '\u0027'),
+        ('"', '"'), ('\u201D', '\u201D'), ('\u201C', '\u201D'), ('\u201C', '\u201C'),
+        ('\u201E', '\u201C'), ('\u201E', '\u201D'),
+        ('\u00AB', '\u00BB'), ('\u00BB', '\u00AB'), ('\u00BB', '\u00BB'),
+        ('\u2018', '\u2019'), ('\u201A', '\u2018'), ('\u2039', '\u203A'),
     ];
 
-    // Samma blanktecken som frontendens trim(), inklusive BOM (U+FEFF).
-    private static string Trimma(string s) => s.Trim().Trim('\uFEFF').Trim();
+    // Tecken som inte får finnas inuti för att det yttre paret ska tas bort.
+    private const string AndraCitattecken = "\"\u201D\u201C\u201E\u00AB\u00BB\u2018\u201A\u2039\u203A";
 
     private const string Skiljetecken = ".!?";
+
+    // Samma som frontendens trimma(): blanktecken och BOM (U+FEFF) i båda ändar.
+    private static string Trimma(string s)
+    {
+        while (true)
+        {
+            var n = s.Trim().Trim('\uFEFF');
+            if (n == s) return n;
+            s = n;
+        }
+    }
 
     internal static string UtanCitattecken(string? text)
     {
@@ -203,19 +215,26 @@ public class ViktigtNuController : ControllerBase
         {
             // Ett skiljetecken direkt efter det stängande citattecknet
             // ("”Gå inomhus”.") flyttas in, så att citatet blir helt.
-            var efter = "";
+            var efter = '\0';
             var kropp = t;
             if (kropp.Length >= 3 && Skiljetecken.Contains(kropp[^1]) && CitatPar.Any(p => kropp[^2] == p.Stang))
             {
-                efter = kropp[^1..];
+                efter = kropp[^1];
                 kropp = kropp[..^1];
             }
             var inre = kropp[1..^1];
-            if (!CitatPar.Any(p => kropp[0] == p.Oppna && kropp[^1] == p.Stang
-                    && !inre.Contains(p.Oppna) && !inre.Contains(p.Stang)))
+            if (!CitatPar.Any(p => kropp[0] == p.Oppna && kropp[^1] == p.Stang)
+                || inre.IndexOfAny(AndraCitattecken.ToCharArray()) >= 0)
                 break;
             var ny = Trimma(inre);
-            t = efter.Length > 0 && ny.Length > 0 && !Skiljetecken.Contains(ny[^1]) ? ny + efter : ny;
+            if (efter != '\0' && ny.Length > 0 && Skiljetecken.Contains(ny[^1]))
+            {
+                // ”Gå inomhus.”. → samma tecken två gånger, ett räcker. Olika
+                // tecken (”… inomhus.”!) lämnas orörda: inget ska försvinna.
+                if (ny[^1] != efter) break;
+                efter = '\0';
+            }
+            t = efter != '\0' && ny.Length > 0 ? ny + efter : ny;
         }
         return t;
     }

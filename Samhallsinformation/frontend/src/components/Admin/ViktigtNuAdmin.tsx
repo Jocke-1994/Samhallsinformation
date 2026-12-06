@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   VIKTIGT_NU_NIVAER,
@@ -75,6 +75,7 @@ function Formular({
 }) {
   const queryClient = useQueryClient()
   const nu = useNu()
+  const hjälpId = useId()
   const [standard] = useState(standardTider)
   const [niva, setNiva] = useState<ViktigtNuNiva>(redigerar?.niva ?? 'Viktigt')
   const [rubrik, setRubrik] = useState(redigerar?.rubrik ?? '')
@@ -195,12 +196,12 @@ function Formular({
           onChange={(e) => setText(e.target.value)}
           rows={3}
           maxLength={TEXT_MAX + 20}
-          aria-describedby="text-fran-kallan-hjalp"
+          aria-describedby={hjälpId}
           className={`${fält} resize-y`}
         />
       </label>
       {/* Utanför etiketten: annars läses hjälptexten upp två gånger. */}
-      <p id="text-fran-kallan-hjalp" className="-mt-2 text-sm text-slate-500">
+      <p id={hjälpId} className="-mt-2 text-sm text-slate-500">
         Klistra in en eller två meningar precis som källan skrev dem. Skriv inte om eller
         sammanfatta: sajten förmedlar, den tolkar inte. Citattecken läggs till automatiskt.
       </p>

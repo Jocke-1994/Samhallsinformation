@@ -62,28 +62,27 @@ export function läggTillDold(nyckel: string, nu = Date.now()): string[] {
 
 // Texten är ett ordagrant citat från källan (beslut 2026-12-06). Ett par
 // citattecken som omsluter hela texten (och följt med vid kopieringen) tas
-// bort; gränssnittet sätter egna. Citattecken som hör till källans text står
-// kvar. Samma regel som backend (ViktigtNuController.UtanCitattecken).
+// bort; gränssnittet sätter egna. Finns andra citattecken inuti hör de till
+// källans text, och då rörs inget. Apostrofer (' ’) räknas inte, de är vanliga
+// i löptext. Samma regel som backend (ViktigtNuController.UtanCitattecken).
 const CITAT_PAR: [string, string][] = [
   ['"', '"'],
   ['\u201D', '\u201D'],
   ['\u201C', '\u201D'],
+  ['\u201C', '\u201C'],
   ['\u201E', '\u201C'],
   ['\u201E', '\u201D'],
   ['\u00AB', '\u00BB'],
   ['\u00BB', '\u00AB'],
-  ['\u201C', '\u201C'],
   ['\u00BB', '\u00BB'],
-  ['\u2019', '\u2019'],
   ['\u2018', '\u2019'],
   ['\u201A', '\u2018'],
   ['\u2039', '\u203A'],
-  ["'", "'"],
 ]
-
+const ANDRA_CITATTECKEN = /["\u201D\u201C\u201E\u00AB\u00BB\u2018\u201A\u2039\u203A]/
 const SKILJETECKEN = '.!?'
-// Samma som backend: trim() tar även bort BOM (U+FEFF).
-const trimma = (s: string) => s.trim()
+// Samma som backend: blanktecken (även NEL, U+0085) och BOM i båda ändar.
+const trimma = (s: string) => s.replace(/^[\s\u0085]+|[\s\u0085]+$/g, '')
 
 export function utanCitattecken(text: string): string {
   let t = trimma(text)
@@ -101,25 +100,24 @@ export function utanCitattecken(text: string): string {
       kropp = kropp.slice(0, -1)
     }
     const inre = kropp.slice(1, -1)
-    const par = CITAT_PAR.some(
-      ([öppna, stäng]) =>
-        kropp.startsWith(öppna) &&
-        kropp.endsWith(stäng) &&
-        !inre.includes(öppna) &&
-        !inre.includes(stäng),
-    )
-    if (!par) break
+    const par = CITAT_PAR.some(([öppna, stäng]) => kropp.startsWith(öppna) && kropp.endsWith(stäng))
+    if (!par || ANDRA_CITATTECKEN.test(inre)) break
     const ny = trimma(inre)
-    t = efter && ny && !SKILJETECKEN.includes(ny.at(-1)!) ? ny + efter : ny
+    if (efter && ny && SKILJETECKEN.includes(ny.at(-1)!)) {
+      // Samma tecken två gånger: ett räcker. Olika tecken lämnas orörda.
+      if (ny.at(-1) !== efter) break
+      efter = ''
+    }
+    t = efter && ny ? ny + efter : ny
   }
   return t
 }
 
 // Innehåller källans text egna ”…” används »…» runt citatet, så att det syns
-// var citatet börjar och slutar.
+// var citatet börjar och slutar (om texten inte redan har »).
 export function citat(text: string): string {
   const t = utanCitattecken(text)
-  return t.includes('\u201D') ? `\u00BB${t}\u00BB` : `\u201D${t}\u201D`
+  return t.includes('\u201D') && !t.includes('\u00BB') ? `\u00BB${t}\u00BB` : `\u201D${t}\u201D`
 }
 
 // Ett dolt meddelande kopplas till id + senaste ändring: ändrar admin texten
