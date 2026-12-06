@@ -155,6 +155,10 @@ function Ark({
   )
 }
 
+// Fler än så på dator trycker ner flödet för långt; resten bakom "Visa fler".
+// Listan är redan sorterad med det viktigaste först.
+const MAX_PA_DATOR = 3
+
 // "Viktigt nu" överst i flödet: meddelanden från myndigheter (inte Kritisk,
 // som ligger i det röda fältet). Dator: listan direkt under rubriken. Mobil:
 // en rad ovanför rubriken som öppnar listan i ett ark, så flödet inte trycks
@@ -170,8 +174,10 @@ export default function ViktigtNuSektion({
   onDölj: (id: string) => void
 }) {
   const [arkÖppet, setArkÖppet] = useState(false)
+  const [visaAlla, setAllaSynliga] = useState(false)
 
   if (övriga.length === 0) return null
+  const allaSynliga = visaAlla || övriga.length <= MAX_PA_DATOR
   const antal = övriga.length
   const antalText = `${antal} ${antal === 1 ? 'meddelande' : 'meddelanden'}`
 
@@ -220,9 +226,18 @@ export default function ViktigtNuSektion({
             · {antalText} från myndigheter
           </span>
         </div>
-        {övriga.map((m) => (
+        {(allaSynliga ? övriga : övriga.slice(0, MAX_PA_DATOR)).map((m) => (
           <Kort key={m.id} m={m} onDölj={onDölj} />
         ))}
+        {!allaSynliga && (
+          <button
+            type="button"
+            onClick={() => setAllaSynliga(true)}
+            className="self-start text-xs font-semibold text-violet-700 dark:text-violet-300 hover:underline px-1 py-1"
+          >
+            Visa {antal - MAX_PA_DATOR} till
+          </button>
+        )}
       </div>
     </section>
   )

@@ -91,7 +91,12 @@ describe('Adminpanelen Viktigt nu', () => {
       target: { value: 'http://msb.se' },
     })
     expect(publicera).toBeDisabled()
-    expect(screen.getByText('Länken måste börja med https://')).toBeInTheDocument()
+    expect(screen.getByText(/Länken måste vara en hel https-adress/)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/Länk till källan/), {
+      target: { value: 'https://msb.se/a b' },
+    })
+    expect(publicera).toBeDisabled()
 
     fireEvent.change(screen.getByLabelText(/Länk till källan/), {
       target: { value: 'https://msb.se' },
@@ -109,6 +114,32 @@ describe('Adminpanelen Viktigt nu', () => {
       lank: 'https://msb.se',
     })
     expect(req.visasFranUtc).toMatch(/Z$/)
+  })
+
+  it('nekar en sluttid som redan passerat', async () => {
+    hämtaAlla.mockResolvedValue([])
+    visa()
+
+    fireEvent.change(await screen.findByLabelText('Visas från'), {
+      target: { value: '2020-01-01T10:00' },
+    })
+    fireEvent.change(screen.getByLabelText('Visas till'), { target: { value: '2020-01-02T10:00' } })
+    expect(screen.getByText('Visas till måste ligga i framtiden.')).toBeInTheDocument()
+  })
+
+  it('tömmer formuläret när meddelandet som redigeras avslutas', async () => {
+    hämtaAlla.mockResolvedValue([rad('aktiv', -TIMME, TIMME)])
+    avsluta.mockResolvedValue(rad('aktiv', -TIMME, TIMME, new Date().toISOString()))
+    visa()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Redigera' }))
+    expect(screen.getByRole('heading', { name: 'Redigera meddelande' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Avsluta nu' }))
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Avsluta nu' }),
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Nytt meddelande' })).toBeInTheDocument()
   })
 
   it('Avsluta nu frågar först och avslutar sedan', async () => {

@@ -11,7 +11,7 @@ import {
   type ViktigtNuRequest,
 } from '../../api/viktigtNu'
 import { LÄN_KOMMUNER } from '../Profile/MinaKallor/kallorUtils'
-import { NIVA_STIL, VIKTIGT_NU_QUERY_KEY, säkerLänk } from '../../lib/viktigtNu'
+import { NIVA_STIL, VIKTIGT_NU_QUERY_KEY, ärKällänk } from '../../lib/viktigtNu'
 import { formatSvensktDatumTid, isoTillDatetimeLocal } from '../../lib/tid'
 import { useNu } from '../../hooks/useNu'
 import { HamtningsFel, MutationFel } from '../common/HamtningsStatus'
@@ -58,6 +58,7 @@ function Formular({
   onKlar: () => void
 }) {
   const queryClient = useQueryClient()
+  const nu = useNu()
   const [standard] = useState(standardTider)
   const [niva, setNiva] = useState<ViktigtNuNiva>(redigerar?.niva ?? 'Viktigt')
   const [rubrik, setRubrik] = useState(redigerar?.rubrik ?? '')
@@ -74,8 +75,12 @@ function Formular({
   const [förhandsvisa, setFörhandsvisa] = useState(false)
 
   const lankTrim = lank.trim()
-  const lankGiltig = lankTrim.startsWith('https://') && säkerLänk(lankTrim) !== null
-  const tiderGiltiga = från !== '' && till !== '' && new Date(till) > new Date(från)
+  const lankGiltig = ärKällänk(lankTrim)
+  const tiderIOrdning = från !== '' && till !== '' && new Date(till) > new Date(från)
+  // Ett meddelande som redan gått ut hamnar direkt i Historik, där det inte går
+  // att redigera. Backend nekar det också.
+  const slutIFramtiden = till !== '' && new Date(till).getTime() > nu
+  const tiderGiltiga = tiderIOrdning && slutIFramtiden
   const kanSpara =
     rubrik.trim() !== '' &&
     rubrik.trim().length <= RUBRIK_MAX &&
@@ -210,7 +215,9 @@ function Formular({
           className={fält}
         />
         {lankTrim !== '' && !lankGiltig && (
-          <span className="font-normal text-red-600">Länken måste börja med https://</span>
+          <span className="font-normal text-red-600">
+            Länken måste vara en hel https-adress utan mellanslag, t.ex. https://www.msb.se/…
+          </span>
         )}
       </label>
 
@@ -234,8 +241,11 @@ function Formular({
           />
         </label>
       </div>
-      {från !== '' && till !== '' && !tiderGiltiga && (
+      {från !== '' && till !== '' && !tiderIOrdning && (
         <p className="text-xs text-red-600">Visas till måste vara efter Visas från.</p>
+      )}
+      {till !== '' && tiderIOrdning && !slutIFramtiden && (
+        <p className="text-xs text-red-600">Visas till måste ligga i framtiden.</p>
       )}
 
       {förhandsvisa && (
@@ -257,6 +267,7 @@ function Formular({
               lank: lankTrim,
               visasFranUtc: från ? new Date(från).toISOString() : new Date().toISOString(),
               visasTillUtc: till ? new Date(till).toISOString() : new Date().toISOString(),
+              updatedAt: '',
             }}
           />
         </div>
@@ -307,10 +318,15 @@ export default function ViktigtNuAdmin() {
 
   const avsluta = useMutation({
     mutationFn: (id: string) => avslutaViktigtNu(id),
-    onSuccess: () => {
+    onSuccess: (_, id) => {
       queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEY })
       queryClient.invalidateQueries({ queryKey: VIKTIGT_NU_QUERY_KEY })
       setAvslutar(null)
+      // Ett avslutat meddelande går inte att ändra: töm formuläret om det var öppet.
+      if (redigerar?.id === id) {
+        setRedigerar(null)
+        setFormNyckel((n) => n + 1)
+      }
     },
   })
 
@@ -333,8 +349,8 @@ export default function ViktigtNuAdmin() {
     <div className="flex flex-col gap-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Viktigt nu</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          {/* Rubriken (h1) sätts av AdminPage utifrån sektionen. */}
+          <p className="text-sm text-slate-500">
             Meddelanden från myndigheter som fästs överst i flödet. Driftmeddelanden om sajten
             ligger kvar under Feature flags.
           </p>

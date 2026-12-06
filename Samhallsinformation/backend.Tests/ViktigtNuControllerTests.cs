@@ -14,13 +14,31 @@ using Xunit;
 
 public class ViktigtNuControllerTests
 {
-    private static AppDbContext NewDb() => new(new DbContextOptionsBuilder<AppDbContext>()
-        .UseInMemoryDatabase(Guid.NewGuid().ToString())
-        .Options);
-
-    private static ViktigtNuController NewController(AppDbContext db, IAktivitetsloggService? logg = null)
+    // Flaggan på för alla, så att GetAktiva svarar med data.
+    private static AppDbContext NewDb(bool flagga = true, bool endastAdmin = false)
     {
-        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("name", "Admin Testsson")], "test"));
+        var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options);
+        if (flagga)
+        {
+            db.FeatureFlagOverrides.Add(new FeatureFlagOverride
+            {
+                Key = ViktigtNuController.FlaggNyckel,
+                Value = true,
+                EndastAdmin = endastAdmin,
+            });
+            db.SaveChanges();
+        }
+        return db;
+    }
+
+    private static ViktigtNuController NewController(
+        AppDbContext db, IAktivitetsloggService? logg = null, string? roll = "Admin")
+    {
+        var claims = new List<Claim> { new("name", "Admin Testsson") };
+        if (roll != null) claims.Add(new Claim(ClaimTypes.Role, roll));
+        var user = roll == null ? new ClaimsPrincipal(new ClaimsIdentity()) : new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
         return new ViktigtNuController(db, logg ?? Substitute.For<IAktivitetsloggService>())
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = user } },
@@ -77,6 +95,41 @@ public class ViktigtNuControllerTests
     }
 
     [Fact]
+    public async Task GetAktiva_FlagganAv_GerTomLista()
+    {
+        using var db = NewDb(flagga: false);
+        db.ViktigtNuMeddelanden.Add(Rad("Kritisk", DateTime.UtcNow.AddHours(-1), DateTime.UtcNow.AddDays(1)));
+        await db.SaveChangesAsync();
+
+        Assert.Empty(Lista(await NewController(db, roll: null).GetAktiva()));
+        Assert.Empty(Lista(await NewController(db, roll: "Admin").GetAktiva()));
+    }
+
+    [Fact]
+    public async Task GetAktiva_FlagganBaraForAdmin_DoljsForAndra()
+    {
+        using var db = NewDb(endastAdmin: true);
+        db.ViktigtNuMeddelanden.Add(Rad("Viktigt", DateTime.UtcNow.AddHours(-1), DateTime.UtcNow.AddDays(1)));
+        await db.SaveChangesAsync();
+
+        Assert.Empty(Lista(await NewController(db, roll: null).GetAktiva()));
+        Assert.Empty(Lista(await NewController(db, roll: "Support").GetAktiva()));
+        Assert.Single(Lista(await NewController(db, roll: "Admin").GetAktiva()));
+    }
+
+    [Fact]
+    public async Task Create_SlutIDatid_Nekas()
+    {
+        using var db = NewDb();
+        var nu = DateTime.UtcNow;
+
+        var resultat = await NewController(db).Create(Giltig(fran: nu.AddDays(-3), till: nu.AddMinutes(-1)));
+
+        Assert.IsType<BadRequestObjectResult>(resultat);
+        Assert.Empty(db.ViktigtNuMeddelanden);
+    }
+
+    [Fact]
     public async Task GetAktiva_PublikDto_VisarInteVemSomSkapade()
     {
         using var db = NewDb();
@@ -87,6 +140,7 @@ public class ViktigtNuControllerTests
 
         Assert.False(post.TryGetProperty("SkapadAv", out _));
         Assert.False(post.TryGetProperty("AvslutadUtc", out _));
+        Assert.True(post.TryGetProperty("UpdatedAt", out _));
     }
 
     [Fact]

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Samhallsinformation.Application;
 using Samhallsinformation.Application.Aktivitetslogg;
+using Samhallsinformation.Application.FeatureFlags;
 using Samhallsinformation.Data;
 using Samhallsinformation.Models;
 using Samhallsinformation.Services;
@@ -26,10 +27,22 @@ public class ViktigtNuController : ControllerBase
         _aktivitetslogg = aktivitetslogg;
     }
 
+    public const string FlaggNyckel = "viktigt_nu";
+
     [HttpGet("api/viktigt-nu")]
     [AllowAnonymous]
     public async Task<IActionResult> GetAktiva()
     {
+        // Datan döljs på servern så länge flaggan är av, inte bara i UI:t.
+        // En flagga som bara admin ser (EndastAdmin) räknas som av för alla
+        // andra, samma regel som FeatureFlagsController och FaqController.
+        // User är ifylld när ett giltigt Bearer-token skickas med.
+        var ärAdmin = User.IsInRole("Admin");
+        var overrides = await _db.FeatureFlagOverrides
+            .ToDictionaryAsync(f => f.Key, f => f.EndastAdmin && f.Value && !ärAdmin ? false : f.Value);
+        if (!FeatureFlagDefaults.IsEffectivelyActive(FlaggNyckel, overrides))
+            return Ok(Array.Empty<object>());
+
         var nu = DateTime.UtcNow;
         var aktiva = await _db.ViktigtNuMeddelanden
             .Where(m => m.AvslutadUtc == null && m.VisasFranUtc <= nu && nu < m.VisasTillUtc)
@@ -57,10 +70,10 @@ public class ViktigtNuController : ControllerBase
     public async Task<IActionResult> Create([FromBody] ViktigtNuRequest req)
     {
         req = Normalisera(req);
-        var fel = Validera(req);
+        var nu = DateTime.UtcNow;
+        var fel = Validera(req) ?? ValideraSlutIFramtiden(req, nu);
         if (fel != null) return BadRequest(fel);
 
-        var nu = DateTime.UtcNow;
         var meddelande = new ViktigtNuMeddelande
         {
             Id = Guid.NewGuid(),
@@ -84,10 +97,11 @@ public class ViktigtNuController : ControllerBase
         if (meddelande.AvslutadUtc != null) return Conflict("Meddelandet är avslutat och kan inte ändras.");
 
         req = Normalisera(req);
-        var fel = Validera(req);
+        var nu = DateTime.UtcNow;
+        var fel = Validera(req) ?? ValideraSlutIFramtiden(req, nu);
         if (fel != null) return BadRequest(fel);
 
-        Tillampa(meddelande, req, DateTime.UtcNow);
+        Tillampa(meddelande, req, nu);
         await _db.SaveChangesAsync();
         await _aktivitetslogg.LogAsync(
             AktörTyper.Admin, LoggTyper.Konfiguration, "Viktigt nu redigerat", LoggDetalj(meddelande));
@@ -156,6 +170,11 @@ public class ViktigtNuController : ControllerBase
         return null;
     }
 
+    // Ett meddelande som redan har gått ut skulle hamna direkt i Historik, där
+    // det inte går att redigera.
+    private static string? ValideraSlutIFramtiden(ViktigtNuRequest req, DateTime nu) =>
+        req.VisasTillUtc <= nu ? "Visas till måste ligga i framtiden." : null;
+
     // Bara https-adresser med ett riktigt värdnamn. Inga mellanslag eller
     // kontrolltecken, som webbläsaren annars tyst stryker vid tolkning.
     private static bool ArKallLank(string lank) =>
@@ -179,6 +198,9 @@ public class ViktigtNuController : ControllerBase
         m.Lank,
         m.VisasFranUtc,
         m.VisasTillUtc,
+        // Dolda meddelanden kopplas till id + senaste ändring, så att en
+        // ändrad text visas igen för den som dolt den gamla.
+        m.UpdatedAt,
     };
 
     private static object AdminDto(ViktigtNuMeddelande m) => new

@@ -11,12 +11,14 @@ const flaggor = { viktigt_nu: true }
 const hämta = vi.fn<() => Promise<ViktigtNuMeddelande[]>>()
 
 vi.mock('../context/FeatureFlagsContext', () => ({ useFlags: () => flaggor }))
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ isLoggedIn: false }) }))
 vi.mock('../api/viktigtNu', () => ({ fetchViktigtNu: () => hämta() }))
 
 const { default: KritiskLarm } = await import('../components/ViktigtNu/KritiskLarm')
 const { default: ViktigtNuSektion } = await import('../components/ViktigtNu/ViktigtNuSektion')
 const { useViktigtNu } = await import('../components/ViktigtNu/useViktigtNu')
-const { delaUpp, läsDolda, sparaDolda, säkerLänk } = await import('../lib/viktigtNu')
+const { delaUpp, doldNyckel, formatUtfärdat, läsDolda, pågår, sparaDolda, säkerLänk } =
+  await import('../lib/viktigtNu')
 
 function meddelande(
   id: string,
@@ -31,14 +33,16 @@ function meddelande(
     kalla: 'MSB',
     omrade: 'Hela landet',
     lank: 'https://www.krisinformation.se/x',
-    visasFranUtc: '2026-12-11T07:00:00Z',
-    visasTillUtc: '2026-12-18T07:00:00Z',
+    visasFranUtc: new Date(Date.now() - 60 * 60_000).toISOString(),
+    visasTillUtc: new Date(Date.now() + 7 * 24 * 60 * 60_000).toISOString(),
+    updatedAt: '2026-12-06T07:00:00Z',
   }
 }
 
+// Samma villkor som i NewsFeed: sektionen monteras bara när det finns något.
 function Flöde({ vy }: { vy: 'mobil' | 'dator' }) {
   const { övriga, dölj } = useViktigtNu()
-  return <ViktigtNuSektion vy={vy} övriga={övriga} onDölj={dölj} />
+  return övriga.length > 0 ? <ViktigtNuSektion vy={vy} övriga={övriga} onDölj={dölj} /> : null
 }
 
 function visa(ui: ReactNode) {
@@ -56,11 +60,31 @@ describe('lib/viktigtNu', () => {
   it('lägger Kritisk i det röda fältet och tar bort dolda ur listan', () => {
     const { kritiska, övriga } = delaUpp(
       [meddelande('k', 'Kritisk'), meddelande('v', 'Viktigt'), meddelande('b', 'Bra att veta')],
-      ['b', 'k'],
+      ['b', 'k'].map((id) => doldNyckel(meddelande(id, 'Viktigt'))),
     )
     // Kritisk går inte att dölja, även om id:t råkar ligga bland de dolda.
     expect(kritiska.map((m) => m.id)).toEqual(['k'])
     expect(övriga.map((m) => m.id)).toEqual(['v'])
+  })
+
+  it('ett dolt meddelande visas igen när det ändrats', () => {
+    const gammal = meddelande('v', 'Viktigt')
+    const ändrad = { ...gammal, updatedAt: '2026-12-07T07:00:00Z' }
+    expect(delaUpp([gammal], [doldNyckel(gammal)]).övriga).toEqual([])
+    expect(delaUpp([ändrad], [doldNyckel(gammal)]).övriga).toEqual([ändrad])
+  })
+
+  it('räknar ett utgånget meddelande som slut även om servern inte hunnit svara', () => {
+    const m = meddelande('v', 'Viktigt')
+    expect(pågår(m, Date.now())).toBe(true)
+    expect(pågår(m, new Date(m.visasTillUtc).getTime())).toBe(false)
+    expect(pågår(m, new Date(m.visasFranUtc).getTime() - 1)).toBe(false)
+  })
+
+  it('visar datum när ett meddelande inte utfärdades i dag', () => {
+    const nu = new Date('2026-12-09T09:00:00').getTime()
+    expect(formatUtfärdat(new Date('2026-12-09T08:15:00').toISOString(), nu)).toBe('08:15')
+    expect(formatUtfärdat(new Date('2026-12-07T14:30:00').toISOString(), nu)).toBe('7 dec. 14:30')
   })
 
   it('sparar bara dolda id:n som fortfarande visas', () => {
@@ -170,5 +194,45 @@ describe('Kritisk', () => {
     expect(larm).toHaveTextContent('Kan inte döljas')
     expect(screen.queryByRole('button', { name: /Dölj meddelandet VMA/ })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Viktigt nu' })).not.toHaveTextContent('VMA Göteborg')
+  })
+})
+
+describe('många meddelanden på dator', () => {
+  it('visar de tre första och resten bakom en knapp', async () => {
+    hämta.mockResolvedValue(
+      ['a', 'b', 'c', 'd', 'e'].map((id) => meddelande(id, 'Viktigt', `Rubrik ${id}`)),
+    )
+    visa(<Flöde vy="dator" />)
+
+    expect(await screen.findByText('Rubrik c')).toBeInTheDocument()
+    expect(screen.queryByText('Rubrik d')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Visa 2 till' }))
+    expect(screen.getByText('Rubrik e')).toBeInTheDocument()
+  })
+})
+
+describe('arket på mobil', () => {
+  it('stängs när sista meddelandet döljs och öppnar sig inte av sig självt igen', async () => {
+    hämta.mockResolvedValue([meddelande('a', 'Viktigt', 'Första')])
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <Flöde vy="mobil" />
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /Viktigt nu, 1 meddelande/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dölj meddelandet Första' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    hämta.mockResolvedValue([
+      meddelande('a', 'Viktigt', 'Första'),
+      meddelande('b', 'Viktigt', 'Nytt'),
+    ])
+    await qc.refetchQueries()
+    expect(
+      await screen.findByRole('button', { name: /Viktigt nu, 1 meddelande/ }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

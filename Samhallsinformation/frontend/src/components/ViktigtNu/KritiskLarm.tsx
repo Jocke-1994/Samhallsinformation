@@ -1,10 +1,10 @@
-import { formatKlockslag, säkerLänk } from '../../lib/viktigtNu'
+import { formatUtfärdat, säkerLänk } from '../../lib/viktigtNu'
 import { useViktigtNu } from './useViktigtNu'
 
 // Kritiska meddelanden (t.ex. VMA) som ett rött fält högst upp på sajten.
 // Går inte att dölja medan meddelandet gäller.
 export default function KritiskLarm() {
-  const { kritiska } = useViktigtNu()
+  const { kritiska, nu } = useViktigtNu()
   if (kritiska.length === 0) return null
 
   return (
@@ -39,7 +39,7 @@ export default function KritiskLarm() {
               <p className="mt-0.5 text-base font-bold">{m.rubrik}</p>
               <p className="mt-1 text-sm leading-snug">{m.text}</p>
               <p className="mt-1.5 text-xs text-red-100">
-                {m.kalla} · {formatKlockslag(m.visasFranUtc)}
+                {m.kalla} · {formatUtfärdat(m.visasFranUtc, nu)}
                 {länk && (
                   <>
                     {' · '}

@@ -1,4 +1,4 @@
-import { adminFetch } from './adminFetch'
+import { adminFetch, getToken } from './adminFetch'
 import { felFranSvar, publikFetch } from './hamta'
 
 export type ViktigtNuNiva = 'Bra att veta' | 'Viktigt' | 'Kritisk'
@@ -15,13 +15,13 @@ export interface ViktigtNuMeddelande {
   lank: string
   visasFranUtc: string
   visasTillUtc: string
+  updatedAt: string
 }
 
 export interface ViktigtNuAdminMeddelande extends ViktigtNuMeddelande {
   avslutadUtc: string | null
   skapadAv: string
   createdAt: string
-  updatedAt: string
 }
 
 export interface ViktigtNuRequest {
@@ -36,8 +36,13 @@ export interface ViktigtNuRequest {
 }
 
 // Publik lista: bara pågående meddelanden, Kritisk först (sorterat av servern).
+// Token skickas om den finns: med flaggan i läget "bara admin" får bara en
+// inloggad admin några meddelanden.
 export async function fetchViktigtNu(): Promise<ViktigtNuMeddelande[]> {
-  const res = await publikFetch('/api/viktigt-nu')
+  const token = getToken()
+  const res = await publikFetch('/api/viktigt-nu', {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  })
   if (!res.ok) throw await felFranSvar(res, 'fetchViktigtNu')
   return res.json()
 }

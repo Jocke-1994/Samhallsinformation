@@ -40,6 +40,19 @@ export function sparaDolda(dolda: string[], aktivaId: string[]): void {
   }
 }
 
+// Ett dolt meddelande kopplas till id + senaste ändring: ändrar admin texten
+// visas det igen.
+export function doldNyckel(m: Pick<ViktigtNuMeddelande, 'id' | 'updatedAt'>): string {
+  return `${m.id}:${m.updatedAt}`
+}
+
+// Servern skickar bara pågående meddelanden, men svaret kan vara några minuter
+// gammalt (eller sista lyckade hämtningen om servern inte svarar). Ett
+// meddelande som gått ut ska ändå försvinna i tid.
+export function pågår(m: ViktigtNuMeddelande, nu: number): boolean {
+  return new Date(m.visasFranUtc).getTime() <= nu && nu < new Date(m.visasTillUtc).getTime()
+}
+
 // Kritisk går aldrig att dölja, och visas i det röda fältet överst i stället
 // för i listan.
 export function delaUpp(
@@ -48,7 +61,7 @@ export function delaUpp(
 ): { kritiska: ViktigtNuMeddelande[]; övriga: ViktigtNuMeddelande[] } {
   return {
     kritiska: meddelanden.filter((m) => m.niva === 'Kritisk'),
-    övriga: meddelanden.filter((m) => m.niva !== 'Kritisk' && !dolda.includes(m.id)),
+    övriga: meddelanden.filter((m) => m.niva !== 'Kritisk' && !dolda.includes(doldNyckel(m))),
   }
 }
 
@@ -63,10 +76,28 @@ export function säkerLänk(lank: string): string | null {
   }
 }
 
+// Samma regel som backend (ViktigtNuController.ArKallLank): https, ett riktigt
+// värdnamn med punkt, inga mellanslag eller kontrolltecken och inget
+// användarnamn/lösenord i adressen.
+export function ärKällänk(lank: string): boolean {
+  if (/[\s\p{Cc}]/u.test(lank)) return false
+  try {
+    const url = new URL(lank)
+    return url.protocol === 'https:' && url.hostname.includes('.') && !url.username && !url.password
+  } catch {
+    return false
+  }
+}
+
 export function formatKortDatum(iso: string): string {
   return new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })
 }
 
-export function formatKlockslag(iso: string): string {
-  return new Date(iso).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
+// Klockslag i dag, annars datum och klockslag: ett Kritisk-meddelande kan
+// gälla i flera dagar.
+export function formatUtfärdat(iso: string, nu: number): string {
+  const d = new Date(iso)
+  const klocka = d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
+  if (d.toDateString() === new Date(nu).toDateString()) return klocka
+  return `${d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })} ${klocka}`
 }

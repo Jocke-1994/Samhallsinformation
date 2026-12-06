@@ -264,7 +264,12 @@ export default function NewsFeed({
   return (
     <div className="flex flex-col h-full bg-slate-50 dark:bg-slate-900">
       <MobilTopBar onOpenSidebar={onOpenSidebar} />
-      <ViktigtNuSektion vy="mobil" övriga={viktigtNu} onDölj={döljViktigtNu} />
+      {/* Monteras bara när det finns något att visa: då nollställs arket när
+          sista meddelandet döljs eller går ut, och öppnar sig inte av sig
+          självt när nästa kommer. */}
+      {viktigtNu.length > 0 && (
+        <ViktigtNuSektion vy="mobil" övriga={viktigtNu} onDölj={döljViktigtNu} />
+      )}
 
       {/* Header */}
       <div className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4 md:px-10 py-5 md:py-10 shrink-0 relative">
@@ -289,7 +294,9 @@ export default function NewsFeed({
         )}
       </div>
 
-      <ViktigtNuSektion vy="dator" övriga={viktigtNu} onDölj={döljViktigtNu} />
+      {viktigtNu.length > 0 && (
+        <ViktigtNuSektion vy="dator" övriga={viktigtNu} onDölj={döljViktigtNu} />
+      )}
 
       {/* Flöde / Sparat — bara i Mitt flöde */}
       {flaggor.flode_sparat && viewMode === 'Mitt' && (
