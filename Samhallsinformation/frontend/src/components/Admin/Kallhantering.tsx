@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   fetchAdminSources,
+  fetchAmnen,
   createAdminSource,
   updateAdminSource,
   deleteAdminSource,
@@ -237,6 +238,7 @@ interface Källa {
   namn: string
   url: string
   kategori: Kategori
+  amne: string
   status: KällStatus
   aktiv: boolean
   publicerad: boolean
@@ -278,6 +280,7 @@ function toKälla(s: AdminSource): Källa {
     namn: s.name,
     url: s.url ?? s.baseUrl,
     kategori: (s.category ?? 'Nationell') as Kategori,
+    amne: s.effektivtAmne,
     status: deriveStatus(s),
     aktiv: s.isActive,
     publicerad: s.isPublished,
@@ -288,7 +291,7 @@ function toKälla(s: AdminSource): Källa {
 }
 
 // Fält som redigeringsformuläret äger. Bara det användaren faktiskt rört sparas i utkastet.
-export type KällUtkast = Partial<Pick<Källa, 'namn' | 'url' | 'kategori' | 'publicerad'>>
+export type KällUtkast = Partial<Pick<Källa, 'namn' | 'url' | 'kategori' | 'amne' | 'publicerad'>>
 
 // Delta mot källans AKTUELLA läge (inte en kopia från när formuläret öppnades): bara ändrade fält
 // skickas, och aldrig isActive — så att en ändring gjord någon annanstans under tiden
@@ -302,6 +305,7 @@ export function beräknaKällDelta(
   if (utkast.url !== undefined && utkast.url !== aktuell.url) delta.url = utkast.url
   if (utkast.kategori !== undefined && utkast.kategori !== aktuell.kategori)
     delta.category = utkast.kategori
+  if (utkast.amne !== undefined && utkast.amne !== aktuell.amne) delta.amne = utkast.amne
   if (utkast.publicerad !== undefined && utkast.publicerad !== aktuell.publicerad)
     delta.isPublished = utkast.publicerad
   return delta
@@ -327,6 +331,11 @@ export default function Kallhantering() {
     queryKey: ['admin-sources'],
     queryFn: fetchAdminSources,
     retry: 1,
+  })
+  const { data: amnen = [] } = useQuery({
+    queryKey: ['amnen'],
+    queryFn: fetchAmnen,
+    staleTime: Infinity,
   })
 
   const createMutation = useMutation({
@@ -894,6 +903,29 @@ export default function Kallhantering() {
                               {KATEGORIER.map((kat) => (
                                 <option key={kat} value={kat}>
                                   {kat}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                            <label
+                              htmlFor={`amne-${redigerar.id}`}
+                              className="text-xs font-medium text-slate-500"
+                            >
+                              Ämne
+                            </label>
+                            <select
+                              id={`amne-${redigerar.id}`}
+                              value={redigerar.amne}
+                              onChange={(e) => setUtkast((u) => ({ ...u, amne: e.target.value }))}
+                              className={selectCls}
+                            >
+                              {(amnen.includes(redigerar.amne)
+                                ? amnen
+                                : [redigerar.amne, ...amnen]
+                              ).map((a) => (
+                                <option key={a} value={a}>
+                                  {a}
                                 </option>
                               ))}
                             </select>

@@ -11,6 +11,7 @@ import { FLAG_DEFINITIONER, type FlagState } from '../lib/featureFlags'
 
 vi.mock('../api/sources', () => ({
   fetchAdminSources: vi.fn(),
+  fetchAmnen: async () => ['Polis och rätt', 'Myndighetsnyheter'],
   createAdminSource: vi.fn(),
   updateAdminSource: vi.fn(),
   deleteAdminSource: vi.fn(),
@@ -71,6 +72,8 @@ const KÄLLA: AdminSource = {
   eventCount: 12,
   lastFetchedAt: null,
   lastFetchError: null,
+  amne: null,
+  effektivtAmne: 'Myndighetsnyheter',
 }
 
 describe('Källhantering: Ta bort källa (V2-15, E6#4)', () => {

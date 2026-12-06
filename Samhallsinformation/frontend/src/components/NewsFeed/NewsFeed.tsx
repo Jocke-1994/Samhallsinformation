@@ -187,6 +187,10 @@ export default function NewsFeed({
     () => Object.fromEntries(sources.map((s) => [s.id, s.shortName])),
     [sources],
   )
+  const amneMap = useMemo(
+    () => Object.fromEntries(sources.map((s) => [s.id, s.amne ?? undefined])),
+    [sources],
+  )
 
   const sortedEvents = useMemo(() => {
     if (shortName !== null) return events
@@ -477,6 +481,7 @@ export default function NewsFeed({
                   isRead={!!readMap[markeradSeparat.id]}
                   sourceName={shortName === null ? sourceMap[markeradSeparat.sourceId] : undefined}
                   sourceShortName={sourceMap[markeradSeparat.sourceId]}
+                  sourceAmne={amneMap[markeradSeparat.sourceId]}
                   markerad
                 />
               </div>
@@ -516,6 +521,7 @@ export default function NewsFeed({
                       isRead={!!readMap[event.id]}
                       sourceName={shortName === null ? sourceMap[event.sourceId] : undefined}
                       sourceShortName={sourceMap[event.sourceId]}
+                      sourceAmne={amneMap[event.sourceId]}
                       viewMode={viewMode === 'Allt' ? 'allt' : 'mitt'}
                       markerad={viewMode === 'Allt' && event.id === markeradHandelseId}
                     />

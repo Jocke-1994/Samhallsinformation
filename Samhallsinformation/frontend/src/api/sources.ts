@@ -77,6 +77,13 @@ export async function fetchSources(): Promise<Source[]> {
   return res.json()
 }
 
+// De fasta ämnena i menyns ordning. Listan finns bara i backend.
+export async function fetchAmnen(): Promise<string[]> {
+  const res = await publikFetch('/api/sources/amnen')
+  if (!res.ok) throw await felFranSvar(res, 'fetchAmnen')
+  return res.json()
+}
+
 export async function fetchAdminSources(): Promise<AdminSource[]> {
   const res = await adminFetch('/api/admin/sources')
   if (!res.ok) throw await felFranSvar(res, 'fetchAdminSources')
@@ -106,6 +113,7 @@ export async function updateAdminSource(
     shortName?: string
     url?: string
     category?: string
+    amne?: string
     isActive?: boolean
     isPublished?: boolean
   },

@@ -38,10 +38,15 @@ public class SourcesController : ControllerBase
         // de finns kvar i /api/admin/sources.
         var sources = await _db.Sources
             .Where(s => s.IsPublished)
-            .Select(s => new PublicSourceDto(s.Id, s.Name, s.ShortName, s.IsActive))
+            .Select(s => new PublicSourceDto(s.Id, s.Name, s.ShortName, s.IsActive, s.Amne))
             .ToListAsync();
-        return Ok(sources);
+        return Ok(sources.Select(s => s with { Amne = Amnen.Effektivt(s.Amne, s.ShortName) }));
     }
+
+    // De fasta ämnena i menyns ordning. Listan finns bara här; frontend hämtar
+    // den i stället för att ha en egen kopia som kan glida isär.
+    [HttpGet("amnen")]
+    public IActionResult GetAmnen() => Ok(Amnen.Alla);
 
     [HttpGet("/api/admin/sources")]
     [Authorize(Roles = "Admin")]
@@ -62,6 +67,9 @@ public class SourcesController : ControllerBase
             s.BaseUrl,
             s.Url,
             s.Category,
+            // Valt ämne (null = inget valt) och det som faktiskt visas.
+            s.Amne,
+            EffektivtAmne = Amnen.Effektivt(s.Amne, s.ShortName),
             s.Type,
             s.IsActive,
             s.IsPublished,
@@ -77,6 +85,7 @@ public class SourcesController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> CreateSource([FromBody] CreateSourceRequest req)
     {
+        if (!ArGiltigtAmne(req.Amne)) return BadRequest(OgiltigtAmne);
         var source = new Source
         {
             Name = req.Name,
@@ -84,6 +93,7 @@ public class SourcesController : ControllerBase
             BaseUrl = req.BaseUrl,
             Url = req.Url,
             Category = req.Category,
+            Amne = req.Amne,
             Type = req.Type,
             IsActive = false,
             IsPublished = false,
@@ -103,12 +113,14 @@ public class SourcesController : ControllerBase
     {
         var source = await _db.Sources.FindAsync(id);
         if (source == null) return NotFound();
+        if (!ArGiltigtAmne(req.Amne)) return BadRequest(OgiltigtAmne);
 
         var ändringar = new List<string>();
         if (req.Name != null && req.Name != source.Name) { ändringar.Add($"Namn: {source.Name} → {req.Name}"); source.Name = req.Name; }
         if (req.ShortName != null && req.ShortName != source.ShortName) { ändringar.Add($"Kortnamn: {source.ShortName} → {req.ShortName}"); source.ShortName = req.ShortName; }
         if (req.Url != null && req.Url != source.Url) { ändringar.Add($"URL: {source.Url} → {req.Url}"); source.Url = req.Url; }
         if (req.Category != null && req.Category != source.Category) { ändringar.Add($"Kategori: {source.Category} → {req.Category}"); source.Category = req.Category; }
+        if (req.Amne != null && req.Amne != source.Amne) { ändringar.Add($"Ämne: {Amnen.Effektivt(source.Amne, source.ShortName)} → {req.Amne}"); source.Amne = req.Amne; }
         if (req.IsActive.HasValue && req.IsActive.Value != source.IsActive) { ändringar.Add($"Aktiv: {source.IsActive} → {req.IsActive.Value}"); source.IsActive = req.IsActive.Value; }
         if (req.IsPublished.HasValue && req.IsPublished.Value != source.IsPublished) { ändringar.Add($"Publicerad: {source.IsPublished} → {req.IsPublished.Value}"); source.IsPublished = req.IsPublished.Value; }
 
@@ -119,6 +131,11 @@ public class SourcesController : ControllerBase
                 $"Källa redigerad — {source.Name}", string.Join(", ", ändringar));
         return Ok(source);
     }
+
+    private const string OgiltigtAmne = "Ämnet måste vara ett av de fasta ämnena.";
+
+    // Null = ändra inte (PATCH) / inget valt ännu (skapa).
+    private static bool ArGiltigtAmne(string? amne) => amne == null || Amnen.Alla.Contains(amne);
 
     // Kör om källans ingestor och skriver över redan sparade händelser (matchar ExternalId)
     // med nyss hämtad data — för att se ingestor-ändringar (t.ex. formatfixar) slå igenom
@@ -199,7 +216,8 @@ public class SourcesController : ControllerBase
 }
 
 // IsActive behålls: Sidebar och useUnreadSourceIds filtrerar på s.isActive.
-public record PublicSourceDto(int Id, string Name, string ShortName, bool IsActive);
+// Amne är alltid ifyllt i svaret (Amnen.Effektivt: valt ämne, förval eller standard).
+public record PublicSourceDto(int Id, string Name, string ShortName, bool IsActive, string? Amne);
 
 public record CreateSourceRequest(
     string Name,
@@ -207,7 +225,8 @@ public record CreateSourceRequest(
     string BaseUrl,
     string? Url,
     string? Category,
-    SourceType Type
+    SourceType Type,
+    string? Amne = null
 );
 
 public record UpdateSourceRequest(
@@ -216,5 +235,6 @@ public record UpdateSourceRequest(
     string? Url,
     string? Category,
     bool? IsActive,
-    bool? IsPublished
+    bool? IsPublished,
+    string? Amne = null
 );

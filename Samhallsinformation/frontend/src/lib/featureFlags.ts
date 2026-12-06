@@ -4,6 +4,7 @@ export type FlagKey =
   | 'flode_dela'
   | 'flode_platsfilter'
   | 'viktigt_nu'
+  | 'flode_amnen'
   | 'kallor_lagg_till'
   | 'kallor_aktiva'
   | 'kallor_rekommenderade'
@@ -110,6 +111,15 @@ export const FLAG_GRUPPER: FlagGrupp[] = [
         label: 'Just nu',
         beskrivning:
           'Meddelanden från myndigheter fästa överst i flödet. Kritisk visas som ett rött fält som inte går att dölja.',
+        defaultAktiv: false,
+        roadmap: 'Del av det nya flödet för 100+ källor, lanseras fredag 2026-12-11.',
+        roadmapSedan: '2026-12-06',
+      },
+      {
+        key: 'flode_amnen',
+        label: 'Ämnen i flödet',
+        beskrivning:
+          'Varje källa hör till ett ämne som visas efter källnamnet, och kantfärgen följer allvaret i stället för källan.',
         defaultAktiv: false,
         roadmap: 'Del av det nya flödet för 100+ källor, lanseras fredag 2026-12-11.',
         roadmapSedan: '2026-12-06',

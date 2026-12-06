@@ -5,6 +5,8 @@ export interface Source {
   baseUrl: string
   url?: string | null
   category?: string | null
+  // Ett av de fasta ämnena; servern fyller alltid i det (förval eller standard).
+  amne?: string | null
   isActive: boolean
   scope: 'nationell' | 'regional'
 }
@@ -16,6 +18,9 @@ export interface AdminSource {
   baseUrl: string
   url: string | null
   category: string | null
+  // Valt ämne (null = inget valt) och det som faktiskt visas.
+  amne: string | null
+  effektivtAmne: string
   type: number
   isActive: boolean
   isPublished: boolean

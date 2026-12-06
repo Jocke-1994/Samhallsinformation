@@ -13,6 +13,8 @@ interface Props {
   isRead: boolean
   sourceName?: string
   sourceShortName?: string
+  /** Källans ämne (visas efter källnamnet när flaggan flode_amnen är på). */
+  sourceAmne?: string
   viewMode?: 'allt' | 'mitt'
   checkbox?: { checked: boolean; onChange: () => void }
   /** Öppnad via en push-djuplänk: visas utfälld, scrollas fram och får en ram. */
@@ -77,6 +79,7 @@ export default function NewsItem({
   isRead,
   sourceName,
   sourceShortName,
+  sourceAmne,
   viewMode = 'allt',
   checkbox,
   markerad = false,
@@ -100,9 +103,12 @@ export default function NewsItem({
   const ärSparad = sparade.has(event.id)
   const cfg = SEVERITY_CONFIG[event.severity]
 
-  const borderClass = sourceName
-    ? (SOURCE_BORDER[event.sourceId] ?? 'border-l-slate-300')
-    : cfg.severityBorder
+  // Med ämnen följer kantfärgen alltid allvaret: med 100+ källor går det inte
+  // att ge varje källa en egen färg, och Kritisk ska synas oavsett källa.
+  const borderClass =
+    sourceName && !flaggor.flode_amnen
+      ? (SOURCE_BORDER[event.sourceId] ?? 'border-l-slate-300')
+      : cfg.severityBorder
 
   const showGeography =
     !!event.geography && !event.title.toLowerCase().includes(event.geography.toLowerCase())
@@ -209,6 +215,9 @@ export default function NewsItem({
             fick titeln att radbrytas till ett ord per rad) */}
         <div className="flex items-center gap-2 mt-1 flex-wrap text-xs text-slate-400 dark:text-slate-500">
           {sourceName && <span className="shrink-0">{sourceName}</span>}
+          {sourceName && flaggor.flode_amnen && sourceAmne && (
+            <span className="shrink-0">· {sourceAmne}</span>
+          )}
 
           {showGeography && (
             <span className="shrink-0 text-slate-500 dark:text-slate-400">

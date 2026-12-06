@@ -9,6 +9,7 @@ import type { AdminSource } from '../types'
 
 vi.mock('../api/sources', () => ({
   fetchAdminSources: vi.fn(),
+  fetchAmnen: async () => ['Polis och rätt', 'Myndighetsnyheter'],
   createAdminSource: vi.fn(),
   updateAdminSource: vi.fn(),
   deleteAdminSource: vi.fn(),
@@ -32,6 +33,8 @@ const KÄLLA: AdminSource = {
   eventCount: 12,
   lastFetchedAt: null,
   lastFetchError: null,
+  amne: null,
+  effektivtAmne: 'Myndighetsnyheter',
 }
 
 function renderaMedQuery() {
@@ -175,6 +178,7 @@ describe('beräknaKällDelta', () => {
     senastKontroll: '—',
     fetchError: null,
     händelser: 0,
+    amne: 'Myndighetsnyheter',
   }
 
   it('utelämnar fält som är lika med aktuellt läge och aldrig isActive', () => {
@@ -182,5 +186,12 @@ describe('beräknaKällDelta', () => {
       url: 'https://b',
     })
     expect(beräknaKällDelta(aktuell, {})).toEqual({})
+  })
+
+  it('skickar ämnet bara när det ändrats', () => {
+    expect(beräknaKällDelta(aktuell, { amne: 'Myndighetsnyheter' })).toEqual({})
+    expect(beräknaKällDelta(aktuell, { amne: 'Polis och rätt' })).toEqual({
+      amne: 'Polis och rätt',
+    })
   })
 })
