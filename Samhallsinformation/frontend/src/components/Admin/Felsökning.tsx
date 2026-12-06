@@ -450,7 +450,11 @@ export default function Felsökning() {
   const updateMutation = useMutation({
     mutationFn: ({ id, req }: { id: number; req: Parameters<typeof updateAdminSource>[1] }) =>
       updateAdminSource(id, req),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-sources'] }),
+    // Sidomenyn och flödet läser ['sources']: en avstängd källa ska försvinna där direkt.
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-sources'] })
+      queryClient.invalidateQueries({ queryKey: ['sources'] })
+    },
   })
 
   const källorLive: KällKontroll[] = (källorFråga.data ?? []).map(toKällKontroll)
