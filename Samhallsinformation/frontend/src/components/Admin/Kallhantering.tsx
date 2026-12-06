@@ -411,6 +411,11 @@ export default function Kallhantering() {
   const aktuellRedigerad =
     redigerarId != null ? kallor.find((k) => k.id === redigerarId) : undefined
   const redigerar: Källa | null = aktuellRedigerad ? { ...aktuellRedigerad, ...utkast } : null
+  // Källor med samma kortnamn delar ämne: visa vilka som också ändras.
+  const redigerarKort = apiSources.find((s) => s.id === redigerarId)?.shortName
+  const ämnesSyskon = apiSources
+    .filter((s) => s.shortName === redigerarKort && s.id !== redigerarId)
+    .map((s) => s.name)
   const [attTaBort, setAttTaBort] = useState<{ id: number; namn: string } | null>(null)
   const [visaForm, setVisaForm] = useState(false)
   const [aktiverar, setAktiverar] = useState<Set<string>>(new Set())
@@ -947,7 +952,14 @@ export default function Kallhantering() {
                               value={redigerar.amne}
                               onChange={(e) => setUtkast((u) => ({ ...u, amne: e.target.value }))}
                               disabled={amnenLaddar || amnenFel}
-                              aria-describedby={amnenFel ? `amne-fel-${redigerar.id}` : undefined}
+                              aria-describedby={
+                                [
+                                  amnenFel ? `amne-fel-${redigerar.id}` : '',
+                                  ämnesSyskon.length > 0 ? `amne-grupp-${redigerar.id}` : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' ') || undefined
+                              }
                               className={selectCls}
                             >
                               {(amnen.includes(redigerar.amne)
@@ -959,6 +971,14 @@ export default function Kallhantering() {
                                 </option>
                               ))}
                             </select>
+                            {ämnesSyskon.length > 0 && (
+                              <p
+                                id={`amne-grupp-${redigerar.id}`}
+                                className="text-xs text-slate-500"
+                              >
+                                Gäller även {ämnesSyskon.join(', ')} (samma kortnamn).
+                              </p>
+                            )}
                             {amnenFel && (
                               <p id={`amne-fel-${redigerar.id}`} className="text-xs text-red-600">
                                 Kunde inte hämta ämnena. Ladda om sidan för att byta ämne.

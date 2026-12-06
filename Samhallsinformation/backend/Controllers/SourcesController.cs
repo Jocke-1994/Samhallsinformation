@@ -320,7 +320,7 @@ public class SourcesController : ControllerBase
 
 // IsActive behålls: Sidebar och useUnreadSourceIds filtrerar på s.isActive.
 // Amne är alltid ifyllt i svaret (Amnen.Effektivt: valt ämne, förval eller standard).
-public record PublicSourceDto(int Id, string Name, string ShortName, bool IsActive, string? Amne);
+public record PublicSourceDto(int Id, string Name, string ShortName, bool IsActive, string Amne);
 
 public record CreateSourceRequest(
     string Name,

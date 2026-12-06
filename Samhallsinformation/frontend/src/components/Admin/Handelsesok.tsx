@@ -174,7 +174,8 @@ export default function Handelsesok({ onÖppnaAnvändare }: HandelsesokProps) {
   const { roll, aktivVy } = useAuth()
   // Sökningen träffar även opublicerade källor; bara Admin får läsa hela
   // källistan, Support ser ämnet för de publicerade.
-  const kallAmnen = useKallAmnen(roll === 'Admin' ? 'admin' : 'publik')
+  // Förhandsvisar admin Support-vyn ska ämnena vara de Support ser.
+  const kallAmnen = useKallAmnen(effektivAdminRoll(roll, aktivVy) === 'Admin' ? 'admin' : 'publik')
   const skrivskyddad = effektivAdminRoll(roll, aktivVy) === 'Support'
 
   const [sourceId, setSourceId] = useState<string>('')

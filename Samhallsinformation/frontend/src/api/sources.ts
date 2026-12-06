@@ -96,7 +96,8 @@ export async function fetchSources(): Promise<Source[]> {
   return res.json()
 }
 
-// De fasta ämnena i menyns ordning. Listan finns bara i backend.
+// De fasta ämnena i menyns ordning. Listan ägs av backend (Amnen.Alla);
+// MOCK_AMNEN är mocklägets kopia och måste hållas i synk med den.
 export async function fetchAmnen(): Promise<string[]> {
   if (USE_MOCK) return MOCK_AMNEN
   const res = await publikFetch('/api/sources/amnen')
@@ -113,6 +114,8 @@ export async function fetchAdminSources(): Promise<AdminSource[]> {
 // Källa-id → ämne för alla källor, även opublicerade (lättare än adminlistan,
 // som räknar händelser). Nycklarna kommer som strängar i JSON.
 export async function fetchAdminAmnen(): Promise<Record<number, string>> {
+  if (USE_MOCK)
+    return Object.fromEntries(MOCK_SOURCES.map((s) => [s.id, s.amne ?? 'Myndighetsnyheter']))
   const res = await adminFetch('/api/admin/sources/amnen')
   if (!res.ok) throw await felFranSvar(res, 'fetchAdminAmnen')
   return res.json()
