@@ -168,11 +168,13 @@ interface HandelsesokProps {
 }
 
 export default function Handelsesok({ onÖppnaAnvändare }: HandelsesokProps) {
-  const kallAmnen = useKallAmnen('publik')
   // Support får söka men inte spara händelser åt en användare (skrivåtgärden är
   // Admin-only i backend, D1/V3-10): ingen markering, ingen "Spara till användare",
   // och användarlistan behövs inte (den hämtades bara till spara-väljaren).
   const { roll, aktivVy } = useAuth()
+  // Sökningen träffar även opublicerade källor; bara Admin får läsa hela
+  // källistan, Support ser ämnet för de publicerade.
+  const kallAmnen = useKallAmnen(roll === 'Admin' ? 'admin' : 'publik')
   const skrivskyddad = effektivAdminRoll(roll, aktivVy) === 'Support'
 
   const [sourceId, setSourceId] = useState<string>('')

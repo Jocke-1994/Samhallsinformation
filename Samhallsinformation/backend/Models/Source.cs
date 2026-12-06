@@ -22,7 +22,8 @@ public class Source
 // bara här; frontend hämtar den från GET /api/sources/amnen.
 public static class Amnen
 {
-    public static readonly string[] Alla =
+    // Skrivskyddad: listan styr både menyns ordning och valideringen.
+    public static readonly IReadOnlyList<string> Alla = Array.AsReadOnly<string>(
     [
         "Polis och rätt",
         "Kris och beredskap",
@@ -32,7 +33,7 @@ public static class Amnen
         "Livsmedel och produkter",
         "Kommun och region",
         "Myndighetsnyheter",
-    ];
+    ]);
 
     public const string Standard = "Myndighetsnyheter";
 

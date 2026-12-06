@@ -194,6 +194,7 @@ describe('beräknaKällDelta', () => {
     fetchError: null,
     händelser: 0,
     amne: 'Myndighetsnyheter',
+    valtAmne: 'Myndighetsnyheter',
   }
 
   it('utelämnar fält som är lika med aktuellt läge och aldrig isActive', () => {
@@ -207,6 +208,13 @@ describe('beräknaKällDelta', () => {
     expect(beräknaKällDelta(aktuell, { amne: 'Myndighetsnyheter' })).toEqual({})
     expect(beräknaKällDelta(aktuell, { amne: 'Polis och rätt' })).toEqual({
       amne: 'Polis och rätt',
+    })
+  })
+
+  it('sparar förvalet som visas när inget ämne är sparat', () => {
+    const utanVal = { ...aktuell, valtAmne: null }
+    expect(beräknaKällDelta(utanVal, { amne: 'Myndighetsnyheter' })).toEqual({
+      amne: 'Myndighetsnyheter',
     })
   })
 })

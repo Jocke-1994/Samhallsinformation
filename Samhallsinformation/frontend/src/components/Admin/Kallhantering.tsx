@@ -238,7 +238,10 @@ interface Källa {
   namn: string
   url: string
   kategori: Kategori
+  // Ämnet som visas (valt, förval eller standard) och det som är sparat
+  // (null = inget valt).
   amne: string
+  valtAmne: string | null
   status: KällStatus
   aktiv: boolean
   publicerad: boolean
@@ -281,6 +284,7 @@ function toKälla(s: AdminSource): Källa {
     url: s.url ?? s.baseUrl,
     kategori: (s.category ?? 'Nationell') as Kategori,
     amne: s.effektivtAmne,
+    valtAmne: s.amne,
     status: deriveStatus(s),
     aktiv: s.isActive,
     publicerad: s.isPublished,
@@ -305,7 +309,9 @@ export function beräknaKällDelta(
   if (utkast.url !== undefined && utkast.url !== aktuell.url) delta.url = utkast.url
   if (utkast.kategori !== undefined && utkast.kategori !== aktuell.kategori)
     delta.category = utkast.kategori
-  if (utkast.amne !== undefined && utkast.amne !== aktuell.amne) delta.amne = utkast.amne
+  // Jämför med det sparade ämnet: att välja förvalet som visas sparar det
+  // (och rättar övriga källor med samma kortnamn).
+  if (utkast.amne !== undefined && utkast.amne !== aktuell.valtAmne) delta.amne = utkast.amne
   if (utkast.publicerad !== undefined && utkast.publicerad !== aktuell.publicerad)
     delta.isPublished = utkast.publicerad
   return delta
