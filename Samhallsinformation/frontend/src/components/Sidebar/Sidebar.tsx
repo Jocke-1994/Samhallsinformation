@@ -402,6 +402,7 @@ export default function Sidebar({
                 ordning={orderedNames}
                 isLoggedIn={isLoggedIn}
                 aktivKalla={isProfilePage ? null : selectedShortName}
+                sparaOrdning={sparaOrdning}
                 onValjKalla={(shortName) => {
                   navigate('/', { state: { shortName } })
                   onSelectSource(shortName)

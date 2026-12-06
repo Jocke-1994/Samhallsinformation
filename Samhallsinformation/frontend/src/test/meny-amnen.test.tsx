@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Source } from '../types'
@@ -20,7 +20,8 @@ vi.mock('../api/userSources', () => ({ fetchUserSources: vi.fn() }))
 
 const { fetchUserSources } = await import('../api/userSources')
 const { default: AmnesMeny } = await import('../components/Sidebar/AmnesMeny')
-const { grupperaPerAmne, matcharSok, gruppensAmne } = await import('../lib/amnesMeny')
+const { grupperaPerAmne, matcharSok, gruppensAmne, flyttaInomDelmangd } =
+  await import('../lib/amnesMeny')
 
 const källa = (id: number, name: string, shortName: string, amne?: string): Source =>
   ({ id, name, shortName, isActive: true, amne }) as Source
@@ -42,9 +43,10 @@ function grupper(källor: Source[]) {
 
 function rendera(props: Partial<React.ComponentProps<typeof AmnesMeny>> = {}) {
   const onValjKalla = vi.fn()
+  const sparaOrdning = vi.fn()
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const g = grupper(KÄLLOR)
-  render(
+  const ui = (p: Partial<React.ComponentProps<typeof AmnesMeny>>) => (
     <QueryClientProvider client={qc}>
       <AmnesMeny
         sourceGroups={g}
@@ -52,11 +54,13 @@ function rendera(props: Partial<React.ComponentProps<typeof AmnesMeny>> = {}) {
         isLoggedIn={false}
         aktivKalla={null}
         onValjKalla={onValjKalla}
-        {...props}
+        sparaOrdning={sparaOrdning}
+        {...p}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
-  return { onValjKalla }
+  const { rerender } = render(ui(props))
+  return { onValjKalla, sparaOrdning, byt: (p: typeof props) => rerender(ui({ ...props, ...p })) }
 }
 
 beforeEach(() => {
@@ -84,6 +88,23 @@ describe('grupperaPerAmne', () => {
   it('en källa utan ämne hamnar under Myndighetsnyheter', () => {
     expect(gruppensAmne([källa(9, 'X', 'X')])).toBe('Myndighetsnyheter')
     expect(gruppensAmne(undefined)).toBe('Myndighetsnyheter')
+  })
+})
+
+describe('grupperaPerAmne utan ämneslista', () => {
+  it('ger en fast ordning (bokstavsordning, Myndighetsnyheter sist)', () => {
+    expect(grupperaPerAmne(grupper(KÄLLOR), []).map((x) => x.amne)).toEqual([
+      'Kris och beredskap',
+      'Polis och rätt',
+      'Väder och natur',
+      'Myndighetsnyheter',
+    ])
+  })
+})
+
+describe('flyttaInomDelmangd', () => {
+  it('behåller övrigas platser och fyller delmängdens platser i ny ordning', () => {
+    expect(flyttaInomDelmangd(['A', 'B', 'C', 'D'], ['D', 'B'])).toEqual(['A', 'D', 'C', 'B'])
   })
 })
 
@@ -121,6 +142,44 @@ describe('AmnesMeny', () => {
     expect(väder).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('väljs en källa i ett hopfällt ämne igen fälls ämnet ut', async () => {
+    const { byt } = rendera({ aktivKalla: 'SMHI' })
+    const väder = await screen.findByRole('button', { name: /Väder och natur/ })
+    await userEvent.click(väder)
+    byt({ aktivKalla: 'Polisen' })
+    byt({ aktivKalla: 'SMHI' })
+    expect(screen.getByRole('button', { name: /Väder och natur/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+  })
+
+  it('en vald källa som inte finns i menyn fäller inte ut något ämne', async () => {
+    rendera({ aktivKalla: 'Finns inte' })
+    const ämnen = await screen.findAllByRole('button', { expanded: false })
+    expect(ämnen.length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { expanded: true })).toBeNull()
+  })
+
+  it('aria-controls pekar på listan som finns (id utan mellanslag)', async () => {
+    rendera({ aktivKalla: 'Polisen' })
+    const polis = await screen.findByRole('button', { name: /Polis och rätt/ })
+    const id = polis.getAttribute('aria-controls')!
+    expect(id).not.toMatch(/\s/)
+    expect(document.getElementById(id)).toContainElement(
+      screen.getByRole('button', { name: 'Polisen' }),
+    )
+  })
+
+  it('sökningen töms när man väljer en träff', async () => {
+    const { onValjKalla } = rendera()
+    const sök = screen.getByRole('searchbox', { name: 'Sök källa eller ämne' })
+    await userEvent.type(sök, 'smhi')
+    await userEvent.click(screen.getByRole('button', { name: 'SMHI' }))
+    expect(onValjKalla).toHaveBeenCalledWith('SMHI')
+    expect(sök).toHaveValue('')
+  })
+
   it('sökningen visar matchande källor direkt, eller att inget matchar', async () => {
     rendera()
     const sök = screen.getByRole('searchbox', { name: 'Sök källa eller ämne' })
@@ -152,12 +211,15 @@ describe('AmnesMeny', () => {
     ])
     rendera({ isLoggedIn: true, ordning: ['SMHI', 'Polisen', 'MSB', 'Krisinformation', 'Okänd'] })
 
-    const rubrik = await screen.findByText('Mina källor')
-    const lista = rubrik.parentElement!
-    const knappar = within(lista)
-      .getAllByRole('button')
-      .map((b) => b.textContent)
-    expect(knappar.slice(0, 2)).toEqual(['SMHI', 'Polisen'])
-    expect(knappar).not.toContain('MSB')
+    await screen.findByText('Mina källor')
+    // Ämnena är hopfällda: de källknappar som syns är Mina källor.
+    const smhi = screen.getByRole('button', { name: 'SMHI' })
+    const polisen = screen.getByRole('button', { name: 'Polisen' })
+    expect(smhi.compareDocumentPosition(polisen) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'MSB' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Sortera mina källor' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
   })
 })
