@@ -269,6 +269,45 @@ public class ViktigtNuControllerTests
     }
 
     [Fact]
+    public async Task Update_UtgangetMeddelande_Nekas()
+    {
+        using var db = NewDb();
+        var rad = Rad("Viktigt", DateTime.UtcNow.AddDays(-2), DateTime.UtcNow.AddMinutes(-1));
+        db.ViktigtNuMeddelanden.Add(rad);
+        await db.SaveChangesAsync();
+
+        var resultat = await NewController(db).Update(rad.Id, Giltig());
+
+        Assert.IsType<ConflictObjectResult>(resultat);
+        Assert.True(db.ViktigtNuMeddelanden.Single().VisasTillUtc < DateTime.UtcNow);
+    }
+
+    [Fact]
+    public async Task GetAktiva_SkickarTidKvarEnligtServern()
+    {
+        using var db = NewDb();
+        db.ViktigtNuMeddelanden.Add(Rad("Kritisk", DateTime.UtcNow.AddHours(-1), DateTime.UtcNow.AddHours(3)));
+        await db.SaveChangesAsync();
+
+        var post = Lista(await NewController(db, roll: null).GetAktiva()).Single();
+
+        Assert.InRange(post.GetProperty("SekunderKvar").GetInt64(), 3 * 3600 - 60, 3 * 3600);
+    }
+
+    [Fact]
+    public async Task Create_LangtNamn_KapasTill200()
+    {
+        using var db = NewDb();
+        var c = NewController(db);
+        c.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim("name", new string('x', 300)), new Claim(ClaimTypes.Role, "Admin")], "test"));
+
+        await c.Create(Giltig());
+
+        Assert.Equal(200, db.ViktigtNuMeddelanden.Single().SkapadAv.Length);
+    }
+
+    [Fact]
     public async Task Avsluta_RedanUtgang_AndrarInget()
     {
         using var db = NewDb();

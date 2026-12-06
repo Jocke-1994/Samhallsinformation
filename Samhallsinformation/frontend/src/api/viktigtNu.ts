@@ -18,6 +18,14 @@ export interface ViktigtNuMeddelande {
   updatedAt: string
 }
 
+// Från den publika listan: sekunderKvar räknas av servern, slutMs sätts när
+// svaret kommer (webbläsarens klocka + tid kvar). Då spelar det ingen roll om
+// enhetens klocka går före eller efter.
+export interface ViktigtNuAktivt extends ViktigtNuMeddelande {
+  sekunderKvar: number
+  slutMs: number
+}
+
 export interface ViktigtNuAdminMeddelande extends ViktigtNuMeddelande {
   avslutadUtc: string | null
   skapadAv: string
@@ -38,13 +46,21 @@ export interface ViktigtNuRequest {
 // Publik lista: bara pågående meddelanden, Kritisk först (sorterat av servern).
 // Token skickas om den finns: med flaggan i läget "bara admin" får bara en
 // inloggad admin några meddelanden.
-export async function fetchViktigtNu(): Promise<ViktigtNuMeddelande[]> {
+export async function fetchViktigtNu(): Promise<ViktigtNuAktivt[]> {
   const token = getToken()
   const res = await publikFetch('/api/viktigt-nu', {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   })
   if (!res.ok) throw await felFranSvar(res, 'fetchViktigtNu')
-  return res.json()
+  const data: unknown = await res.json()
+  // Det röda fältet ligger utanför sidornas felgräns: ett oväntat svar (t.ex.
+  // en felsida från en proxy) får inte ta ner hela sajten.
+  if (!Array.isArray(data)) throw new Error('fetchViktigtNu: oväntat svar')
+  const mottaget = Date.now()
+  return (data as Omit<ViktigtNuAktivt, 'slutMs'>[]).map((m) => ({
+    ...m,
+    slutMs: mottaget + m.sekunderKvar * 1000,
+  }))
 }
 
 // Admin: alla meddelanden, även kommande och avslutade.

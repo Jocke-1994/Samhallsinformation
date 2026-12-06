@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { fetchViktigtNu } from '../../api/viktigtNu'
 import { useAuth } from '../../context/AuthContext'
 import { useFlags } from '../../context/FeatureFlagsContext'
@@ -8,9 +8,9 @@ import {
   VIKTIGT_NU_QUERY_KEY,
   delaUpp,
   doldNyckel,
+  läggTillDold,
   läsDolda,
   pågår,
-  sparaDolda,
 } from '../../lib/viktigtNu'
 
 // Delad hämtning för det röda fältet (App) och listan i flödet. Samma
@@ -29,18 +29,18 @@ export function useViktigtNu() {
     staleTime: 60_000,
     // Ett nytt Kritisk-meddelande ska synas utan omladdning.
     refetchInterval: 2 * 60_000,
+    // Vid in- och utloggning byts nyckeln: behåll det som visas tills det nya
+    // svaret kommit, så det röda fältet inte blinkar bort och läses upp igen.
+    placeholderData: keepPreviousData,
   })
-  const [dolda, setDolda] = useState<string[]>(läsDolda)
+  const [dolda, setDolda] = useState<string[]>(() => läsDolda())
 
   const meddelanden = på ? data.filter((m) => pågår(m, nu)) : []
   const { kritiska, övriga } = delaUpp(meddelanden, dolda)
 
   function dölj(id: string) {
     const m = meddelanden.find((x) => x.id === id)
-    if (!m) return
-    const nya = [...dolda, doldNyckel(m)]
-    setDolda(nya)
-    sparaDolda(nya, meddelanden.map(doldNyckel))
+    if (m) setDolda(läggTillDold(doldNyckel(m)))
   }
 
   return { kritiska, övriga, dölj, nu }

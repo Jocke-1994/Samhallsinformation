@@ -1,4 +1,4 @@
-import type { ViktigtNuMeddelande, ViktigtNuNiva } from '../api/viktigtNu'
+import type { ViktigtNuAktivt, ViktigtNuMeddelande, ViktigtNuNiva } from '../api/viktigtNu'
 
 // Färger per nivå, samma som flödets nivåpiller.
 export const NIVA_STIL: Record<ViktigtNuNiva, { kort: string; pill: string }> = {
@@ -18,26 +18,46 @@ export const NIVA_STIL: Record<ViktigtNuNiva, { kort: string; pill: string }> = 
 
 export const VIKTIGT_NU_QUERY_KEY = ['viktigt-nu'] as const
 
-// Dolda meddelanden sparas i webbläsaren, för besökare som inloggade.
+// Dolda meddelanden sparas i webbläsaren, för besökare som inloggade. Varje
+// post har tiden den doldes; gamla poster rensas efter 90 dagar så listan inte
+// växer för evigt. (Att rensa mot det som visas just nu fungerar inte: ett
+// meddelande som flyttas till Kommande skulle då dyka upp igen.)
 const DOLDA_NYCKEL = 'si_viktigt_nu_dolda'
+const DOLD_MAX_ÅLDER_MS = 90 * 24 * 60 * 60_000
 
-export function läsDolda(): string[] {
+interface DoldPost {
+  n: string
+  t: number
+}
+
+function läsPoster(nu: number): DoldPost[] {
   try {
-    const rå = JSON.parse(localStorage.getItem(DOLDA_NYCKEL) ?? '[]')
-    return Array.isArray(rå) ? rå.filter((x): x is string => typeof x === 'string') : []
+    const rå: unknown = JSON.parse(localStorage.getItem(DOLDA_NYCKEL) ?? '[]')
+    if (!Array.isArray(rå)) return []
+    return rå.flatMap((x): DoldPost[] => {
+      if (typeof x === 'string') return [{ n: x, t: nu }]
+      if (x && typeof x.n === 'string' && typeof x.t === 'number') return [{ n: x.n, t: x.t }]
+      return []
+    })
   } catch {
     return []
   }
 }
 
-// Sparar bara id:n som fortfarande visas, så listan inte växer för evigt.
-export function sparaDolda(dolda: string[], aktivaId: string[]): void {
-  const kvar = dolda.filter((id) => aktivaId.includes(id))
+export function läsDolda(nu = Date.now()): string[] {
+  return läsPoster(nu).map((p) => p.n)
+}
+
+// Lägger till en dold nyckel och rensar poster äldre än 90 dagar.
+export function läggTillDold(nyckel: string, nu = Date.now()): string[] {
+  const kvar = läsPoster(nu).filter((p) => p.n !== nyckel && nu - p.t < DOLD_MAX_ÅLDER_MS)
+  const poster = [...kvar, { n: nyckel, t: nu }]
   try {
-    localStorage.setItem(DOLDA_NYCKEL, JSON.stringify(kvar))
+    localStorage.setItem(DOLDA_NYCKEL, JSON.stringify(poster))
   } catch {
     /* privat läge: döljs bara för sidvisningen */
   }
+  return poster.map((p) => p.n)
 }
 
 // Ett dolt meddelande kopplas till id + senaste ändring: ändrar admin texten
@@ -48,11 +68,12 @@ export function doldNyckel(m: Pick<ViktigtNuMeddelande, 'id' | 'updatedAt'>): st
 
 // Servern skickar bara pågående meddelanden, men svaret kan vara några minuter
 // gammalt (eller sista lyckade hämtningen om servern inte svarar). Ett
-// meddelande som gått ut ska ändå försvinna i tid. Bara sluttiden kollas här:
-// starttiden har servern redan avgjort, och en enhet vars klocka går efter
-// får aldrig dölja ett nytt Kritisk-meddelande.
-export function pågår(m: ViktigtNuMeddelande, nu: number): boolean {
-  return nu < new Date(m.visasTillUtc).getTime()
+// meddelande som gått ut ska ändå försvinna i tid. slutMs räknas från när
+// svaret kom och serverns tid kvar, så en enhet vars klocka går fel (före
+// eller efter) varken döljer ett pågående Kritisk-meddelande eller visar ett
+// utgånget.
+export function pågår(m: ViktigtNuAktivt, nu: number): boolean {
+  return nu < m.slutMs
 }
 
 // Kritisk går aldrig att dölja, och visas i det röda fältet överst i stället

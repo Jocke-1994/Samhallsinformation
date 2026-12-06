@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
-import type { ViktigtNuMeddelande } from '../api/viktigtNu'
+import type { ViktigtNuAktivt, ViktigtNuMeddelande } from '../api/viktigtNu'
 
 // Viktigt nu: listan överst i flödet, det röda fältet för Kritisk och
 // att dolda meddelanden sparas i webbläsaren.
 
 const flaggor = { viktigt_nu: true }
-const hämta = vi.fn<() => Promise<ViktigtNuMeddelande[]>>()
+const hämta = vi.fn<() => Promise<ViktigtNuAktivt[]>>()
 
 vi.mock('../context/FeatureFlagsContext', () => ({ useFlags: () => flaggor }))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ isLoggedIn: false }) }))
@@ -17,14 +17,11 @@ vi.mock('../api/viktigtNu', () => ({ fetchViktigtNu: () => hämta() }))
 const { default: KritiskLarm } = await import('../components/ViktigtNu/KritiskLarm')
 const { default: ViktigtNuSektion } = await import('../components/ViktigtNu/ViktigtNuSektion')
 const { useViktigtNu } = await import('../components/ViktigtNu/useViktigtNu')
-const { delaUpp, doldNyckel, formatUtfärdat, läsDolda, pågår, sparaDolda, säkerLänk } =
+const { delaUpp, doldNyckel, formatUtfärdat, läggTillDold, läsDolda, pågår, säkerLänk } =
   await import('../lib/viktigtNu')
 
-function meddelande(
-  id: string,
-  niva: ViktigtNuMeddelande['niva'],
-  rubrik = id,
-): ViktigtNuMeddelande {
+function meddelande(id: string, niva: ViktigtNuMeddelande['niva'], rubrik = id): ViktigtNuAktivt {
+  const kvar = 7 * 24 * 60 * 60
   return {
     id,
     niva,
@@ -36,6 +33,8 @@ function meddelande(
     visasFranUtc: new Date(Date.now() - 60 * 60_000).toISOString(),
     visasTillUtc: new Date(Date.now() + 7 * 24 * 60 * 60_000).toISOString(),
     updatedAt: '2026-12-06T07:00:00Z',
+    sekunderKvar: kvar,
+    slutMs: Date.now() + kvar * 1000,
   }
 }
 
@@ -74,12 +73,18 @@ describe('lib/viktigtNu', () => {
     expect(delaUpp([ändrad], [doldNyckel(gammal)]).övriga).toEqual([ändrad])
   })
 
-  it('räknar ett utgånget meddelande som slut även om servern inte hunnit svara', () => {
-    const m = meddelande('v', 'Viktigt')
-    expect(pågår(m, Date.now())).toBe(true)
-    expect(pågår(m, new Date(m.visasTillUtc).getTime())).toBe(false)
-    // Starttiden avgör servern: en klocka som går efter döljer inget.
-    expect(pågår(m, new Date(m.visasFranUtc).getTime() - 5 * 60_000)).toBe(true)
+  it('räknar sluttiden från serverns tid kvar, inte enhetens klocka', () => {
+    // Enhetens klocka 4 timmar före: visasTillUtc ser passerad ut, men servern
+    // sa 3 timmar kvar när svaret kom.
+    const mottaget = Date.now()
+    const m: ViktigtNuAktivt = {
+      ...meddelande('k', 'Kritisk'),
+      visasTillUtc: new Date(mottaget - 60 * 60_000).toISOString(),
+      sekunderKvar: 3 * 3600,
+      slutMs: mottaget + 3 * 3600 * 1000,
+    }
+    expect(pågår(m, mottaget)).toBe(true)
+    expect(pågår(m, m.slutMs)).toBe(false)
   })
 
   it('visar datum när ett meddelande inte utfärdades i dag', () => {
@@ -88,9 +93,13 @@ describe('lib/viktigtNu', () => {
     expect(formatUtfärdat(new Date('2026-12-07T14:30:00').toISOString(), nu)).toBe('7 dec. 14:30')
   })
 
-  it('sparar bara dolda id:n som fortfarande visas', () => {
-    sparaDolda(['gammal', 'a'], ['a', 'b'])
-    expect(läsDolda()).toEqual(['a'])
+  it('behåller dolda nycklar även när meddelandet inte visas just nu, men rensar gamla', () => {
+    const dag = 24 * 60 * 60_000
+    const nu = Date.now()
+    läggTillDold('gammal', nu - 100 * dag)
+    läggTillDold('kommande', nu - 5 * dag)
+    expect(läggTillDold('ny', nu)).toEqual(['kommande', 'ny'])
+    expect(läsDolda(nu)).toEqual(['kommande', 'ny'])
   })
 
   it('tål trasig data i localStorage', () => {

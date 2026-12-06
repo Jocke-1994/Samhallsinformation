@@ -52,7 +52,7 @@ public class ViktigtNuController : ControllerBase
         return Ok(aktiva
             .OrderByDescending(m => Array.IndexOf(ViktigtNuGranser.Nivaer, m.Niva))
             .ThenByDescending(m => m.VisasFranUtc)
-            .Select(PublikDto));
+            .Select(m => PublikDto(m, nu)));
     }
 
     [HttpGet("api/admin/viktigt-nu")]
@@ -77,7 +77,7 @@ public class ViktigtNuController : ControllerBase
         var meddelande = new ViktigtNuMeddelande
         {
             Id = Guid.NewGuid(),
-            SkapadAv = User.FindFirstValue("name") ?? User.FindFirstValue(ClaimTypes.Email) ?? "Okänd",
+            SkapadAv = Kapa(User.FindFirstValue("name") ?? User.FindFirstValue(ClaimTypes.Email) ?? "Okänd", 200),
             CreatedAt = nu,
         };
         Tillampa(meddelande, req, nu);
@@ -95,9 +95,12 @@ public class ViktigtNuController : ControllerBase
         var meddelande = await _db.ViktigtNuMeddelanden.FindAsync(id);
         if (meddelande == null) return NotFound();
         if (meddelande.AvslutadUtc != null) return Conflict("Meddelandet är avslutat och kan inte ändras.");
+        var nu = DateTime.UtcNow;
+        // Ett utgånget meddelande ligger i Historik och ska visa vad som
+        // visades och när; det publiceras inte igen genom en ny sluttid.
+        if (meddelande.VisasTillUtc <= nu) return Conflict("Meddelandet har gått ut och kan inte ändras.");
 
         req = Normalisera(req);
-        var nu = DateTime.UtcNow;
         var fel = Validera(req) ?? ValideraSlutIFramtiden(req, nu);
         if (fel != null) return BadRequest(fel);
 
@@ -191,10 +194,13 @@ public class ViktigtNuController : ControllerBase
         && uri.Host.Contains('.')
         && string.IsNullOrEmpty(uri.UserInfo);
 
+    // Kolumnen är varchar(200); ett långt visningsnamn ska inte ge 500 på Postgres.
+    private static string Kapa(string s, int max) => s.Length <= max ? s : s[..max];
+
     private static string LoggDetalj(ViktigtNuMeddelande m) =>
         $"{m.Niva}, {m.Kalla}, {m.Omrade}: {m.Rubrik} ({m.Lank})";
 
-    private static object PublikDto(ViktigtNuMeddelande m) => new
+    private static object PublikDto(ViktigtNuMeddelande m, DateTime nu) => new
     {
         m.Id,
         m.Niva,
@@ -208,6 +214,10 @@ public class ViktigtNuController : ControllerBase
         // Dolda meddelanden kopplas till id + senaste ändring, så att en
         // ändrad text visas igen för den som dolt den gamla.
         m.UpdatedAt,
+        // Tid kvar räknat på serverns klocka. Webbläsaren räknar sluttiden
+        // från när svaret kom, så en enhet vars klocka går fel varken döljer
+        // ett pågående meddelande eller visar ett utgånget.
+        SekunderKvar = (long)Math.Ceiling((m.VisasTillUtc - nu).TotalSeconds),
     };
 
     private static object AdminDto(ViktigtNuMeddelande m) => new
