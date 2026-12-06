@@ -155,7 +155,7 @@ public class ViktigtNuController : ControllerBase
     {
         Niva = (req.Niva ?? "").Trim(),
         Rubrik = (req.Rubrik ?? "").Trim(),
-        Text = (req.Text ?? "").Trim(),
+        Text = UtanCitattecken(req.Text),
         Kalla = (req.Kalla ?? "").Trim(),
         Omrade = string.IsNullOrWhiteSpace(req.Omrade) ? ViktigtNuGranser.HelaLandet : req.Omrade.Trim(),
         Lank = (req.Lank ?? "").Trim(),
@@ -179,6 +179,13 @@ public class ViktigtNuController : ControllerBase
         if (req.VisasTillUtc <= req.VisasFranUtc) return "Visas till måste vara efter Visas från.";
         return null;
     }
+
+    // Texten är ett ordagrant citat från källan; citattecken som följt med vid
+    // kopieringen tas bort, gränssnittet sätter egna.
+    private static readonly char[] Citattecken = ['"', '”', '“', '«', '»', '„', (char)39]; // (char)39 = apostrof
+
+    internal static string UtanCitattecken(string? text) =>
+        (text ?? "").Trim().Trim(Citattecken).Trim();
 
     // Ett meddelande som redan har gått ut skulle hamna direkt i Historik, där
     // det inte går att redigera.

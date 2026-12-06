@@ -60,6 +60,19 @@ export function läggTillDold(nyckel: string, nu = Date.now()): string[] {
   return poster.map((p) => p.n)
 }
 
+// Texten är ett ordagrant citat från källan (beslut 2026-12-06). Citattecken
+// som följt med vid kopieringen tas bort; gränssnittet sätter egna.
+export function utanCitattecken(text: string): string {
+  return text
+    .trim()
+    .replace(/^["”“«»„']+|["”“«»„']+$/g, '')
+    .trim()
+}
+
+export function citat(text: string): string {
+  return `”${utanCitattecken(text)}”`
+}
+
 // Ett dolt meddelande kopplas till id + senaste ändring: ändrar admin texten
 // visas det igen.
 export function doldNyckel(m: Pick<ViktigtNuMeddelande, 'id' | 'updatedAt'>): string {

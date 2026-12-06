@@ -117,6 +117,28 @@ public class ViktigtNuControllerTests
         Assert.Single(Lista(await NewController(db, roll: "Admin").GetAktiva()));
     }
 
+    [Theory]
+    [InlineData("Gå inomhus.", "Gå inomhus.")]
+    [InlineData("  ”Gå inomhus.”  ", "Gå inomhus.")]
+    [InlineData("\"Gå inomhus.\"", "Gå inomhus.")]
+    [InlineData("«Gå inomhus.»", "Gå inomhus.")]
+    public async Task Create_TextMedCitattecken_SparasUtanDem(string text, string forvantat)
+    {
+        using var db = NewDb();
+
+        await NewController(db).Create(Giltig() with { Text = text });
+
+        Assert.Equal(forvantat, db.ViktigtNuMeddelanden.Single().Text);
+    }
+
+    [Fact]
+    public async Task Create_BaraCitattecken_Nekas()
+    {
+        using var db = NewDb();
+
+        Assert.IsType<BadRequestObjectResult>(await NewController(db).Create(Giltig() with { Text = "”  ”" }));
+    }
+
     [Fact]
     public async Task Create_SlutIDatid_Nekas()
     {

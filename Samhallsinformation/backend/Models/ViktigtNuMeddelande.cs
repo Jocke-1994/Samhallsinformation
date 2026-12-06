@@ -2,8 +2,9 @@ namespace Samhallsinformation.Models;
 
 // Ett meddelande från en myndighet som fästs överst i flödet ("Viktigt nu").
 // Skilt från MaintenanceBanner, som handlar om sajten själv (drift, nyheter).
-// Admin skriver en kort sammanfattning och länkar alltid till källan: systemet
-// skapar inget eget innehåll, så länken till originalet är obligatorisk.
+// Texten är ett ordagrant citat från källan (beslut 2026-12-06): systemet
+// tolkar inte och skapar inget eget innehåll. Rubriken skriver admin som
+// etikett, och länken till originalet är obligatorisk.
 public class ViktigtNuMeddelande
 {
     public Guid Id { get; set; }

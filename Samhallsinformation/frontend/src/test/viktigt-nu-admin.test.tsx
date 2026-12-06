@@ -83,7 +83,10 @@ describe('Adminpanelen Just nu', () => {
     visa()
 
     fireEvent.change(await screen.findByLabelText('Rubrik'), { target: { value: 'SE-Alert' } })
-    fireEvent.change(screen.getByLabelText(/Kort text/), { target: { value: 'VMA till mobiler.' } })
+    // Citattecken som följer med vid kopiering tas bort; gränssnittet sätter egna.
+    fireEvent.change(screen.getByLabelText(/Text från källan/), {
+      target: { value: '”VMA till mobiler.”' },
+    })
     fireEvent.change(screen.getByLabelText('Källa (myndighet)'), { target: { value: 'MSB' } })
     const publicera = screen.getByRole('button', { name: 'Publicera' })
 
@@ -109,6 +112,7 @@ describe('Adminpanelen Just nu', () => {
     expect(req).toMatchObject({
       niva: 'Viktigt',
       rubrik: 'SE-Alert',
+      text: 'VMA till mobiler.',
       kalla: 'MSB',
       omrade: 'Hela landet',
       lank: 'https://msb.se',

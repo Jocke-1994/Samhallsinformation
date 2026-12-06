@@ -11,7 +11,7 @@ import {
   type ViktigtNuRequest,
 } from '../../api/viktigtNu'
 import { LÄN_KOMMUNER } from '../Profile/MinaKallor/kallorUtils'
-import { NIVA_STIL, VIKTIGT_NU_QUERY_KEY, ärKällänk } from '../../lib/viktigtNu'
+import { NIVA_STIL, VIKTIGT_NU_QUERY_KEY, utanCitattecken, ärKällänk } from '../../lib/viktigtNu'
 import { formatSvensktDatumTid, isoTillDatetimeLocal } from '../../lib/tid'
 import { useNu } from '../../hooks/useNu'
 import { HamtningsFel, MutationFel } from '../common/HamtningsStatus'
@@ -100,8 +100,8 @@ function Formular({
   const kanSpara =
     rubrik.trim() !== '' &&
     rubrik.trim().length <= RUBRIK_MAX &&
-    text.trim() !== '' &&
-    text.trim().length <= TEXT_MAX &&
+    utanCitattecken(text) !== '' &&
+    utanCitattecken(text).length <= TEXT_MAX &&
     kalla.trim() !== '' &&
     lankGiltig &&
     tiderGiltiga
@@ -109,7 +109,7 @@ function Formular({
   const req = (): ViktigtNuRequest => ({
     niva,
     rubrik: rubrik.trim(),
-    text: text.trim(),
+    text: utanCitattecken(text),
     kalla: kalla.trim(),
     omrade,
     lank: lankTrim,
@@ -179,13 +179,15 @@ function Formular({
 
       <label className={etikett}>
         <span className="flex justify-between">
-          <span>Kort text</span>
+          <span>Text från källan (kopiera ordagrant)</span>
           <span
             className={
-              text.trim().length > TEXT_MAX ? 'text-red-600' : 'text-slate-500 font-normal'
+              utanCitattecken(text).length > TEXT_MAX
+                ? 'text-red-600'
+                : 'text-slate-500 font-normal'
             }
           >
-            {text.trim().length}/{TEXT_MAX}
+            {utanCitattecken(text).length}/{TEXT_MAX}
           </span>
         </span>
         <textarea
@@ -193,8 +195,13 @@ function Formular({
           onChange={(e) => setText(e.target.value)}
           rows={3}
           maxLength={TEXT_MAX + 20}
+          aria-describedby="text-fran-kallan-hjalp"
           className={`${fält} resize-y`}
         />
+        <span id="text-fran-kallan-hjalp" className="font-normal text-slate-500">
+          Klistra in en eller två meningar precis som källan skrev dem. Skriv inte om eller
+          sammanfatta: sajten förmedlar, den tolkar inte. Citattecken läggs till automatiskt.
+        </span>
       </label>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
