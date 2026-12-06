@@ -74,6 +74,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Source>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.Property(e => e.Amne).HasMaxLength(60);
         });
 
         modelBuilder.Entity<UserPreference>(entity =>

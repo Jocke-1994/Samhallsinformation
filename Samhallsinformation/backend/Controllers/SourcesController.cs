@@ -36,11 +36,29 @@ public class SourcesController : ControllerBase
         // Publik DTO — bara det frontend läser (sidomeny, Mina källor, onboarding).
         // Aldrig LastFetchError/LastFetchedAt/Url/BaseUrl/Type/IsPublished utåt;
         // de finns kvar i /api/admin/sources.
-        var sources = await _db.Sources
+        // Alla källor läses för ämnet: en opublicerad källa i samma grupp kan
+        // vara den som bär gruppens valda ämne.
+        var alla = await LasForAmnen();
+        var amnen = Amnen.PerKortnamn(alla);
+        return Ok(alla
             .Where(s => s.IsPublished)
-            .Select(s => new PublicSourceDto(s.Id, s.Name, s.ShortName, s.IsActive))
-            .ToListAsync();
-        return Ok(sources);
+            .Select(s => new PublicSourceDto(s.Id, s.Name, s.ShortName, s.IsActive, amnen[s.ShortName])));
+    }
+
+    // De fasta ämnena i menyns ordning. Listan finns bara här; frontend hämtar
+    // den i stället för att ha en egen kopia som kan glida isär.
+    [HttpGet("amnen")]
+    public IActionResult GetAmnen() => Ok(Amnen.Alla);
+
+    // Källa-id → ämne för alla källor, även opublicerade. Lätt alternativ till
+    // /api/admin/sources (som räknar händelser) för vyer som bara visar ämnet.
+    [HttpGet("/api/admin/sources/amnen")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> GetAdminAmnen()
+    {
+        var alla = await LasForAmnen();
+        var amnen = Amnen.PerKortnamn(alla);
+        return Ok(alla.ToDictionary(s => s.Id, s => amnen[s.ShortName]));
     }
 
     [HttpGet("/api/admin/sources")]
@@ -48,6 +66,7 @@ public class SourcesController : ControllerBase
     public async Task<IActionResult> GetAdminSources()
     {
         var sources = await _db.Sources.ToListAsync();
+        var gruppAmnen = Amnen.PerKortnamn(sources);
 
         var counts = await _db.Events
             .GroupBy(e => e.SourceId)
@@ -62,6 +81,9 @@ public class SourcesController : ControllerBase
             s.BaseUrl,
             s.Url,
             s.Category,
+            // Valt ämne (null = inget valt) och det som faktiskt visas.
+            s.Amne,
+            EffektivtAmne = gruppAmnen[s.ShortName],
             s.Type,
             s.IsActive,
             s.IsPublished,
@@ -77,6 +99,18 @@ public class SourcesController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> CreateSource([FromBody] CreateSourceRequest req)
     {
+        if (!ArGiltigtAmne(req.Amne)) return BadRequest(OgiltigtAmne);
+
+        // Källor med samma kortnamn visas som en källa i menyn och delar ämne.
+        // Utan valt ämne ärver den nya källan gruppens; med valt ämne följer
+        // gruppen med.
+        var grupp = await _db.Sources.Where(s => s.ShortName == req.ShortName).ToListAsync();
+        // Ämnet sparas på varje källa i gruppen, så att gruppen behåller det
+        // även om en källa senare lämnar gruppen eller tas bort.
+        var gruppensAmne = grupp.Count > 0 ? Amnen.GruppensAmne(grupp) : null;
+        var andradeSyskon = req.Amne != null && gruppensAmne != null
+            ? SattAmne(grupp, req.Amne, gruppensAmne) : [];
+        if (req.Amne == null && gruppensAmne != null) LasAmne(grupp, gruppensAmne);
         var source = new Source
         {
             Name = req.Name,
@@ -84,6 +118,7 @@ public class SourcesController : ControllerBase
             BaseUrl = req.BaseUrl,
             Url = req.Url,
             Category = req.Category,
+            Amne = req.Amne ?? gruppensAmne,
             Type = req.Type,
             IsActive = false,
             IsPublished = false,
@@ -93,7 +128,9 @@ public class SourcesController : ControllerBase
         await _db.SaveChangesAsync();
         await _aktivitetslogg.LogAsync(
             AktörTyper.Admin, LoggTyper.Konfiguration,
-            $"Källa skapad — {source.Name}", $"{source.ShortName}, typ {source.Type}");
+            $"Källa skapad — {source.Name}",
+            $"{source.ShortName}, typ {source.Type}, ämne {Amnen.GruppensAmne(grupp.Append(source))}"
+                + (andradeSyskon.Count > 0 ? $" (även {string.Join(", ", andradeSyskon)})" : ""));
         return Ok(source);
     }
 
@@ -103,12 +140,49 @@ public class SourcesController : ControllerBase
     {
         var source = await _db.Sources.FindAsync(id);
         if (source == null) return NotFound();
+        if (!ArGiltigtAmne(req.Amne)) return BadRequest(OgiltigtAmne);
+
+        // Ämnet som visas innan något ändras: förvalet beror på kortnamnet,
+        // som kan bytas i samma anrop.
+        var gruppFore = await _db.Sources.Where(s => s.ShortName == source.ShortName).ToListAsync();
+        var amneFore = Amnen.GruppensAmne(gruppFore);
 
         var ändringar = new List<string>();
         if (req.Name != null && req.Name != source.Name) { ändringar.Add($"Namn: {source.Name} → {req.Name}"); source.Name = req.Name; }
-        if (req.ShortName != null && req.ShortName != source.ShortName) { ändringar.Add($"Kortnamn: {source.ShortName} → {req.ShortName}"); source.ShortName = req.ShortName; }
+        // Övriga källor i källans grupp efter ändringen, och ämnet de visade före.
+        var syskon = gruppFore.Where(s => s.Id != source.Id).ToList();
+        var syskonVisadeFore = amneFore;
+        if (req.ShortName != null && req.ShortName != source.ShortName)
+        {
+            ändringar.Add($"Kortnamn: {source.ShortName} → {req.ShortName}");
+            // Källorna som blir kvar behåller ämnet de visade.
+            LasAmne(syskon, amneFore);
+            syskon = await _db.Sources
+                .Where(s => s.ShortName == req.ShortName && s.Id != source.Id)
+                .ToListAsync();
+            // Går källan in i en befintlig grupp tar den gruppens ämne. Annars
+            // låses ämnet som visades, så att förvalet inte tyst byter det.
+            syskonVisadeFore = syskon.Count > 0 ? Amnen.GruppensAmne(syskon) : amneFore;
+            LasAmne(syskon, syskonVisadeFore);
+            source.Amne = syskonVisadeFore;
+            source.ShortName = req.ShortName;
+            if (req.Amne == null && source.Amne != amneFore)
+                ändringar.Add($"Ämne: {amneFore} → {source.Amne} (samma som övriga {req.ShortName})");
+        }
         if (req.Url != null && req.Url != source.Url) { ändringar.Add($"URL: {source.Url} → {req.Url}"); source.Url = req.Url; }
         if (req.Category != null && req.Category != source.Category) { ändringar.Add($"Kategori: {source.Category} → {req.Category}"); source.Category = req.Category; }
+        if (req.Amne != null)
+        {
+            // Källor med samma kortnamn (t.ex. Polisen och Polisen Efterlysningar)
+            // visas som en källa i menyn och ska alltid ha samma ämne. Ett valt
+            // ämne sparas även när det är samma som förvalet, så att det står kvar.
+            source.Amne = req.Amne;
+            var andrade = SattAmne(syskon, req.Amne, syskonVisadeFore);
+            if (req.Amne != amneFore || andrade.Count > 0)
+                ändringar.Add($"Ämne: {amneFore} → {req.Amne}"
+                    + (andrade.Count > 0
+                        ? $" (även {string.Join(", ", andrade)}, som visade {syskonVisadeFore})" : ""));
+        }
         if (req.IsActive.HasValue && req.IsActive.Value != source.IsActive) { ändringar.Add($"Aktiv: {source.IsActive} → {req.IsActive.Value}"); source.IsActive = req.IsActive.Value; }
         if (req.IsPublished.HasValue && req.IsPublished.Value != source.IsPublished) { ändringar.Add($"Publicerad: {source.IsPublished} → {req.IsPublished.Value}"); source.IsPublished = req.IsPublished.Value; }
 
@@ -119,6 +193,42 @@ public class SourcesController : ControllerBase
                 $"Källa redigerad — {source.Name}", string.Join(", ", ändringar));
         return Ok(source);
     }
+
+    // Sätter ämnet på gruppens källor. Ger deras namn om gruppens visade ämne
+    // ändras (då ändras det för alla), annars en tom lista.
+    private static List<string> SattAmne(IReadOnlyCollection<Source> kallor, string amne, string visatFore)
+    {
+        foreach (var k in kallor) k.Amne = amne;
+        return visatFore == amne ? [] : kallor.Select(k => k.Name).ToList();
+    }
+
+    // Bara kolumnerna som behövs för ämnen och den publika listan (anropas på
+    // varje sidladdning, även för opublicerade källor i sandlådan).
+    private Task<List<Source>> LasForAmnen() =>
+        _db.Sources.AsNoTracking()
+            .Select(s => new Source
+            {
+                Id = s.Id,
+                Name = s.Name,
+                ShortName = s.ShortName,
+                IsActive = s.IsActive,
+                IsPublished = s.IsPublished,
+                Amne = s.Amne,
+            })
+            .ToListAsync();
+
+    // Sparar ämnet som gruppen visar på alla dess källor. Då kan ett äldre,
+    // avvikande sparat ämne (t.ex. efter ett namnbyte vid start) inte ta över
+    // när gruppen ändras. Det visade ämnet ändras inte, så inget loggas.
+    private static void LasAmne(IEnumerable<Source> kallor, string amne)
+    {
+        foreach (var k in kallor) k.Amne = amne;
+    }
+
+    private const string OgiltigtAmne = "Ämnet måste vara ett av de fasta ämnena.";
+
+    // Null = ändra inte (PATCH) / inget valt ännu (skapa).
+    private static bool ArGiltigtAmne(string? amne) => amne == null || Amnen.Alla.Contains(amne);
 
     // Kör om källans ingestor och skriver över redan sparade händelser (matchar ExternalId)
     // med nyss hämtad data — för att se ingestor-ändringar (t.ex. formatfixar) slå igenom
@@ -187,6 +297,16 @@ public class SourcesController : ControllerBase
         if (SeededSources.IsSeeded(source, _dedicatedIngestors))
             return BadRequest(new { error = "Dedikerade källor kan inaktiveras men inte raderas — sätt dem som inaktiva i stället." });
 
+        // Övriga källor i gruppen behåller ämnet de visade, även om det var den
+        // här källan som bar det. Skrivs före borttagningen: det visade ämnet
+        // ändras inte av det, så det gör inget om borttagningen sedan misslyckas.
+        var grupp = await _db.Sources.AsNoTracking().Where(s => s.ShortName == source.ShortName).ToListAsync();
+        var gruppensAmne = Amnen.GruppensAmne(grupp);
+        var kvarIds = grupp.Where(s => s.Id != id).Select(s => s.Id).ToList();
+        if (kvarIds.Count > 0)
+            await _db.Sources.Where(s => kvarIds.Contains(s.Id))
+                .ExecuteUpdateAsync(u => u.SetProperty(s => s.Amne, gruppensAmne));
+
         var namn = source.Name;
         var r = await SourceDeletion.DeleteAsync(_db, id);
         await _aktivitetslogg.LogAsync(
@@ -199,7 +319,8 @@ public class SourcesController : ControllerBase
 }
 
 // IsActive behålls: Sidebar och useUnreadSourceIds filtrerar på s.isActive.
-public record PublicSourceDto(int Id, string Name, string ShortName, bool IsActive);
+// Amne är alltid ifyllt i svaret (Amnen.Effektivt: valt ämne, förval eller standard).
+public record PublicSourceDto(int Id, string Name, string ShortName, bool IsActive, string Amne);
 
 public record CreateSourceRequest(
     string Name,
@@ -207,7 +328,8 @@ public record CreateSourceRequest(
     string BaseUrl,
     string? Url,
     string? Category,
-    SourceType Type
+    SourceType Type,
+    string? Amne = null
 );
 
 public record UpdateSourceRequest(
@@ -216,5 +338,6 @@ public record UpdateSourceRequest(
     string? Url,
     string? Category,
     bool? IsActive,
-    bool? IsPublished
+    bool? IsPublished,
+    string? Amne = null
 );

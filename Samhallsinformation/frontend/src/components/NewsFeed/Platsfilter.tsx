@@ -74,6 +74,10 @@ export default function Platsfilter({ sources }: Props) {
     () => Object.fromEntries(sources.map((s) => [s.id, s.shortName])),
     [sources],
   )
+  const amneMap = useMemo(
+    () => Object.fromEntries(sources.map((s) => [s.id, s.amne ?? undefined])),
+    [sources],
+  )
 
   function togglaPlats(plats: PlatsKatalogPost) {
     if (!plats.aktiv) return
@@ -181,6 +185,7 @@ export default function Platsfilter({ sources }: Props) {
                     isRead={false}
                     sourceName={sourceMap[event.sourceId]}
                     sourceShortName={sourceMap[event.sourceId]}
+                    sourceAmne={amneMap[event.sourceId]}
                     viewMode="allt"
                   />
                   {ärÄrvdLänsvarning(sek, event) && (

@@ -9,6 +9,7 @@ import type { AdminSource } from '../types'
 
 vi.mock('../api/sources', () => ({
   fetchAdminSources: vi.fn(),
+  fetchAmnen: async () => ['Polis och rätt', 'Myndighetsnyheter'],
   createAdminSource: vi.fn(),
   updateAdminSource: vi.fn(),
   deleteAdminSource: vi.fn(),
@@ -32,6 +33,8 @@ const KÄLLA: AdminSource = {
   eventCount: 12,
   lastFetchedAt: null,
   lastFetchError: null,
+  amne: null,
+  effektivtAmne: 'Myndighetsnyheter',
 }
 
 function renderaMedQuery() {
@@ -73,6 +76,21 @@ describe('Källredigering skickar delta (V3-21, E6#15)', () => {
 
     await waitFor(() => expect(updateAdminSource).toHaveBeenCalledTimes(1))
     expect(updateAdminSource).toHaveBeenCalledWith(7, { name: 'Nytt namn' })
+  })
+
+  it('skickar valt ämne och uppdaterar källistan som flödet läser', async () => {
+    const qc = renderaMedQuery()
+    const ogiltigförklara = vi.spyOn(qc, 'invalidateQueries')
+    await öppnaRedigering()
+    const väljare = await screen.findByLabelText('Ämne')
+    await waitFor(() => expect(väljare).toBeEnabled())
+    await userEvent.selectOptions(väljare, 'Polis och rätt')
+    await userEvent.click(sparaKnapp())
+
+    await waitFor(() =>
+      expect(updateAdminSource).toHaveBeenCalledWith(7, { amne: 'Polis och rätt' }),
+    )
+    await waitFor(() => expect(ogiltigförklara).toHaveBeenCalledWith({ queryKey: ['sources'] }))
   })
 
   it('skickar isPublished bara när formulärets publicera-växel rörts', async () => {
@@ -175,6 +193,8 @@ describe('beräknaKällDelta', () => {
     senastKontroll: '—',
     fetchError: null,
     händelser: 0,
+    amne: 'Myndighetsnyheter',
+    valtAmne: 'Myndighetsnyheter',
   }
 
   it('utelämnar fält som är lika med aktuellt läge och aldrig isActive', () => {
@@ -182,5 +202,26 @@ describe('beräknaKällDelta', () => {
       url: 'https://b',
     })
     expect(beräknaKällDelta(aktuell, {})).toEqual({})
+  })
+
+  it('skickar ämnet bara när det ändrats', () => {
+    expect(beräknaKällDelta(aktuell, { amne: 'Myndighetsnyheter' })).toEqual({})
+    expect(beräknaKällDelta(aktuell, { amne: 'Polis och rätt' })).toEqual({
+      amne: 'Polis och rätt',
+    })
+  })
+
+  it('skickar källans eget ämne när gruppen visar ett annat', () => {
+    const avvikande = { ...aktuell, amne: 'Polis och rätt', valtAmne: 'Myndighetsnyheter' }
+    expect(beräknaKällDelta(avvikande, { amne: 'Myndighetsnyheter' })).toEqual({
+      amne: 'Myndighetsnyheter',
+    })
+  })
+
+  it('sparar förvalet som visas när inget ämne är sparat', () => {
+    const utanVal = { ...aktuell, valtAmne: null }
+    expect(beräknaKällDelta(utanVal, { amne: 'Myndighetsnyheter' })).toEqual({
+      amne: 'Myndighetsnyheter',
+    })
   })
 })

@@ -105,6 +105,12 @@ vi.mock('../api/support', async (importOriginal) => {
   }
 })
 vi.mock('../api/activityLog', () => ({ createActivityLogEntry: vi.fn() }))
+// Ämnet på sökträffar (useKallAmnen): inga riktiga nätverksanrop i testet.
+vi.mock('../api/sources', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/sources')>()),
+  fetchSources: async () => [],
+  fetchAdminAmnen: async () => ({}),
+}))
 vi.mock('../api/events', () => ({ checkEventLinkStatus: vi.fn() }))
 vi.mock('../api/eventSearch', () => ({
   searchEvents: async () => ({

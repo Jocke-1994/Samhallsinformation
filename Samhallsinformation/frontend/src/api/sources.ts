@@ -2,11 +2,23 @@ import type { Source, AdminSource } from '../types'
 import { adminFetch } from './adminFetch'
 import { LANG_TIMEOUT_MS, felFranSvar, publikFetch } from './hamta'
 
+const MOCK_AMNEN = [
+  'Polis och rätt',
+  'Kris och beredskap',
+  'Väder och natur',
+  'Trafik och resor',
+  'Hälsa och vård',
+  'Livsmedel och produkter',
+  'Kommun och region',
+  'Myndighetsnyheter',
+]
+
 const MOCK_SOURCES: Source[] = [
   {
     id: 1,
     name: 'Polisen',
     shortName: 'Polisen',
+    amne: 'Polis och rätt',
     baseUrl: 'https://polisen.se',
     isActive: true,
     scope: 'nationell',
@@ -15,6 +27,7 @@ const MOCK_SOURCES: Source[] = [
     id: 5,
     name: 'Krisinformation.se',
     shortName: 'Krisinformation',
+    amne: 'Kris och beredskap',
     baseUrl: 'https://krisinformation.se',
     isActive: true,
     scope: 'nationell',
@@ -23,6 +36,7 @@ const MOCK_SOURCES: Source[] = [
     id: 6,
     name: 'Folkhälsomyndigheten',
     shortName: 'Folkhälsomyndigheten',
+    amne: 'Hälsa och vård',
     baseUrl: 'https://folkhalsomyndigheten.se',
     isActive: true,
     scope: 'nationell',
@@ -31,6 +45,7 @@ const MOCK_SOURCES: Source[] = [
     id: 7,
     name: 'Livsmedelsverket',
     shortName: 'Livsmedelsverket',
+    amne: 'Livsmedel och produkter',
     baseUrl: 'https://livsmedelsverket.se',
     isActive: true,
     scope: 'nationell',
@@ -39,6 +54,7 @@ const MOCK_SOURCES: Source[] = [
     id: 8,
     name: 'Läkemedelsverket',
     shortName: 'Läkemedelsverket',
+    amne: 'Hälsa och vård',
     baseUrl: 'https://lakemedelsverket.se',
     isActive: true,
     scope: 'nationell',
@@ -47,6 +63,7 @@ const MOCK_SOURCES: Source[] = [
     id: 4,
     name: 'Trafikverket',
     shortName: 'Trafikverket',
+    amne: 'Trafik och resor',
     baseUrl: 'https://trafikverket.se',
     isActive: true,
     scope: 'nationell',
@@ -55,6 +72,7 @@ const MOCK_SOURCES: Source[] = [
     id: 2,
     name: 'SMHI',
     shortName: 'SMHI',
+    amne: 'Väder och natur',
     baseUrl: 'https://smhi.se',
     isActive: false,
     scope: 'nationell',
@@ -63,6 +81,7 @@ const MOCK_SOURCES: Source[] = [
     id: 3,
     name: 'MSB',
     shortName: 'MSB',
+    amne: 'Myndighetsnyheter',
     baseUrl: 'https://msb.se',
     isActive: false,
     scope: 'nationell',
@@ -77,9 +96,28 @@ export async function fetchSources(): Promise<Source[]> {
   return res.json()
 }
 
+// De fasta ämnena i menyns ordning. Listan ägs av backend (Amnen.Alla);
+// MOCK_AMNEN är mocklägets kopia och måste hållas i synk med den.
+export async function fetchAmnen(): Promise<string[]> {
+  if (USE_MOCK) return MOCK_AMNEN
+  const res = await publikFetch('/api/sources/amnen')
+  if (!res.ok) throw await felFranSvar(res, 'fetchAmnen')
+  return res.json()
+}
+
 export async function fetchAdminSources(): Promise<AdminSource[]> {
   const res = await adminFetch('/api/admin/sources')
   if (!res.ok) throw await felFranSvar(res, 'fetchAdminSources')
+  return res.json()
+}
+
+// Källa-id → ämne för alla källor, även opublicerade (lättare än adminlistan,
+// som räknar händelser). Nycklarna kommer som strängar i JSON.
+export async function fetchAdminAmnen(): Promise<Record<number, string>> {
+  if (USE_MOCK)
+    return Object.fromEntries(MOCK_SOURCES.map((s) => [s.id, s.amne ?? 'Myndighetsnyheter']))
+  const res = await adminFetch('/api/admin/sources/amnen')
+  if (!res.ok) throw await felFranSvar(res, 'fetchAdminAmnen')
   return res.json()
 }
 
@@ -106,6 +144,7 @@ export async function updateAdminSource(
     shortName?: string
     url?: string
     category?: string
+    amne?: string
     isActive?: boolean
     isPublished?: boolean
   },

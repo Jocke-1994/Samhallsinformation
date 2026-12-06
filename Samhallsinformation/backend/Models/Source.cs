@@ -8,9 +8,71 @@ public class Source
     public string BaseUrl { get; set; } = string.Empty;
     public string? Url { get; set; }
     public string? Category { get; set; }
+    // Ett av de fasta ämnena i Amnen.Alla (menyn och flödet grupperar på det).
+    // Null = inte valt i Källhantering; då gäller Amnen.Effektivt.
+    public string? Amne { get; set; }
     public SourceType Type { get; set; }
     public bool IsActive { get; set; }
     public bool IsPublished { get; set; }
     public DateTime? LastFetchedAt { get; set; }
     public string? LastFetchError { get; set; }
+}
+
+// De fasta ämnena som källor sorteras under (beslut 2026-12-05). Listan finns
+// bara här; frontend hämtar den från GET /api/sources/amnen. (Mockläget i
+// frontend/src/api/sources.ts har en kopia, MOCK_AMNEN: uppdatera den också.)
+public static class Amnen
+{
+    // Skrivskyddad: listan styr både menyns ordning och valideringen.
+    public static readonly IReadOnlyList<string> Alla = Array.AsReadOnly<string>(
+    [
+        "Polis och rätt",
+        "Kris och beredskap",
+        "Väder och natur",
+        "Trafik och resor",
+        "Hälsa och vård",
+        "Livsmedel och produkter",
+        "Kommun och region",
+        "Myndighetsnyheter",
+    ]);
+
+    public const string Standard = "Myndighetsnyheter";
+
+    // Förval för källorna som fanns när ämnen infördes, så att inget behöver
+    // ställas in för hand och ingen befintlig rad skrivs över. Ett ämne valt i
+    // Källhantering vinner alltid.
+    private static readonly Dictionary<string, string> Forval = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Polisen"] = "Polis och rätt",
+        ["Krisinformation"] = "Kris och beredskap",
+        ["SMHI"] = "Väder och natur",
+        ["Trafikverket"] = "Trafik och resor",
+        ["Folkhälsomyndigheten"] = "Hälsa och vård",
+        ["Läkemedelsverket"] = "Hälsa och vård",
+        ["Livsmedelsverket"] = "Livsmedel och produkter",
+        ["Kemikalieinspektionen"] = "Livsmedel och produkter",
+        // Kurerade listan i Källhantering skapar KEMI; bootstrappern döper om
+        // den till Kemikalieinspektionen först vid nästa start.
+        ["KEMI"] = "Livsmedel och produkter",
+    };
+
+    // Källor med samma kortnamn visas som en källa och delar ämne. Gruppens
+    // ämne avgörs vid läsning: det först valda (lägst id) eller förvalet. Då
+    // stämmer det även när en källa läggs till eller döps om utanför
+    // Källhantering (t.ex. vid start).
+    public static Dictionary<string, string> PerKortnamn(IEnumerable<Source> kallor) =>
+        kallor.GroupBy(s => s.ShortName, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => GruppensAmne(g), StringComparer.Ordinal);
+
+    public static string GruppensAmne(IEnumerable<Source> grupp)
+    {
+        var lista = grupp.OrderBy(s => s.Id).ToList();
+        return Effektivt(lista.Select(s => s.Amne).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a)),
+            lista.Select(s => s.ShortName).FirstOrDefault());
+    }
+
+    public static string Effektivt(string? amne, string? kortnamn) =>
+        !string.IsNullOrWhiteSpace(amne) ? amne
+        : kortnamn != null && Forval.TryGetValue(kortnamn, out var forval) ? forval
+        : Standard;
 }

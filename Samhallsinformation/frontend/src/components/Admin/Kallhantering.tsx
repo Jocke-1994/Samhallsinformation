@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   fetchAdminSources,
+  fetchAmnen,
   createAdminSource,
   updateAdminSource,
   deleteAdminSource,
@@ -237,6 +238,10 @@ interface Källa {
   namn: string
   url: string
   kategori: Kategori
+  // Ämnet som visas (valt, förval eller standard) och det som är sparat
+  // (null = inget valt).
+  amne: string
+  valtAmne: string | null
   status: KällStatus
   aktiv: boolean
   publicerad: boolean
@@ -278,6 +283,8 @@ function toKälla(s: AdminSource): Källa {
     namn: s.name,
     url: s.url ?? s.baseUrl,
     kategori: (s.category ?? 'Nationell') as Kategori,
+    amne: s.effektivtAmne,
+    valtAmne: s.amne,
     status: deriveStatus(s),
     aktiv: s.isActive,
     publicerad: s.isPublished,
@@ -288,7 +295,7 @@ function toKälla(s: AdminSource): Källa {
 }
 
 // Fält som redigeringsformuläret äger. Bara det användaren faktiskt rört sparas i utkastet.
-export type KällUtkast = Partial<Pick<Källa, 'namn' | 'url' | 'kategori' | 'publicerad'>>
+export type KällUtkast = Partial<Pick<Källa, 'namn' | 'url' | 'kategori' | 'amne' | 'publicerad'>>
 
 // Delta mot källans AKTUELLA läge (inte en kopia från när formuläret öppnades): bara ändrade fält
 // skickas, och aldrig isActive — så att en ändring gjord någon annanstans under tiden
@@ -302,6 +309,15 @@ export function beräknaKällDelta(
   if (utkast.url !== undefined && utkast.url !== aktuell.url) delta.url = utkast.url
   if (utkast.kategori !== undefined && utkast.kategori !== aktuell.kategori)
     delta.category = utkast.kategori
+  // Jämför med det sparade ämnet: att välja förvalet som visas sparar det
+  // (och rättar övriga källor med samma kortnamn).
+  // Även när valet är källans eget sparade ämne men gruppen visar ett annat
+  // (äldre data där gruppens källor skiljer sig): då ska valet skickas.
+  if (
+    utkast.amne !== undefined &&
+    (utkast.amne !== aktuell.valtAmne || utkast.amne !== aktuell.amne)
+  )
+    delta.amne = utkast.amne
   if (utkast.publicerad !== undefined && utkast.publicerad !== aktuell.publicerad)
     delta.isPublished = utkast.publicerad
   return delta
@@ -328,19 +344,40 @@ export default function Kallhantering() {
     queryFn: fetchAdminSources,
     retry: 1,
   })
+  const {
+    data: amnen = [],
+    isPending: amnenLaddar,
+    isError: amnenFel,
+  } = useQuery({
+    queryKey: ['amnen'],
+    queryFn: fetchAmnen,
+    staleTime: Infinity,
+    retry: 1,
+  })
+  // Flödet, sidomenyn och Mina källor läser ['sources']: en ändrad källa (t.ex.
+  // nytt ämne eller namn) ska synas där utan omladdning.
+  // Returnerar löftet: mutationen räknas som pågående tills listan hämtats om,
+  // så att t.ex. Aktivera inte går att klicka två gånger på den gamla listan.
+  function uppdateraKällor() {
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['admin-sources'] }),
+      queryClient.invalidateQueries({ queryKey: ['sources'] }),
+      queryClient.invalidateQueries({ queryKey: ['admin-amnen'] }),
+    ])
+  }
 
   const createMutation = useMutation({
     mutationFn: createAdminSource,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-sources'] }),
+    onSuccess: uppdateraKällor,
   })
   const updateMutation = useMutation({
     mutationFn: ({ id, req }: { id: number; req: Parameters<typeof updateAdminSource>[1] }) =>
       updateAdminSource(id, req),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-sources'] }),
+    onSuccess: uppdateraKällor,
   })
   const deleteMutation = useMutation({
     mutationFn: deleteAdminSource,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-sources'] }),
+    onSuccess: uppdateraKällor,
     onError: (err, id) => {
       // Visa serverns text (t.ex. att dedikerade källor inte kan raderas) på källans rad — samma ruta som omsynk.
       setResyncResultat({
@@ -374,6 +411,11 @@ export default function Kallhantering() {
   const aktuellRedigerad =
     redigerarId != null ? kallor.find((k) => k.id === redigerarId) : undefined
   const redigerar: Källa | null = aktuellRedigerad ? { ...aktuellRedigerad, ...utkast } : null
+  // Källor med samma kortnamn delar ämne: visa vilka som också ändras.
+  const redigerarKort = apiSources.find((s) => s.id === redigerarId)?.shortName
+  const ämnesSyskon = apiSources
+    .filter((s) => s.shortName === redigerarKort && s.id !== redigerarId)
+    .map((s) => s.name)
   const [attTaBort, setAttTaBort] = useState<{ id: number; namn: string } | null>(null)
   const [visaForm, setVisaForm] = useState(false)
   const [aktiverar, setAktiverar] = useState<Set<string>>(new Set())
@@ -897,6 +939,51 @@ export default function Kallhantering() {
                                 </option>
                               ))}
                             </select>
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                            <label
+                              htmlFor={`amne-${redigerar.id}`}
+                              className="text-xs font-medium text-slate-500"
+                            >
+                              Ämne
+                            </label>
+                            <select
+                              id={`amne-${redigerar.id}`}
+                              value={redigerar.amne}
+                              onChange={(e) => setUtkast((u) => ({ ...u, amne: e.target.value }))}
+                              disabled={amnenLaddar || amnenFel}
+                              aria-describedby={
+                                [
+                                  amnenFel ? `amne-fel-${redigerar.id}` : '',
+                                  ämnesSyskon.length > 0 ? `amne-grupp-${redigerar.id}` : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' ') || undefined
+                              }
+                              className={selectCls}
+                            >
+                              {(amnen.includes(redigerar.amne)
+                                ? amnen
+                                : [redigerar.amne, ...amnen]
+                              ).map((a) => (
+                                <option key={a} value={a}>
+                                  {a}
+                                </option>
+                              ))}
+                            </select>
+                            {ämnesSyskon.length > 0 && (
+                              <p
+                                id={`amne-grupp-${redigerar.id}`}
+                                className="text-xs text-slate-500"
+                              >
+                                Gäller även {ämnesSyskon.join(', ')} (samma kortnamn).
+                              </p>
+                            )}
+                            {amnenFel && (
+                              <p id={`amne-fel-${redigerar.id}`} className="text-xs text-red-600">
+                                Kunde inte hämta ämnena. Ladda om sidan för att byta ämne.
+                              </p>
+                            )}
                           </div>
                         </div>
                         <div className="flex items-center gap-2 mt-3">

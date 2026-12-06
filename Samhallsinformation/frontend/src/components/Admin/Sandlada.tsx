@@ -7,6 +7,7 @@ import {
   type DryRunResult,
 } from '../../api/testing'
 import NewsItem from '../NewsFeed/NewsItem'
+import { useKallAmnen } from '../../hooks/useKallAmnen'
 
 type Flik = 'forhandsvisning' | 'testa'
 
@@ -87,6 +88,7 @@ function Forhandsvisning() {
 }
 
 function SourceBlock({ src }: { src: PreviewSource }) {
+  const kallAmnen = useKallAmnen('admin')
   const [expanded, setExpanded] = useState(true)
 
   return (
@@ -115,7 +117,13 @@ function SourceBlock({ src }: { src: PreviewSource }) {
         ) : (
           <div className="flex flex-col gap-2 pl-5">
             {src.events.map((e) => (
-              <NewsItem key={e.id} event={e} isRead={false} sourceName={src.sourceName} />
+              <NewsItem
+                key={e.id}
+                event={e}
+                isRead={false}
+                sourceName={src.sourceName}
+                sourceAmne={kallAmnen[src.sourceId]}
+              />
             ))}
           </div>
         ))}

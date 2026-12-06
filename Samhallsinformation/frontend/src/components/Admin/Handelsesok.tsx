@@ -8,6 +8,7 @@ import {
   type AdminSearchEvent,
 } from '../../api/eventSearch'
 import NewsItem from '../NewsFeed/NewsItem'
+import { useKallAmnen } from '../../hooks/useKallAmnen'
 import {
   fetchAdminUsers,
   saveAdminUserEvent,
@@ -171,6 +172,10 @@ export default function Handelsesok({ onÖppnaAnvändare }: HandelsesokProps) {
   // Admin-only i backend, D1/V3-10): ingen markering, ingen "Spara till användare",
   // och användarlistan behövs inte (den hämtades bara till spara-väljaren).
   const { roll, aktivVy } = useAuth()
+  // Sökningen träffar även opublicerade källor; bara Admin får läsa hela
+  // källistan, Support ser ämnet för de publicerade.
+  // Förhandsvisar admin Support-vyn ska ämnena vara de Support ser.
+  const kallAmnen = useKallAmnen(effektivAdminRoll(roll, aktivVy) === 'Admin' ? 'admin' : 'publik')
   const skrivskyddad = effektivAdminRoll(roll, aktivVy) === 'Support'
 
   const [sourceId, setSourceId] = useState<string>('')
@@ -537,6 +542,7 @@ export default function Handelsesok({ onÖppnaAnvändare }: HandelsesokProps) {
                       event={e}
                       isRead
                       sourceName={e.sourceName}
+                      sourceAmne={kallAmnen[e.sourceId]}
                       checkbox={
                         skrivskyddad
                           ? undefined

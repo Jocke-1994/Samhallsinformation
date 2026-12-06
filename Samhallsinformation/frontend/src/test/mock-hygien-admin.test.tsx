@@ -95,6 +95,7 @@ const API_KÄLLA = {
 const dryRun = vi.fn()
 vi.mock('../api/sources', () => ({
   fetchAdminSources: async () => [RSS_KÄLLA, API_KÄLLA],
+  fetchAmnen: async () => ['Polis och rätt', 'Myndighetsnyheter'],
   createAdminSource: vi.fn(),
   updateAdminSource: vi.fn(),
   deleteAdminSource: vi.fn(),
