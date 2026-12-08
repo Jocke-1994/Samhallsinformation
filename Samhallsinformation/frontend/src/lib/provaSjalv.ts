@@ -13,6 +13,7 @@ export type ProvaSjalvMål =
   | 'aktivera-push'
   | 'mitt-flode-sparat'
   | 'mina-kallor'
+  | 'alla-kallor'
   | 'support'
 
 export interface ProvaSjalvMålInfo {
@@ -61,6 +62,14 @@ export const PROVA_SJALV: Record<ProvaSjalvMål, ProvaSjalvMålInfo> = {
     till: '/profil?section=mina-kallor',
     flagga: null,
     kräverKonto: true,
+  },
+  // Sidan är öppen för alla; att följa kräver konto, men det sköter sidan själv
+  // med sin inloggningsruta (skiva 4).
+  'alla-kallor': {
+    etikett: 'Alla källor',
+    till: '/kallor',
+    flagga: 'alla_kallor',
+    kräverKonto: false,
   },
   support: { etikett: 'Support', till: '/profil?section=support', flagga: null, kräverKonto: true },
 }

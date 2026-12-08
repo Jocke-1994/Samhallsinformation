@@ -51,6 +51,13 @@ describe('provaSjalvLänk', () => {
     })
   })
 
+  it('Alla källor: öppen för besökare men bara när alla_kallor är på', () => {
+    expect(
+      provaSjalvLänk('alla-kallor', { inloggad: false, flaggor: { alla_kallor: true } }),
+    ).toEqual({ href: '/kallor', kräverKonto: false })
+    expect(provaSjalvLänk('alla-kallor', { inloggad: true, flaggor: {} })).toBeNull()
+  })
+
   it('ingen länk till sidan man redan står på', () => {
     expect(
       provaSjalvLänk('profil-uppdateringar', {
