@@ -17,7 +17,7 @@ public static class PushDispatcher
     // Id så bara den riktiga händelsekällan går via bevaknings-matchningen —
     // Efterlysningar (och ev. framtida "Polisen"-ShortName-källor) går via den
     // vanliga generiska batch-pushen istället, precis som alla andra källor.
-    private const int PolisenHandelserSourceId = 1;
+    private const int PolisenHandelserSourceId = PolisenBevakningMatcher.HandelserSourceId;
 
 
     // EN gemensam grundfilter för ALLA mottagarvägar (nya händelser, ny version,

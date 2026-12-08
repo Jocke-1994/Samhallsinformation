@@ -1334,7 +1334,10 @@ public static class DatabaseBootstrapper
 
             // Seed Polisen Nyheter (skiva 6) — Polisens nationella nyheter, t.ex. nya
             // arbetssätt och kampanjer. Grund för förslag till Just nu (skiva 7). Samma
-            // ShortName som övriga Polisen-flöden, så den delar ämne och menyrad.
+            // ShortName som övriga Polisen-flöden: delar ämne och menyrad, och följs som
+            // en grupp (backfillen nedan slår på den för alla som följer Polisen, så de
+            // får även push för nyheterna). Bevakningarna (typ + område) gäller däremot
+            // bara händelseflödet, se PolisenBevakningMatcher.HandelserSourceId.
             // IsPublished=false tills admin sett flödet i Sandlådan och publicerat.
             if (!db.Sources.Any(s => s.Url == SeededSources.PolisenNyheterUrl))
             {

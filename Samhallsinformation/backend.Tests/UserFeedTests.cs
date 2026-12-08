@@ -10,6 +10,7 @@ using Samhallsinformation.Application.Feed;
 using Samhallsinformation.Controllers;
 using Samhallsinformation.Data;
 using Samhallsinformation.Models;
+using Samhallsinformation.Services;
 using Xunit;
 
 // V3-11 (beslut D2): Mitt flöde och Sparat filtreras på servern. SQLite via TestDb
@@ -76,6 +77,35 @@ public class UserFeedTests
     private static DateTime Min(int minutesAgo) => Nu.AddMinutes(-minutesAgo);
 
     // ---------------------------------------------------------------- källfilter
+
+    // Skiva 6: Polisen Nyheter delar kortnamnet "Polisen" men har varken typ eller ort.
+    // Bevakningarna gäller bara händelseflödet (id 1); nyheterna visas som vilken källa
+    // som helst, också äldre än bevakningsfönstret.
+    [Fact]
+    public async Task Mitt_WithBevakningar_OnlyPolisenHandelserAreFiltered_NotOtherPolisenFeeds()
+    {
+        using var db = TestDb.Create();
+        var user = await NewUser(db);
+        var handelser = new Source { Id = PolisenBevakningMatcher.HandelserSourceId, Name = "Polisen", ShortName = "Polisen", BaseUrl = "https://polisen.se", IsActive = true, IsPublished = true };
+        db.Sources.Add(handelser);
+        await db.SaveChangesAsync();
+        var nyheter = await NewSource(db, "Polisen");
+        await Prenumerera(db, user, handelser);
+        await Prenumerera(db, user, nyheter);
+        await Bevaka(db, user, null, ["Stockholm"]);
+
+        var träff = await Lagg(db, Ev(handelser, Min(5), "Stöld", "Stockholm"));
+        await Lagg(db, Ev(handelser, Min(6), "Stöld", "Malmö"));
+        var nyhet = await Lagg(db,
+            Ev(nyheter, Min(10), title: "Fler nykterhetskontroller i trafiken"),
+            Ev(nyheter, Nu.AddDays(-(UserFeedService.PolisenFonsterDagar + 10)), title: "Gammal nyhet"));
+
+        var sida = await NewService(db).GetMittFlodeAsync(user.Id, 1, 20);
+
+        Assert.Equal(
+            träff.Concat(nyhet).Select(e => e.Id).ToHashSet(),
+            sida.Events.Select(e => e.Id).ToHashSet());
+    }
 
     [Fact]
     public async Task Mitt_OnlySubscribedSourcesEvents()
