@@ -197,6 +197,7 @@ public class DeleteSourceTests
     [Theory]
     [InlineData(SeededSources.SmhiNyheterUrl)]
     [InlineData(SeededSources.PolisenEfterlysningarUrl)]
+    [InlineData(SeededSources.PolisenNyheterUrl)]
     public async Task Delete_SeededRssSource_Returns400_AndDeletesNothing(string seededUrl)
     {
         using var db = TestDb.Create();
