@@ -9,6 +9,24 @@ inte historik. Sessioner 1–28 arkiverades hit redan 2026-09-12, sessioner
 
 ---
 
+### Session 66 — 2026-12-08
+**What was done:**
+- **Prova själv: Alla källor (PR #786, mergad):** nytt mål som leder till `/kallor`, i både frontend och backend. Lanseringsnoten är uppdaterad
+- **Skiva 5, ihopslagning (PR #787, mergad):** tre eller fler Bra att veta-händelser från samma källa och ort inom en timme (samma dag) visas som en grupp, "N händelser i {ort}", med Visa alla/Dölj. Bakom `flode_ihopslagning`. Gäller inte för Mitt och Sparat. Fem fynd från granskningen rättades. Frontend 708 gröna
+- **Skiva 6, Polisens nationella nyheter (PR #788, öppen):** ny källa "Polisen Nyheter" (nationella RSS:en), aktiv men opublicerad. Granskningen hittade också en bugg som finns redan idag: bevakningsfiltret i Mitt flöde gick på ShortName "Polisen", så efterlysningar matchade alla bevakningar och försvann efter 30 dagar. Nu avgör `PolisenBevakningMatcher.HandelserSourceId` (= 1), precis som för push. Backend 1458 gröna
+
+**Problem och lösningar:**
+- Migrationsspärren stoppar PR #788 eftersom ny seed-kod i `DatabaseBootstrapper.cs` inte följer startblocksmönstret. Det går inte att komma runt (att flytta koden räknas som borttagna rader). **Ägaren behöver läsa ändringen och sätta `migration-ok`**
+- `.env.local` har `VITE_USE_MOCK` påslaget, vilket fäller 5 API-tester lokalt. Kör `VITE_USE_MOCK=false npx vitest run`
+
+**Next session:**
+- PR #788: ägaren sätter `migration-ok` och säger ja till merge. Därefter uppdateras rapporterna och grenen städas
+- Beslut innan Polisen Nyheter publiceras: ska nyheterna följa med automatiskt (med push, cirka 2 per dag) för alla som följer Polisen, eller bli en egen rad som man väljer att följa själv? Claude rekommenderar en egen rad
+- Skiva 7 (Förslag-flik i admin) och skiva 8 (VMA automatiskt Kritisk), bara efter ägarens klartecken
+- Före fredag 2026-12-11: lanseringschecklistan i Obsidian
+
+---
+
 ### Session 65 — 2026-12-06
 **What was done:**
 - **Skiva 3, meny med ämnen (PR #783):** sidomenyn visar källorna under utfällbara ämnen med sökning, och inloggade ser Mina källor överst med sortering (även med tangentbord, också i gamla menyn). Bakom `meny_amnen`. Två granskningsrundor
