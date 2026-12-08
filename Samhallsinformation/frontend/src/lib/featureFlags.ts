@@ -7,6 +7,7 @@ export type FlagKey =
   | 'flode_amnen'
   | 'meny_amnen'
   | 'alla_kallor'
+  | 'flode_ihopslagning'
   | 'kallor_lagg_till'
   | 'kallor_aktiva'
   | 'kallor_rekommenderade'
@@ -143,6 +144,15 @@ export const FLAG_GRUPPER: FlagGrupp[] = [
         defaultAktiv: false,
         roadmap: 'Del av det nya flödet för 100+ källor, lanseras fredag 2026-12-11.',
         roadmapSedan: '2026-12-06',
+      },
+      {
+        key: 'flode_ihopslagning',
+        label: 'Ihopslagning av småhändelser',
+        beskrivning:
+          'Minst 3 Bra att veta-händelser från samma källa och ort inom en timme visas som en rad som går att fälla ut. Gäller inte Sparat.',
+        defaultAktiv: false,
+        roadmap: 'Del av det nya flödet för 100+ källor (skiva 5).',
+        roadmapSedan: '2026-12-08',
       },
     ],
   },

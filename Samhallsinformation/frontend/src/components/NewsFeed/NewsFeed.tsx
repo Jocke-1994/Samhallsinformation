@@ -5,6 +5,8 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { fetchEvent, fetchEvents } from '../../api/events'
 import { getReadStatus, markAllAsRead } from '../../services/readState'
 import NewsItem from './NewsItem'
+import Handelsegrupp from './Handelsegrupp'
+import { postId, posttid, slåIhop, type Flödespost } from '../../lib/ihopslagning'
 import type { CanonicalEvent, Source } from '../../types'
 import { useAuth } from '../../context/AuthContext'
 import { useSavedEvents } from '../../context/SavedEventsContext'
@@ -229,6 +231,25 @@ export default function NewsFeed({
 
   const visaEvents =
     viewMode === 'Allt' ? filteredEvents : mittUnderflik === 'Sparat' ? sparadeEvents : mittEvents
+
+  // Skiva 5: småhändelser från samma källa och ort slås ihop till en rad. Inte i
+  // Sparat (där har man valt varje händelse själv), och händelsen en push-notis
+  // pekar på slås aldrig ihop.
+  const slåsIhop =
+    flaggor.flode_ihopslagning && !(viewMode === 'Mitt' && mittUnderflik === 'Sparat')
+  const poster: Flödespost[] = useMemo(
+    () =>
+      slåsIhop
+        ? slåIhop(
+            visaEvents,
+            // Bara i Alla-flödet markeras och fälls push-händelsen ut.
+            new Set(viewMode === 'Allt' && markeradHandelseId ? [markeradHandelseId] : []),
+          )
+        : visaEvents.map((event) => ({ typ: 'händelse' as const, event })),
+    [slåsIhop, visaEvents, markeradHandelseId, viewMode],
+  )
+  const ärLäst = (p: Flödespost) =>
+    p.typ === 'grupp' ? p.händelser.every((e) => readMap[e.id]) : !!readMap[p.event.id]
 
   // Olästa och "markera alla som lästa" gäller den lista som visas: i Alla-läget hela
   // hämtade fönstret (som förut), i Mitt flöde/Sparat de händelser som visas.
@@ -489,17 +510,16 @@ export default function NewsFeed({
 
             {(() => {
               let readSepShown = false
-              return visaEvents.map((event, i) => {
-                const prev = visaEvents[i - 1]
-                const dateChanged =
-                  !prev || toDateKey(event.publishedAt) !== toDateKey(prev.publishedAt)
-                const readTransition =
-                  isLoggedIn && !!prev && !readMap[prev.id] && !!readMap[event.id]
+              return poster.map((post, i) => {
+                const prev = poster[i - 1]
+                const tidpunkt = posttid(post)
+                const dateChanged = !prev || toDateKey(tidpunkt) !== toDateKey(posttid(prev))
+                const readTransition = isLoggedIn && !!prev && !ärLäst(prev) && ärLäst(post)
                 const showReadSep = readTransition && !dateChanged && !readSepShown
                 if (showReadSep) readSepShown = true
 
                 return (
-                  <Fragment key={event.id}>
+                  <Fragment key={postId(post)}>
                     {showReadSep && (
                       <div className="flex items-center gap-2 py-1">
                         <div className="flex-1 border-t border-dashed border-slate-200 dark:border-slate-700" />
@@ -511,20 +531,31 @@ export default function NewsFeed({
                       <div className="flex items-center gap-2 py-1">
                         <div className="flex-1 border-t border-dashed border-slate-200 dark:border-slate-700" />
                         <span className="text-xs text-slate-400 dark:text-slate-500 font-medium">
-                          {formatDateLabel(event.publishedAt)}
+                          {formatDateLabel(tidpunkt)}
                         </span>
                         <div className="flex-1 border-t border-dashed border-slate-200 dark:border-slate-700" />
                       </div>
                     )}
-                    <NewsItem
-                      event={event}
-                      isRead={!!readMap[event.id]}
-                      sourceName={shortName === null ? sourceMap[event.sourceId] : undefined}
-                      sourceShortName={sourceMap[event.sourceId]}
-                      sourceAmne={amneMap[event.sourceId]}
-                      viewMode={viewMode === 'Allt' ? 'allt' : 'mitt'}
-                      markerad={viewMode === 'Allt' && event.id === markeradHandelseId}
-                    />
+                    {post.typ === 'grupp' ? (
+                      <Handelsegrupp
+                        grupp={post}
+                        readMap={readMap}
+                        sourceName={shortName === null ? sourceMap[post.sourceId] : undefined}
+                        sourceShortName={sourceMap[post.sourceId]}
+                        sourceAmne={amneMap[post.sourceId]}
+                        viewMode={viewMode === 'Allt' ? 'allt' : 'mitt'}
+                      />
+                    ) : (
+                      <NewsItem
+                        event={post.event}
+                        isRead={!!readMap[post.event.id]}
+                        sourceName={shortName === null ? sourceMap[post.event.sourceId] : undefined}
+                        sourceShortName={sourceMap[post.event.sourceId]}
+                        sourceAmne={amneMap[post.event.sourceId]}
+                        viewMode={viewMode === 'Allt' ? 'allt' : 'mitt'}
+                        markerad={viewMode === 'Allt' && post.event.id === markeradHandelseId}
+                      />
+                    )}
                   </Fragment>
                 )
               })

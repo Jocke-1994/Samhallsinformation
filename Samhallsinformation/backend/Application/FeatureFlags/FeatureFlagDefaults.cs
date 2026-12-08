@@ -20,6 +20,7 @@ public static class FeatureFlagDefaults
         ["flode_amnen"] = false,
         ["meny_amnen"] = false,
         ["alla_kallor"] = false,
+        ["flode_ihopslagning"] = false,
         ["kallor_lagg_till"] = false,
         ["kallor_aktiva"] = true,
         ["kallor_rekommenderade"] = false,
