@@ -90,6 +90,27 @@ public class UserSourcesController : ControllerBase
                 || !sourceById.TryGetValue(i.SourceId, out var s) || s.IsPublished)
             .ToList();
 
+        // Grupper användaren följde före anropet (något flöde aktivt). I en följd
+        // grupp slår det här anropet aldrig på ett flöde hen själv bockat ur, t.ex.
+        // när hen bara sorterar om sina källor: det görs med SattFlode. Börjar hen
+        // följa gruppen igen får hen däremot alla flöden (beslut 2026-12-09, 3b).
+        var foljdaGrupper = existing
+            .Where(p => p.IsActive && sourceById.ContainsKey(p.SourceId))
+            .Select(p => sourceById[p.SourceId].ShortName)
+            .ToHashSet();
+        var bortvaltIFoljdGrupp = existing
+            .Where(p => p.BortvaltFlode && sourceById.TryGetValue(p.SourceId, out var s) && foljdaGrupper.Contains(s.ShortName))
+            .Select(p => p.SourceId)
+            .ToHashSet();
+        items = items
+            .Select(i => i.IsActive && bortvaltIFoljdGrupp.Contains(i.SourceId) ? i with { IsActive = false } : i)
+            .ToList();
+        var nyFoljdaGrupper = items
+            .Where(i => i.IsActive && sourceById.ContainsKey(i.SourceId))
+            .Select(i => sourceById[i.SourceId].ShortName)
+            .Where(g => !foljdaGrupper.Contains(g))
+            .ToHashSet();
+
         // Validera mot Sources innan något skrivs (atomärt: ett ogiltigt id avvisar hela anropet).
         // Publiceringsregeln är densamma som i SourcesController/EventsController: Source.IsPublished.
         var requestedIds = items.Select(i => i.SourceId).ToList();
@@ -132,10 +153,14 @@ public class UserSourcesController : ControllerBase
             {
                 pref.IsActive = item.IsActive;
                 pref.SortOrder = item.SortOrder;
-                // Följer man gruppen på nytt får man alla flöden (beslut 2026-12-09, 3b).
-                if (item.IsActive) pref.BortvaltFlode = false;
             }
         }
+
+        // Börjar man följa en grupp igen nollställs alla urbockningar i den, även
+        // för flöden som är opublicerade just nu, så att de kommer med när de
+        // publiceras (3b).
+        foreach (var pref in existing.Where(p => sourceById.TryGetValue(p.SourceId, out var s) && nyFoljdaGrupper.Contains(s.ShortName)))
+            pref.BortvaltFlode = false;
 
         foreach (var item in items)
         {
@@ -179,24 +204,35 @@ public class UserSourcesController : ControllerBase
             .Where(p => p.UserId == userId)
             .ToListAsync();
         var pref = prefs.FirstOrDefault(p => p.SourceId == sourceId);
-
-        if (req.IsActive && !source.IsPublished)
-            return BadRequest($"Källa {sourceId} är inte publicerad och kan inte prenumereras på.");
-
         var gammal = pref?.IsActive ?? false;
+        var gruppIds = await _db.Sources
+            .Where(s => s.ShortName == source.ShortName && s.Id != sourceId)
+            .Select(s => s.Id)
+            .ToListAsync();
+        var gruppRader = prefs.Where(p => gruppIds.Contains(p.SourceId)).ToList();
+
+        if (req.IsActive && !gammal)
+        {
+            if (!source.IsPublished)
+                return BadRequest($"Källa {sourceId} är inte publicerad och kan inte prenumereras på.");
+            // Ett flöde slås bara på i en grupp man redan följer. Att börja följa
+            // en grupp görs med PUT ovan, som ger alla flöden.
+            if (!gruppRader.Any(p => p.IsActive))
+                return BadRequest($"Följ {source.ShortName} först.");
+        }
+        // Inget att stänga av, och ingen rad behövs för en opublicerad källa.
+        if (!req.IsActive && pref == null && !source.IsPublished)
+            return Ok();
+
         if (pref == null)
         {
-            // Ett nytt flöde hamnar bredvid gruppen i Mina källor, annars sist.
-            var gruppIds = await _db.Sources
-                .Where(s => s.ShortName == source.ShortName)
-                .Select(s => s.Id)
-                .ToListAsync();
-            var gruppensPlats = prefs.Where(p => gruppIds.Contains(p.SourceId)).Select(p => (int?)p.SortOrder).Min();
+            // Hamnar bredvid gruppen i Mina källor.
             pref = new UserSourcePreference
             {
                 UserId = userId,
                 SourceId = sourceId,
-                SortOrder = gruppensPlats ?? prefs.Select(p => p.SortOrder + 1).DefaultIfEmpty(0).Max(),
+                SortOrder = gruppRader.Select(p => (int?)p.SortOrder).Min()
+                    ?? prefs.Select(p => p.SortOrder + 1).DefaultIfEmpty(0).Max(),
             };
             _db.UserSourcePreferences.Add(pref);
         }

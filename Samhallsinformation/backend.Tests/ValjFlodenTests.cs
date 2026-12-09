@@ -16,8 +16,8 @@ using Xunit;
 /// <summary>
 /// Bocka ur ett flöde i en grupp (beslut 2026-12-09, Scenarier.md avsnitt 2–3):
 /// ett flöde kan stängas av utan att resten av gruppen följer med, och ett
-/// urbockat flöde slås aldrig på igen av SyskonBackfill. Nya flöden i en följd
-/// grupp slås på, även direkt när admin publicerar dem.
+/// urbockat flöde slås aldrig på igen, varken av SyskonBackfill eller när man
+/// sorterar om. Nya flöden i en följd grupp slås på, även direkt vid publicering.
 /// </summary>
 public class ValjFlodenTests
 {
@@ -37,17 +37,17 @@ public class ValjFlodenTests
         new(db, Array.Empty<IIngestor>(), Substitute.For<IHttpClientFactory>(),
             new AktivitetsloggService(db, Substitute.For<IHttpContextAccessor>()));
 
-    private static async Task<User> NewUser(AppDbContext db)
+    private static async Task<User> NewUser(AppDbContext db, string name = "Anna")
     {
-        var user = new User { Name = "Anna", Email = $"{Guid.NewGuid()}@example.com", PasswordHash = "x" };
+        var user = new User { Name = name, Email = $"{Guid.NewGuid()}@example.com", PasswordHash = "x" };
         db.Users.Add(user);
         await db.SaveChangesAsync();
         return user;
     }
 
-    private static async Task<Source> NewSource(AppDbContext db, string name, bool published = true)
+    private static async Task<Source> NewSource(AppDbContext db, string name, bool published = true, string shortName = "Polisen")
     {
-        var source = new Source { Name = name, ShortName = "Polisen", BaseUrl = "https://polisen.se", IsActive = true, IsPublished = published };
+        var source = new Source { Name = name, ShortName = shortName, BaseUrl = "https://example.se", IsActive = true, IsPublished = published };
         db.Sources.Add(source);
         await db.SaveChangesAsync();
         return source;
@@ -59,15 +59,17 @@ public class ValjFlodenTests
         var h = await NewSource(db, "Polisen");
         var e = await NewSource(db, "Polisen Efterlysningar");
         var n = await NewSource(db, "Polisen Nyheter");
-        await NewController(db, anna.Id).SaveSources(new() { new(h.Id, true, 3) });
+        Assert.IsType<OkResult>(await NewController(db, anna.Id).SaveSources(new() { new(h.Id, true, 3) }));
         return (anna, h, e, n);
     }
 
     private static async Task<Dictionary<int, UserSourcePreference>> Prefs(AppDbContext db, Guid userId) =>
         await db.UserSourcePreferences.AsNoTracking().Where(p => p.UserId == userId).ToDictionaryAsync(p => p.SourceId);
 
+    // ---------------------------------------------------------------- SattFlode
+
     [Fact]
-    public async Task SattFlode_Avbockning_StangerBaraDetFlodet_OchMarkerasSomBortvalt()
+    public async Task SattFlode_Avbockning_StangerBaraDetFlodetOchMarkerarDet()
     {
         using var db = TestDb.Create();
         var (anna, h, e, n) = await AnnaFoljerPolisen(db);
@@ -84,14 +86,14 @@ public class ValjFlodenTests
     }
 
     [Fact]
-    public async Task SattFlode_PaIgen_NollstallerMarkeringen()
+    public async Task SattFlode_PaslagningIgen_NollstallerMarkeringen()
     {
         using var db = TestDb.Create();
         var (anna, _, _, n) = await AnnaFoljerPolisen(db);
         var controller = NewController(db, anna.Id);
         await controller.SattFlode(n.Id, new FlodeRequest(false));
 
-        await controller.SattFlode(n.Id, new FlodeRequest(true));
+        Assert.IsType<OkResult>(await controller.SattFlode(n.Id, new FlodeRequest(true)));
 
         var pref = (await Prefs(db, anna.Id))[n.Id];
         Assert.True(pref.IsActive);
@@ -107,7 +109,7 @@ public class ValjFlodenTests
         await NewController(db, anna.Id).SaveSources(new() { new(h.Id, true, 3) });
         var n = await NewSource(db, "Polisen Nyheter");
 
-        await NewController(db, anna.Id).SattFlode(n.Id, new FlodeRequest(true));
+        Assert.IsType<OkResult>(await NewController(db, anna.Id).SattFlode(n.Id, new FlodeRequest(true)));
 
         var pref = (await Prefs(db, anna.Id))[n.Id];
         Assert.True(pref.IsActive);
@@ -115,16 +117,38 @@ public class ValjFlodenTests
     }
 
     [Fact]
-    public async Task SattFlode_OpubliceratFlode_KanInteSlasPa()
+    public async Task SattFlode_PaslagningIGruppManInteFoljer_Ger400()
+    {
+        // Granskningsfynd: annars skulle backfillen senare slå på hela gruppen.
+        using var db = TestDb.Create();
+        var (anna, h, _, n) = await AnnaFoljerPolisen(db);
+        var controller = NewController(db, anna.Id);
+        await controller.SaveSources(new() { new(h.Id, false, 3) });
+
+        Assert.IsType<BadRequestObjectResult>(await controller.SattFlode(n.Id, new FlodeRequest(true)));
+        Assert.False((await Prefs(db, anna.Id))[n.Id].IsActive);
+    }
+
+    [Fact]
+    public async Task SattFlode_PaslagningAvOpubliceratFlode_Ger400()
     {
         using var db = TestDb.Create();
-        var anna = await NewUser(db);
-        var n = await NewSource(db, "Polisen Nyheter", published: false);
+        var (anna, _, _, _) = await AnnaFoljerPolisen(db);
+        var sandlada = await NewSource(db, "Polisen Test", published: false);
 
-        var result = await NewController(db, anna.Id).SattFlode(n.Id, new FlodeRequest(true));
+        Assert.IsType<BadRequestObjectResult>(await NewController(db, anna.Id).SattFlode(sandlada.Id, new FlodeRequest(true)));
+        Assert.False((await Prefs(db, anna.Id)).ContainsKey(sandlada.Id));
+    }
 
-        Assert.IsType<BadRequestObjectResult>(result);
-        Assert.Empty(await db.UserSourcePreferences.ToListAsync());
+    [Fact]
+    public async Task SattFlode_AvstangningAvOpubliceratFlodeUtanRad_SkaparIngenRad()
+    {
+        using var db = TestDb.Create();
+        var (anna, _, _, _) = await AnnaFoljerPolisen(db);
+        var sandlada = await NewSource(db, "Polisen Test", published: false);
+
+        Assert.IsType<OkResult>(await NewController(db, anna.Id).SattFlode(sandlada.Id, new FlodeRequest(false)));
+        Assert.False((await Prefs(db, anna.Id)).ContainsKey(sandlada.Id));
     }
 
     [Fact]
@@ -134,6 +158,27 @@ public class ValjFlodenTests
         var anna = await NewUser(db);
 
         Assert.IsType<NotFoundResult>(await NewController(db, anna.Id).SattFlode(99999, new FlodeRequest(false)));
+    }
+
+    // -------------------------------------------------------------- SaveSources
+
+    [Fact]
+    public async Task SaveSources_OmsorteringIFoljdGrupp_BehallerUrbocktFlode()
+    {
+        // Granskningsfynd: att dra om Polisen i menyn skickar bara Polisen
+        // {isActive: true}, och expansionen slog då på Nyheter igen.
+        using var db = TestDb.Create();
+        var (anna, h, e, n) = await AnnaFoljerPolisen(db);
+        var controller = NewController(db, anna.Id);
+        await controller.SattFlode(n.Id, new FlodeRequest(false));
+
+        Assert.IsType<OkResult>(await controller.SaveSources(new() { new(h.Id, true, 7) }));
+
+        var prefs = await Prefs(db, anna.Id);
+        Assert.False(prefs[n.Id].IsActive);
+        Assert.True(prefs[n.Id].BortvaltFlode);
+        Assert.True(prefs[e.Id].IsActive);
+        Assert.Equal(7, prefs[h.Id].SortOrder);
     }
 
     [Fact]
@@ -147,7 +192,7 @@ public class ValjFlodenTests
         await controller.SattFlode(e.Id, new FlodeRequest(false));
         await controller.SattFlode(h.Id, new FlodeRequest(false));
 
-        await controller.SaveSources(new() { new(h.Id, true, 3) });
+        Assert.IsType<OkResult>(await controller.SaveSources(new() { new(h.Id, true, 3) }));
 
         var prefs = await Prefs(db, anna.Id);
         Assert.All(new[] { h, e, n }, s =>
@@ -158,7 +203,30 @@ public class ValjFlodenTests
     }
 
     [Fact]
-    public async Task Backfill_SlarInteTillbakaPaEttUrbocktFlode()
+    public async Task SaveSources_FoljaIgenMedOpubliceratFlode_NollstallerDessMarkering()
+    {
+        // Granskningsfynd: Nyheter var avpublicerad när Anna följde igen och fick
+        // behålla sin markering, så den kom aldrig med när den publicerades.
+        using var db = TestDb.Create();
+        var (anna, h, e, n) = await AnnaFoljerPolisen(db);
+        var controller = NewController(db, anna.Id);
+        await controller.SattFlode(n.Id, new FlodeRequest(false));
+        await controller.SattFlode(e.Id, new FlodeRequest(false));
+        await controller.SattFlode(h.Id, new FlodeRequest(false));
+        n.IsPublished = false;
+        await db.SaveChangesAsync();
+
+        await controller.SaveSources(new() { new(h.Id, true, 3) });
+        Assert.False((await Prefs(db, anna.Id))[n.Id].BortvaltFlode);
+
+        await NewAdminController(db).UpdateSource(n.Id, new UpdateSourceRequest(null, null, null, null, null, true));
+        Assert.True((await Prefs(db, anna.Id))[n.Id].IsActive);
+    }
+
+    // ----------------------------------------------------------------- KorAsync
+
+    [Fact]
+    public async Task KorAsync_UrbocktFlode_SlasInteTillbakaPa()
     {
         using var db = TestDb.Create();
         var (anna, _, _, n) = await AnnaFoljerPolisen(db);
@@ -170,18 +238,14 @@ public class ValjFlodenTests
     }
 
     [Fact]
-    public async Task Backfill_SlarPaInaktivtFlodeSomAnvandarenInteValtBort()
+    public async Task KorAsync_InaktivtFlodeSomInteValtsBort_SlasPa()
     {
         // Admin avpublicerar Nyheter medan Anna följer Polisen. Hon slutar följa
         // (raden blir inaktiv) och följer igen (opublicerat syskon slås inte på).
-        // När Nyheter publiceras igen ska hon få det (2a), eftersom hon aldrig
-        // själv bockat ur det.
+        // När Nyheter publiceras igen ska hon få det (2a).
         using var db = TestDb.Create();
-        var anna = await NewUser(db);
-        var h = await NewSource(db, "Polisen");
-        var n = await NewSource(db, "Polisen Nyheter");
+        var (anna, h, _, n) = await AnnaFoljerPolisen(db);
         var controller = NewController(db, anna.Id);
-        await controller.SaveSources(new() { new(h.Id, true, 0) });
         n.IsPublished = false;
         await db.SaveChangesAsync();
         await controller.SaveSources(new() { new(h.Id, false, 0) });
@@ -196,10 +260,10 @@ public class ValjFlodenTests
     }
 
     [Fact]
-    public async Task Backfill_RorInteDenSomInteFoljerGruppen()
+    public async Task KorAsync_AnvandareSomInteFoljerGruppen_RorsInte()
     {
         using var db = TestDb.Create();
-        var anna = await NewUser(db);
+        await NewUser(db);
         await NewSource(db, "Polisen");
         await NewSource(db, "Polisen Nyheter");
 
@@ -209,7 +273,24 @@ public class ValjFlodenTests
     }
 
     [Fact]
-    public async Task Publicering_SlarPaFlodetDirektForDemSomFoljerGruppen()
+    public async Task KorAsync_NyRad_HamnarPaGruppensPlats()
+    {
+        // Granskningsfynd: SortOrder 0 flyttade gruppen överst i menyn.
+        using var db = TestDb.Create();
+        var anna = await NewUser(db);
+        var h = await NewSource(db, "Polisen");
+        await NewController(db, anna.Id).SaveSources(new() { new(h.Id, true, 7) });
+        var n = await NewSource(db, "Polisen Nyheter");
+
+        await SyskonBackfill.KorAsync(db);
+
+        Assert.Equal(7, (await Prefs(db, anna.Id))[n.Id].SortOrder);
+    }
+
+    // ------------------------------------------------------------- UpdateSource
+
+    [Fact]
+    public async Task UpdateSource_Publicering_SlarPaFlodetDirektForFoljare()
     {
         using var db = TestDb.Create();
         var anna = await NewUser(db);
@@ -220,5 +301,45 @@ public class ValjFlodenTests
         await NewAdminController(db).UpdateSource(n.Id, new UpdateSourceRequest(null, null, null, null, null, true));
 
         Assert.True((await Prefs(db, anna.Id))[n.Id].IsActive);
+    }
+
+    [Fact]
+    public async Task UpdateSource_Publicering_RorBaraDenGruppen()
+    {
+        // Granskningsfynd: att publicera en källa ska inte ändra val i andra grupper.
+        using var db = TestDb.Create();
+        var anna = await NewUser(db);
+        var smhi = await NewSource(db, "SMHI", shortName: "SMHI");
+        var smhiNyheter = await NewSource(db, "SMHI Nyheter", shortName: "SMHI");
+        db.UserSourcePreferences.AddRange(
+            new UserSourcePreference { UserId = anna.Id, SourceId = smhi.Id, IsActive = true },
+            new UserSourcePreference { UserId = anna.Id, SourceId = smhiNyheter.Id, IsActive = false });
+        await db.SaveChangesAsync();
+        var kris = await NewSource(db, "Krisinformation", published: false, shortName: "Krisinformation");
+
+        await NewAdminController(db).UpdateSource(kris.Id, new UpdateSourceRequest(null, null, null, null, null, true));
+
+        Assert.False((await Prefs(db, anna.Id))[smhiNyheter.Id].IsActive);
+    }
+
+    [Fact]
+    public async Task UpdateSource_KallaFlyttasTillAnnanGrupp_FoljareAvKallanFarInteHelaGruppen()
+    {
+        // Granskningsfynd: Bob följer SMHI Nyheter men inte Polisen. När admin
+        // flyttar källan till Polisen ska han inte börja följa hela Polisen.
+        using var db = TestDb.Create();
+        var (anna, h, e, n) = await AnnaFoljerPolisen(db);
+        var bob = await NewUser(db, "Bob");
+        var flyttad = await NewSource(db, "SMHI Nyheter", shortName: "SMHI");
+        await NewController(db, bob.Id).SaveSources(new() { new(flyttad.Id, true, 2) });
+
+        await NewAdminController(db).UpdateSource(flyttad.Id, new UpdateSourceRequest(null, "Polisen", null, null, null, null));
+        await SyskonBackfill.KorAsync(db); // nästa uppstart
+
+        var bobs = await Prefs(db, bob.Id);
+        Assert.True(bobs[flyttad.Id].IsActive);
+        Assert.All(new[] { h, e, n }, s => Assert.False(bobs.TryGetValue(s.Id, out var p) && p.IsActive));
+        // Anna, som följer Polisen, får den flyttade källan.
+        Assert.True((await Prefs(db, anna.Id))[flyttad.Id].IsActive);
     }
 }
