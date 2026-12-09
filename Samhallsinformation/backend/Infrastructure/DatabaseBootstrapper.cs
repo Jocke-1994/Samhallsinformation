@@ -1181,6 +1181,20 @@ public static class DatabaseBootstrapper
                         ON CONFLICT DO NOTHING;
                     ");
                 }
+
+                // UserSourcePreferences.BortvaltFlode (boolean): ett flöde i en grupp som
+                // användaren själv bockat ur. SQLite-scaffoldingen skrev INTEGER, som
+                // Npgsql annars tar bokstavligt.
+                if (pendingMigrations.Contains("20261209175039_AddBortvaltFlode"))
+                {
+                    await db.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE ""UserSourcePreferences"" ADD COLUMN IF NOT EXISTS ""BortvaltFlode"" boolean NOT NULL DEFAULT false;
+
+                        INSERT INTO ""__EFMigrationsHistory"" (""MigrationId"", ""ProductVersion"")
+                        VALUES ('20261209175039_AddBortvaltFlode', '10.0.16')
+                        ON CONFLICT DO NOTHING;
+                    ");
+                }
             }
 
             // Rensa dubbletter av (SourceId, ExternalId) i Events INNAN det unika indexet skapas (V3-2). Gäller både
@@ -1355,57 +1369,10 @@ public static class DatabaseBootstrapper
                 await db.SaveChangesAsync();
             }
 
-            // V4-6: backfill — källor som delar ShortName (multi-feed-mönstret, t.ex.
-            // Polisen + Polisen Efterlysningar, SMHI + SMHI Nyheter) visas nu som EN rad
-            // i Aktiva/Alla källor, och UserSourcesController expanderar framtida
-            // till-/bortval till hela gruppen. Användare som redan hade huvudkällan
-            // aktiv INNAN syskonet fanns/aktiverades separat ska inte tyst sakna
-            // innehåll/push för det — aktivera syskonet åt dem en gång. Idempotent
-            // (redan aktiva rader rörs inte), körs varje uppstart, ingen risk att
-            // skriva över en medveten avaktivering (bara rader som saknas eller är
-            // inaktiva för ett syskon vars grupp-medlem redan är aktiv uppdateras).
-            var publiceradeKallor = await db.Sources.Where(s => s.IsPublished).ToListAsync();
-            var kallGrupper = publiceradeKallor
-                .GroupBy(s => s.ShortName)
-                .Where(g => g.Count() > 1)
-                .ToDictionary(g => g.Key, g => g.Select(s => s.Id).ToList());
-
-            foreach (var gruppKallor in kallGrupper.Values)
-            {
-                var aktivaAnvandarIds = await db.UserSourcePreferences
-                    .Where(p => gruppKallor.Contains(p.SourceId) && p.IsActive)
-                    .Select(p => p.UserId)
-                    .Distinct()
-                    .ToListAsync();
-                if (aktivaAnvandarIds.Count == 0) continue;
-
-                var befintligaPrefs = await db.UserSourcePreferences
-                    .Where(p => aktivaAnvandarIds.Contains(p.UserId) && gruppKallor.Contains(p.SourceId))
-                    .ToListAsync();
-                var prefUppslag = befintligaPrefs.ToDictionary(p => (p.UserId, p.SourceId));
-
-                foreach (var userId in aktivaAnvandarIds)
-                {
-                    foreach (var sourceId in gruppKallor)
-                    {
-                        if (prefUppslag.TryGetValue((userId, sourceId), out var pref))
-                        {
-                            if (!pref.IsActive) pref.IsActive = true;
-                        }
-                        else
-                        {
-                            db.UserSourcePreferences.Add(new UserSourcePreference
-                            {
-                                UserId = userId,
-                                SourceId = sourceId,
-                                IsActive = true,
-                                SortOrder = 0,
-                            });
-                        }
-                    }
-                }
-            }
-            await db.SaveChangesAsync();
+            // V4-6: den som följer en grupp (samma ShortName, t.ex. Polisen +
+            // Polisen Efterlysningar) får gruppens övriga publicerade flöden, utom
+            // flöden hen själv bockat ur. Se SyskonBackfill.
+            await SyskonBackfill.KorAsync(db);
 
             // Rätta felaktiga RSS-URL:er (gamla URL:er pekade på HTML-sidor)
             var lmvSource = await db.Sources.FirstOrDefaultAsync(s =>

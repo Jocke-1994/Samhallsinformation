@@ -1,4 +1,4 @@
-"""Migrationsspärren, del 2.
+﻿"""Migrationsspärren, del 2.
 
 Del 1 är backend.Tests/MigrationDataSafetyTests.cs. Den låter EF bygga varje
 migration och stoppar allt som kan radera, döpa om eller skriva över befintlig
@@ -87,6 +87,7 @@ STARTFILER = (
     BACKEND + "Application/Auth/EmailNormalizer.cs",
     BACKEND + "Application/Faq/FaqSeeder.cs",
     BACKEND + "Application/Sources/IngestorSourceSeeder.cs",
+    BACKEND + "Application/Sources/SyskonBackfill.cs",
 )
 
 # Kodrader som är tillåtna i nya rader i en SQL-fil. Stränginnehåll är redan

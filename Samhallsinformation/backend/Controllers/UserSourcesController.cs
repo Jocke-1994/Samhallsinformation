@@ -132,6 +132,8 @@ public class UserSourcesController : ControllerBase
             {
                 pref.IsActive = item.IsActive;
                 pref.SortOrder = item.SortOrder;
+                // Följer man gruppen på nytt får man alla flöden (beslut 2026-12-09, 3b).
+                if (item.IsActive) pref.BortvaltFlode = false;
             }
         }
 
@@ -159,6 +161,62 @@ public class UserSourcesController : ControllerBase
         await _db.SaveChangesAsync();
         return Ok();
     }
+
+    // Slår av eller på ETT flöde i en grupp, utan att resten av gruppen följer
+    // med (till skillnad från PUT ovan). Används när man bockar ur t.ex. Polisen
+    // Nyheter men behåller Polisens övriga flöden. Ett urbockat flöde markeras,
+    // så att SyskonBackfill inte slår på det igen. Bockas det sista flödet ur
+    // följer man inte gruppen längre; frontend frågar först.
+    [HttpPut("{sourceId:int}/flode")]
+    public async Task<IActionResult> SattFlode(int sourceId, [FromBody] FlodeRequest req)
+    {
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        var source = await _db.Sources.FirstOrDefaultAsync(s => s.Id == sourceId);
+        if (source == null) return NotFound();
+
+        var prefs = await _db.UserSourcePreferences
+            .Where(p => p.UserId == userId)
+            .ToListAsync();
+        var pref = prefs.FirstOrDefault(p => p.SourceId == sourceId);
+
+        if (req.IsActive && !source.IsPublished)
+            return BadRequest($"Källa {sourceId} är inte publicerad och kan inte prenumereras på.");
+
+        var gammal = pref?.IsActive ?? false;
+        if (pref == null)
+        {
+            // Ett nytt flöde hamnar bredvid gruppen i Mina källor, annars sist.
+            var gruppIds = await _db.Sources
+                .Where(s => s.ShortName == source.ShortName)
+                .Select(s => s.Id)
+                .ToListAsync();
+            var gruppensPlats = prefs.Where(p => gruppIds.Contains(p.SourceId)).Select(p => (int?)p.SortOrder).Min();
+            pref = new UserSourcePreference
+            {
+                UserId = userId,
+                SourceId = sourceId,
+                SortOrder = gruppensPlats ?? prefs.Select(p => p.SortOrder + 1).DefaultIfEmpty(0).Max(),
+            };
+            _db.UserSourcePreferences.Add(pref);
+        }
+        pref.IsActive = req.IsActive;
+        pref.BortvaltFlode = !req.IsActive;
+
+        if (gammal != req.IsActive)
+            _db.UserSettingAuditLogs.Add(new UserSettingAuditLog
+            {
+                UserId = userId,
+                Setting = $"source.{sourceId}.isActive",
+                OldValue = gammal.ToString(),
+                NewValue = req.IsActive.ToString(),
+            });
+
+        await _db.SaveChangesAsync();
+        return Ok();
+    }
 }
 
 public record SourcePrefRequest(int SourceId, bool IsActive, int SortOrder);
+
+public record FlodeRequest(bool IsActive);

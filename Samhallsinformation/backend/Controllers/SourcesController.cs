@@ -1,4 +1,4 @@
-namespace Samhallsinformation.Controllers;
+﻿namespace Samhallsinformation.Controllers;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -152,8 +152,10 @@ public class SourcesController : ControllerBase
         // Övriga källor i källans grupp efter ändringen, och ämnet de visade före.
         var syskon = gruppFore.Where(s => s.Id != source.Id).ToList();
         var syskonVisadeFore = amneFore;
+        var nyttFlodeIGrupp = false;
         if (req.ShortName != null && req.ShortName != source.ShortName)
         {
+            nyttFlodeIGrupp = true;
             ändringar.Add($"Kortnamn: {source.ShortName} → {req.ShortName}");
             // Källorna som blir kvar behåller ämnet de visade.
             LasAmne(syskon, amneFore);
@@ -184,9 +186,13 @@ public class SourcesController : ControllerBase
                         ? $" (även {string.Join(", ", andrade)}, som visade {syskonVisadeFore})" : ""));
         }
         if (req.IsActive.HasValue && req.IsActive.Value != source.IsActive) { ändringar.Add($"Aktiv: {source.IsActive} → {req.IsActive.Value}"); source.IsActive = req.IsActive.Value; }
-        if (req.IsPublished.HasValue && req.IsPublished.Value != source.IsPublished) { ändringar.Add($"Publicerad: {source.IsPublished} → {req.IsPublished.Value}"); source.IsPublished = req.IsPublished.Value; }
+        if (req.IsPublished.HasValue && req.IsPublished.Value != source.IsPublished) { ändringar.Add($"Publicerad: {source.IsPublished} → {req.IsPublished.Value}"); source.IsPublished = req.IsPublished.Value; nyttFlodeIGrupp = true; }
 
         await _db.SaveChangesAsync();
+        // Ett nytt flöde i en grupp (publicerat, eller flyttat dit med nytt kortnamn)
+        // slås på direkt för dem som följer gruppen, inte först vid nästa omstart.
+        if (source.IsPublished && nyttFlodeIGrupp)
+            await SyskonBackfill.KorAsync(_db);
         if (ändringar.Count > 0)
             await _aktivitetslogg.LogAsync(
                 AktörTyper.Admin, LoggTyper.Konfiguration,
