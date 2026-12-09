@@ -75,52 +75,56 @@ public static class SyskonBackfill
     }
 
     /// <summary>
-    /// En källa har flyttats till en annan grupp (nytt kortnamn). Den som följde
+    /// En källa flyttas till en annan grupp (nytt kortnamn). Den som följde
     /// källan men inte den nya gruppen ska inte börja följa hela gruppen: gruppens
-    /// övriga flöden markeras som bortvalda för hen. Källans gamla markeringar
-    /// gällde den gamla gruppen och nollställs. Körs före <see cref="KorAsync"/>.
+    /// övriga flöden markeras som bortvalda för hen. Markeringar på källan själv
+    /// står kvar: ett flöde någon bockat ur slås inte på av en flytt.
+    ///
+    /// Sparar inget: anroparen sparar i samma SaveChanges som kortnamnsbytet, så
+    /// att flytten och markeringarna aldrig skiljs åt. Körs före <see cref="KorAsync"/>.
     /// </summary>
-    public static async Task FlyttadKallaAsync(AppDbContext db, int kallaId, string nyGrupp)
+    public static async Task ForberedFlyttAsync(AppDbContext db, int kallaId, string nyGrupp)
     {
         var ovriga = await db.Sources
             .Where(s => s.ShortName == nyGrupp && s.Id != kallaId)
-            .Select(s => s.Id)
+            .Select(s => new { s.Id, s.IsPublished })
             .ToListAsync();
+        if (ovriga.Count == 0) return;
+        var ovrigaIds = ovriga.Select(s => s.Id).ToList();
+        var publiceradeIds = ovriga.Where(s => s.IsPublished).Select(s => s.Id).ToHashSet();
 
-        var kallansRader = await db.UserSourcePreferences
-            .Where(p => p.SourceId == kallaId)
+        var foljareAvKallan = await db.UserSourcePreferences
+            .Where(p => p.SourceId == kallaId && p.IsActive)
             .ToListAsync();
-        foreach (var rad in kallansRader) rad.BortvaltFlode = false;
+        var foljarIds = foljareAvKallan.Select(p => p.UserId).ToList();
+        var gruppRader = await db.UserSourcePreferences
+            .Where(p => foljarIds.Contains(p.UserId) && ovrigaIds.Contains(p.SourceId))
+            .ToListAsync();
+        // Följer gruppen = ett aktivt publicerat flöde i den (samma regel som KorAsync).
+        var foljerRedanGruppen = gruppRader
+            .Where(p => p.IsActive && publiceradeIds.Contains(p.SourceId))
+            .Select(p => p.UserId)
+            .ToHashSet();
 
-        if (ovriga.Count > 0)
+        foreach (var rad in foljareAvKallan.Where(p => !foljerRedanGruppen.Contains(p.UserId)))
         {
-            var foljare = kallansRader.Where(p => p.IsActive).Select(p => p.UserId).ToList();
-            var gruppRader = await db.UserSourcePreferences
-                .Where(p => foljare.Contains(p.UserId) && ovriga.Contains(p.SourceId))
-                .ToListAsync();
-            var foljerRedanGruppen = gruppRader.Where(p => p.IsActive).Select(p => p.UserId).ToHashSet();
-
-            foreach (var rad in kallansRader.Where(p => p.IsActive && !foljerRedanGruppen.Contains(p.UserId)))
+            foreach (var sourceId in ovrigaIds)
             {
-                foreach (var sourceId in ovriga)
+                var befintlig = gruppRader.FirstOrDefault(p => p.UserId == rad.UserId && p.SourceId == sourceId);
+                if (befintlig != null)
                 {
-                    var befintlig = gruppRader.FirstOrDefault(p => p.UserId == rad.UserId && p.SourceId == sourceId);
-                    if (befintlig != null)
-                    {
-                        befintlig.BortvaltFlode = true;
-                        continue;
-                    }
-                    db.UserSourcePreferences.Add(new UserSourcePreference
-                    {
-                        UserId = rad.UserId,
-                        SourceId = sourceId,
-                        IsActive = false,
-                        BortvaltFlode = true,
-                        SortOrder = rad.SortOrder,
-                    });
+                    if (!befintlig.IsActive) befintlig.BortvaltFlode = true;
+                    continue;
                 }
+                db.UserSourcePreferences.Add(new UserSourcePreference
+                {
+                    UserId = rad.UserId,
+                    SourceId = sourceId,
+                    IsActive = false,
+                    BortvaltFlode = true,
+                    SortOrder = rad.SortOrder,
+                });
             }
         }
-        await db.SaveChangesAsync();
     }
 }

@@ -31,6 +31,7 @@ public class UserSourcesController : ControllerBase
                 shortName = p.Source.ShortName,
                 isActive = p.IsActive,
                 sortOrder = p.SortOrder,
+                bortvaltFlode = p.BortvaltFlode,
             })
             .ToListAsync();
 
@@ -90,12 +91,13 @@ public class UserSourcesController : ControllerBase
                 || !sourceById.TryGetValue(i.SourceId, out var s) || s.IsPublished)
             .ToList();
 
-        // Grupper användaren följde före anropet (något flöde aktivt). I en följd
+        // Grupper användaren följde före anropet (något publicerat flöde aktivt,
+        // samma regel som SyskonBackfill). I en följd
         // grupp slår det här anropet aldrig på ett flöde hen själv bockat ur, t.ex.
         // när hen bara sorterar om sina källor: det görs med SattFlode. Börjar hen
         // följa gruppen igen får hen däremot alla flöden (beslut 2026-12-09, 3b).
         var foljdaGrupper = existing
-            .Where(p => p.IsActive && sourceById.ContainsKey(p.SourceId))
+            .Where(p => p.IsActive && sourceById.TryGetValue(p.SourceId, out var s) && s.IsPublished)
             .Select(p => sourceById[p.SourceId].ShortName)
             .ToHashSet();
         var bortvaltIFoljdGrupp = existing
@@ -193,7 +195,9 @@ public class UserSourcesController : ControllerBase
     // så att SyskonBackfill inte slår på det igen. Bockas det sista flödet ur
     // följer man inte gruppen längre; frontend frågar först.
     [HttpPut("{sourceId:int}/flode")]
-    public async Task<IActionResult> SattFlode(int sourceId, [FromBody] FlodeRequest req)
+    public Task<IActionResult> SattFlode(int sourceId, [FromBody] FlodeRequest req) => SattFlode(sourceId, req, forsok: 1);
+
+    private async Task<IActionResult> SattFlode(int sourceId, FlodeRequest req, int forsok)
     {
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -207,9 +211,10 @@ public class UserSourcesController : ControllerBase
         var gammal = pref?.IsActive ?? false;
         var gruppIds = await _db.Sources
             .Where(s => s.ShortName == source.ShortName && s.Id != sourceId)
-            .Select(s => s.Id)
+            .Select(s => new { s.Id, s.IsPublished })
             .ToListAsync();
-        var gruppRader = prefs.Where(p => gruppIds.Contains(p.SourceId)).ToList();
+        var gruppRader = prefs.Where(p => gruppIds.Any(g => g.Id == p.SourceId)).ToList();
+        var publiceradeIGruppen = gruppIds.Where(g => g.IsPublished).Select(g => g.Id).ToHashSet();
 
         if (req.IsActive && !gammal)
         {
@@ -217,7 +222,8 @@ public class UserSourcesController : ControllerBase
                 return BadRequest($"Källa {sourceId} är inte publicerad och kan inte prenumereras på.");
             // Ett flöde slås bara på i en grupp man redan följer. Att börja följa
             // en grupp görs med PUT ovan, som ger alla flöden.
-            if (!gruppRader.Any(p => p.IsActive))
+            // Följer = ett aktivt publicerat flöde, samma regel som SyskonBackfill.
+            if (!gruppRader.Any(p => p.IsActive && publiceradeIGruppen.Contains(p.SourceId)))
                 return BadRequest($"Följ {source.ShortName} först.");
         }
         // Inget att stänga av, och ingen rad behövs för en opublicerad källa.
@@ -248,7 +254,17 @@ public class UserSourcesController : ControllerBase
                 NewValue = req.IsActive.ToString(),
             });
 
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException) when (forsok == 1)
+        {
+            // Två anrop samtidigt (dubbelklick, två flikar) skapade samma rad: läs
+            // om och gör samma ändring på raden som nu finns.
+            _db.ChangeTracker.Clear();
+            return await SattFlode(sourceId, req, forsok: 2);
+        }
         return Ok();
     }
 }

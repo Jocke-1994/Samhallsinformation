@@ -189,6 +189,10 @@ public class SourcesController : ControllerBase
         if (req.IsActive.HasValue && req.IsActive.Value != source.IsActive) { ändringar.Add($"Aktiv: {source.IsActive} → {req.IsActive.Value}"); source.IsActive = req.IsActive.Value; }
         if (req.IsPublished.HasValue && req.IsPublished.Value != source.IsPublished) { ändringar.Add($"Publicerad: {source.IsPublished} → {req.IsPublished.Value}"); source.IsPublished = req.IsPublished.Value; publicerades = req.IsPublished.Value; }
 
+        // Flyttas källan till en annan grupp markeras det i samma SaveChanges som
+        // kortnamnsbytet, så att flytten aldrig sparas utan markeringarna.
+        if (bytteKortnamn) await SyskonBackfill.ForberedFlyttAsync(_db, source.Id, source.ShortName);
+
         await _db.SaveChangesAsync();
         if (ändringar.Count > 0)
             await _aktivitetslogg.LogAsync(
@@ -197,19 +201,21 @@ public class SourcesController : ControllerBase
 
         // Ett nytt flöde i en grupp (publicerat, eller flyttat dit med nytt kortnamn)
         // slås på direkt för dem som följer gruppen, inte först vid nästa omstart.
-        // Källan är redan sparad: misslyckas detta (t.ex. en användare som sparar
-        // samtidigt) görs det i stället vid nästa uppstart.
-        try
+        // Källan är redan sparad, så ett fel här får inte se ut som att ändringen
+        // misslyckades: backfillen körs i stället vid nästa uppstart.
+        if (source.IsPublished && (bytteKortnamn || publicerades))
         {
-            if (bytteKortnamn) await SyskonBackfill.FlyttadKallaAsync(_db, source.Id, source.ShortName);
-            if (source.IsPublished && (bytteKortnamn || publicerades)) await SyskonBackfill.KorAsync(_db, source.ShortName);
-        }
-        catch (DbUpdateException)
-        {
-            _db.ChangeTracker.Clear();
-            await _aktivitetslogg.LogAsync(
-                AktörTyper.System, LoggTyper.Konfiguration,
-                $"Följare fick inte {source.Name} direkt", "Det görs vid nästa uppstart.");
+            try
+            {
+                await SyskonBackfill.KorAsync(_db, source.ShortName);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _db.ChangeTracker.Clear();
+                await _aktivitetslogg.LogAsync(
+                    AktörTyper.System, LoggTyper.Konfiguration,
+                    $"Följare fick inte {source.Name} direkt", "Det görs vid nästa uppstart.");
+            }
         }
         return Ok(source);
     }

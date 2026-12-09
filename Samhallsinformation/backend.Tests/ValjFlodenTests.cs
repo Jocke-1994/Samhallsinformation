@@ -223,6 +223,27 @@ public class ValjFlodenTests
         Assert.True((await Prefs(db, anna.Id))[n.Id].IsActive);
     }
 
+    [Fact]
+    public async Task SaveSources_EndaAktivaRadenArOpublicerad_FoljaIgenGerAllaFloden()
+    {
+        // Granskningsfynd runda 2: en aktiv rad på ett avpublicerat flöde fick
+        // gruppen att räknas som följd, så Följ gav inga flöden alls.
+        using var db = TestDb.Create();
+        var (anna, h, e, n) = await AnnaFoljerPolisen(db);
+        var controller = NewController(db, anna.Id);
+        n.IsPublished = false;
+        await db.SaveChangesAsync();
+        await controller.SattFlode(h.Id, new FlodeRequest(false));
+        await controller.SattFlode(e.Id, new FlodeRequest(false));
+
+        Assert.IsType<OkResult>(await controller.SaveSources(new() { new(h.Id, true, 3) }));
+
+        var prefs = await Prefs(db, anna.Id);
+        Assert.True(prefs[h.Id].IsActive);
+        Assert.True(prefs[e.Id].IsActive);
+        Assert.False(prefs[h.Id].BortvaltFlode);
+    }
+
     // ----------------------------------------------------------------- KorAsync
 
     [Fact]
@@ -341,5 +362,24 @@ public class ValjFlodenTests
         Assert.All(new[] { h, e, n }, s => Assert.False(bobs.TryGetValue(s.Id, out var p) && p.IsActive));
         // Anna, som följer Polisen, får den flyttade källan.
         Assert.True((await Prefs(db, anna.Id))[flyttad.Id].IsActive);
+    }
+
+    [Fact]
+    public async Task UpdateSource_UrbocktFlodeFlyttasTillFoljdGrupp_ForblirAvstangt()
+    {
+        // Granskningsfynd runda 2: en flytt nollställde markeringen, så backfillen
+        // slog på ett flöde användaren själv bockat ur.
+        using var db = TestDb.Create();
+        var (anna, _, _, _) = await AnnaFoljerPolisen(db);
+        var smhi = await NewSource(db, "SMHI", shortName: "SMHI");
+        var smhiNyheter = await NewSource(db, "SMHI Nyheter", shortName: "SMHI");
+        var controller = NewController(db, anna.Id);
+        await controller.SaveSources(new() { new(smhi.Id, true, 5) });
+        await controller.SattFlode(smhiNyheter.Id, new FlodeRequest(false));
+
+        await NewAdminController(db).UpdateSource(smhiNyheter.Id, new UpdateSourceRequest(null, "Polisen", null, null, null, null));
+        await SyskonBackfill.KorAsync(db);
+
+        Assert.False((await Prefs(db, anna.Id))[smhiNyheter.Id].IsActive);
     }
 }
