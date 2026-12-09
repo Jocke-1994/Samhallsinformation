@@ -182,6 +182,52 @@ public class ValjFlodenTests
     }
 
     [Fact]
+    public async Task SetUserSourceActive_AdminStangerAvFlodeUtanRad_MarkerasSomBortvalt()
+    {
+        // Granskningsfynd runda 5.
+        using var db = TestDb.Create();
+        var anna = await NewUser(db);
+        var h = await NewSource(db, "Polisen");
+        await NewController(db, anna.Id).SaveSources(new() { new(h.Id, true, 0) });
+        var n = await NewSource(db, "Polisen Nyheter");
+
+        await new AdminUserDetailsController(db).SetUserSourceActive(anna.Id, n.Id, new SetSourceActiveRequest(false));
+        await SyskonBackfill.KorAsync(db);
+
+        Assert.False((await Prefs(db, anna.Id))[n.Id].IsActive);
+    }
+
+    [Fact]
+    public async Task AddBortvaltFlode_Up_MarkerarBaraInaktivaRaderIGrupperManInteFoljer()
+    {
+        // Granskningsfynd runda 5: en inaktiv rad för ett opublicerat flöde i en
+        // grupp man följer är inget bortval, och ska komma med när det publiceras.
+        using var db = TestDb.Create();
+        var anna = await NewUser(db);
+        var h = await NewSource(db, "Polisen");
+        var n = await NewSource(db, "Polisen Nyheter", published: false);
+        var smhi = await NewSource(db, "SMHI", shortName: "SMHI");
+        db.UserSourcePreferences.AddRange(
+            new UserSourcePreference { UserId = anna.Id, SourceId = h.Id, IsActive = true },
+            new UserSourcePreference { UserId = anna.Id, SourceId = n.Id, IsActive = false },
+            new UserSourcePreference { UserId = anna.Id, SourceId = smhi.Id, IsActive = false });
+        await db.SaveChangesAsync();
+
+        var migration = new Samhallsinformation.Migrations.AddBortvaltFlode();
+        var builder = new Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder("Microsoft.EntityFrameworkCore.Sqlite");
+        typeof(Microsoft.EntityFrameworkCore.Migrations.Migration)
+            .GetMethod("Up", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(migration, new object[] { builder });
+        var sql = builder.Operations.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation>().Single().Sql;
+        await db.Database.ExecuteSqlRawAsync(sql);
+
+        var prefs = await Prefs(db, anna.Id);
+        Assert.False(prefs[n.Id].BortvaltFlode);
+        Assert.True(prefs[smhi.Id].BortvaltFlode);
+        Assert.False(prefs[h.Id].BortvaltFlode);
+    }
+
+    [Fact]
     public async Task SattFlode_OkandKalla_Ger404()
     {
         using var db = TestDb.Create();

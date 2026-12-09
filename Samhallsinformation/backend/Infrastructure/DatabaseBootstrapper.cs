@@ -1189,7 +1189,16 @@ public static class DatabaseBootstrapper
                 {
                     await db.Database.ExecuteSqlRawAsync(@"
                         ALTER TABLE ""UserSourcePreferences"" ADD COLUMN IF NOT EXISTS ""BortvaltFlode"" boolean NOT NULL DEFAULT false;
-                        UPDATE ""UserSourcePreferences"" SET ""BortvaltFlode"" = true WHERE ""IsActive"" = false;
+                        UPDATE ""UserSourcePreferences"" SET ""BortvaltFlode"" = true
+                        WHERE ""IsActive"" = false
+                          AND NOT EXISTS (
+                            SELECT 1 FROM ""UserSourcePreferences"" a
+                            JOIN ""Sources"" sa ON sa.""Id"" = a.""SourceId""
+                            JOIN ""Sources"" s ON s.""Id"" = ""UserSourcePreferences"".""SourceId""
+                            WHERE a.""UserId"" = ""UserSourcePreferences"".""UserId""
+                              AND a.""IsActive"" = true AND sa.""IsPublished"" = true
+                              AND sa.""ShortName"" = s.""ShortName""
+                              AND a.""SourceId"" <> ""UserSourcePreferences"".""SourceId"");
 
                         INSERT INTO ""__EFMigrationsHistory"" (""MigrationId"", ""ProductVersion"")
                         VALUES ('20261209175039_AddBortvaltFlode', '10.0.16')

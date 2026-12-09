@@ -208,11 +208,10 @@ public class AdminUserDetailsController : ControllerBase
         {
             pref.IsActive = req.IsActive;
         }
-        // Samma regel som för användarens egna val: en avstängning (på → av)
-        // markeras så att SyskonBackfill inte slår på flödet igen, en påslagning
-        // tar bort markeringen.
-        if (varAktiv && !req.IsActive) pref.BortvaltFlode = true;
-        else if (req.IsActive) pref.BortvaltFlode = false;
+        // När admin stänger av ett flöde markeras det alltid, även om raden skapas
+        // nu, så att SyskonBackfill inte slår på det igen. En påslagning tar bort
+        // markeringen.
+        pref.BortvaltFlode = !req.IsActive;
 
         if (gammaltVärde != req.IsActive.ToString())
             _db.UserSettingAuditLogs.Add(new UserSettingAuditLog
