@@ -212,9 +212,18 @@ public class SourcesController : ControllerBase
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _db.ChangeTracker.Clear();
-                await _aktivitetslogg.LogAsync(
-                    AktörTyper.System, LoggTyper.Konfiguration,
-                    $"Följare fick inte {source.Name} direkt", "Det görs vid nästa uppstart.");
+                try
+                {
+                    await _aktivitetslogg.LogAsync(
+                        AktörTyper.System, LoggTyper.Konfiguration,
+                        $"Följare fick inte {source.Name} direkt", "Det görs vid nästa uppstart.");
+                }
+                catch (Exception logFel) when (logFel is not OperationCanceledException)
+                {
+                    // Databasen svarar inte alls. Ändringen är ändå sparad, och
+                    // backfillen körs vid nästa uppstart, så svaret är fortfarande 200.
+                    _db.ChangeTracker.Clear();
+                }
             }
         }
         return Ok(source);

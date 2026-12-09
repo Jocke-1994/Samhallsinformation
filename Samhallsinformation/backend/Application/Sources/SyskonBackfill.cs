@@ -77,7 +77,7 @@ public static class SyskonBackfill
     /// <summary>
     /// En källa flyttas till en annan grupp (nytt kortnamn). Den som följde
     /// källan men inte den nya gruppen ska inte börja följa hela gruppen: gruppens
-    /// övriga flöden markeras som bortvalda för hen. Markeringar på källan själv
+    /// övriga publicerade flöden markeras som bortvalda för hen. Markeringar på källan själv
     /// står kvar: ett flöde någon bockat ur slås inte på av en flytt.
     ///
     /// Sparar inget: anroparen sparar i samma SaveChanges som kortnamnsbytet, så
@@ -108,7 +108,9 @@ public static class SyskonBackfill
 
         foreach (var rad in foljareAvKallan.Where(p => !foljerRedanGruppen.Contains(p.UserId)))
         {
-            foreach (var sourceId in ovrigaIds)
+            // Bara publicerade flöden: ett opublicerat flöde kommer med när det
+            // publiceras, eftersom hen då följer gruppen genom den flyttade källan.
+            foreach (var sourceId in publiceradeIds)
             {
                 var befintlig = gruppRader.FirstOrDefault(p => p.UserId == rad.UserId && p.SourceId == sourceId);
                 if (befintlig != null)

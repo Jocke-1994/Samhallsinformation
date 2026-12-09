@@ -365,6 +365,73 @@ public class ValjFlodenTests
     }
 
     [Fact]
+    public async Task UpdateSource_BorttagenKallaFlyttasTillFoljdGrupp_ForblirAvstangd()
+    {
+        // Granskningsfynd runda 3: Anna tog bort SMHI under Mina källor (PUT).
+        // När admin flyttar SMHI till Polisen, som hon följer, ska den inte slås på.
+        using var db = TestDb.Create();
+        var (anna, _, _, _) = await AnnaFoljerPolisen(db);
+        var smhi = await NewSource(db, "SMHI", shortName: "SMHI");
+        var controller = NewController(db, anna.Id);
+        await controller.SaveSources(new() { new(smhi.Id, true, 5) });
+        await controller.SaveSources(new() { new(smhi.Id, false, 5) });
+
+        await NewAdminController(db).UpdateSource(smhi.Id, new UpdateSourceRequest(null, "Polisen", null, null, null, null));
+        await SyskonBackfill.KorAsync(db);
+
+        Assert.False((await Prefs(db, anna.Id))[smhi.Id].IsActive);
+    }
+
+    [Fact]
+    public async Task UpdateSource_KallaFlyttasTillGruppUtanPubliceradeFloden_FoljareFarDemNarDePubliceras()
+    {
+        // Granskningsfynd runda 3: följarna av den flyttade källan markerades som
+        // bortvalda för gruppens opublicerade flöden och fick dem aldrig.
+        using var db = TestDb.Create();
+        var bob = await NewUser(db, "Bob");
+        var x = await NewSource(db, "Krisinfo", shortName: "Krisinfo-gammal");
+        var y = await NewSource(db, "Krisinfo Nyheter", published: false, shortName: "Krisinfo");
+        await NewController(db, bob.Id).SaveSources(new() { new(x.Id, true, 1) });
+        var admin = NewAdminController(db);
+
+        await admin.UpdateSource(x.Id, new UpdateSourceRequest(null, "Krisinfo", null, null, null, null));
+        await admin.UpdateSource(y.Id, new UpdateSourceRequest(null, null, null, null, null, true));
+
+        Assert.True((await Prefs(db, bob.Id))[y.Id].IsActive);
+    }
+
+    [Fact]
+    public async Task SaveSources_FoljaIgenMedExplicitAvstangtFlode_BehallerMarkeringen()
+    {
+        // Granskningsfynd runda 3: ett flöde som samma anrop stänger av fick sin
+        // markering borttagen och slogs sedan på av backfillen.
+        using var db = TestDb.Create();
+        var (anna, h, e, n) = await AnnaFoljerPolisen(db);
+        var controller = NewController(db, anna.Id);
+        await controller.SaveSources(new() { new(h.Id, false, 3) });
+
+        await controller.SaveSources(new() { new(h.Id, true, 3), new(e.Id, true, 3), new(n.Id, false, 3) });
+        await SyskonBackfill.KorAsync(db);
+
+        Assert.False((await Prefs(db, anna.Id))[n.Id].IsActive);
+    }
+
+    [Fact]
+    public async Task SetUserSourceActive_AdminStangerAvFlode_SlasInteTillbakaPaAvBackfill()
+    {
+        using var db = TestDb.Create();
+        var (anna, _, _, n) = await AnnaFoljerPolisen(db);
+        var admin = new AdminUserDetailsController(db);
+
+        await admin.SetUserSourceActive(anna.Id, n.Id, new SetSourceActiveRequest(false));
+        await SyskonBackfill.KorAsync(db);
+        Assert.False((await Prefs(db, anna.Id))[n.Id].IsActive);
+
+        await admin.SetUserSourceActive(anna.Id, n.Id, new SetSourceActiveRequest(true));
+        Assert.False((await Prefs(db, anna.Id))[n.Id].BortvaltFlode);
+    }
+
+    [Fact]
     public async Task UpdateSource_UrbocktFlodeFlyttasTillFoljdGrupp_ForblirAvstangt()
     {
         // Granskningsfynd runda 2: en flytt nollställde markeringen, så backfillen

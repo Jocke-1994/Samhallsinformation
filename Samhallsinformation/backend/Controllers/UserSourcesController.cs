@@ -148,20 +148,28 @@ public class UserSourcesController : ControllerBase
                     UserId = userId,
                     SourceId = item.SourceId,
                     IsActive = item.IsActive,
+                    BortvaltFlode = !item.IsActive,
                     SortOrder = item.SortOrder,
                 });
             }
             else
             {
+                // Varje avstängning användaren gör markeras, så att SyskonBackfill
+                // aldrig slår på något hen själv stängt av (inte ens efter en flytt
+                // till en annan grupp). En påslagning tar bort markeringen.
                 pref.IsActive = item.IsActive;
+                pref.BortvaltFlode = !item.IsActive;
                 pref.SortOrder = item.SortOrder;
             }
         }
 
-        // Börjar man följa en grupp igen nollställs alla urbockningar i den, även
-        // för flöden som är opublicerade just nu, så att de kommer med när de
-        // publiceras (3b).
-        foreach (var pref in existing.Where(p => sourceById.TryGetValue(p.SourceId, out var s) && nyFoljdaGrupper.Contains(s.ShortName)))
+        // Börjar man följa en grupp igen får man alla flöden (3b): även flöden som
+        // är opublicerade just nu, och därför inte kan slås på, får sin markering
+        // borttagen, så att de kommer med när de publiceras. Ett flöde som anropet
+        // själv stänger av behåller sin.
+        var iAnropet = items.Select(i => i.SourceId).ToHashSet();
+        foreach (var pref in existing.Where(p => !iAnropet.Contains(p.SourceId)
+            && sourceById.TryGetValue(p.SourceId, out var s) && !s.IsPublished && nyFoljdaGrupper.Contains(s.ShortName)))
             pref.BortvaltFlode = false;
 
         foreach (var item in items)

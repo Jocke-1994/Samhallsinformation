@@ -8,10 +8,10 @@ public class UserSourcePreference
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
 
-    // Användaren har själv bockat ur just det här flödet i en grupp hen följer
-    // (t.ex. Polisen Nyheter men inte resten av Polisen). Då slår
-    // SyskonBackfill inte på det igen. Nollställs när flödet slås på igen,
-    // eller när hela gruppen följs på nytt.
+    // Användaren (eller admin) har stängt av den här källan. Då slår
+    // SyskonBackfill inte på den igen, t.ex. när hen bockat ur Polisen Nyheter men
+    // följer resten av Polisen. Tas bort när källan slås på, och för gruppens
+    // opublicerade flöden när hela gruppen följs på nytt.
     public bool BortvaltFlode { get; set; }
 
     public User User { get; set; } = null!;
