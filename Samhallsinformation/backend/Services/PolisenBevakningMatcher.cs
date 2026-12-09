@@ -10,6 +10,14 @@ using Samhallsinformation.Models;
 // regler som avgör vad som visas i Mitt flöde.
 public static class PolisenBevakningMatcher
 {
+    /// <summary>
+    /// Bevakningarna (typ + område) gäller bara Polisens händelseflöde. Övriga
+    /// Polisen-flöden (Efterlysningar, Nyheter) delar kortnamnet men har varken
+    /// händelsetyp eller ort, och då skulle matchern släppa igenom dem för alla
+    /// bevakningar. Avgör därför på källans id, aldrig på kortnamnet.
+    /// </summary>
+    public const int HandelserSourceId = 1;
+
     public static readonly string[] Kategorier =
     [
         "Trafikbrott", "Trafikolycka", "Trafikkontroll", "Trafikhinder",

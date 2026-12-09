@@ -96,6 +96,33 @@ public class GenericRssIngestorTests
         Assert.Equal(MetadataFallbacks.DefaultSeverity, evt.Severity);
     }
 
+    // Utdrag ur Polisens nationella nyheter (SeededSources.PolisenNyheterUrl, hämtat 2026-12-08),
+    // med BOM först precis som det riktiga flödet.
+    private const string PolisenNyheterRss =
+        "﻿<?xml version=\"1.0\" encoding=\"utf-8\"?><rss version=\"2.0\"><channel><title>Nyheter RSS - Nationella</title>"
+        + "<item><guid isPermaLink=\"false\">https://polisen.se/aktuellt/nyheter/nationell/2026/december/starkt-samverkan-for-en-trygg-och-saker-fotboll/</guid>"
+        + "<title>Stärkt samverkan för en trygg och säker fotboll</title>"
+        + "<description>Polismyndigheten deltar tillsammans representanter för svensk fotboll i ett projekt som syftar till att stärka samverkan mellan polisen och fotbollen.</description>"
+        + "<pubDate>Mon, 07 Dec 2026 10:01:00 +0100</pubDate>"
+        + "<link>https://polisen.se/aktuellt/nyheter/nationell/2026/december/starkt-samverkan-for-en-trygg-och-saker-fotboll/</link></item>"
+        + "</channel></rss>";
+
+    [Fact]
+    public async Task FetchEvents_PolisenNyheter_ParsesBomFeedAsNationalWithSourceText()
+    {
+        var ingestor = new GenericRssIngestor(
+            new HttpClient(new FakeHandler(PolisenNyheterRss, "application/rss+xml")),
+            NewSource(url: Samhallsinformation.Application.Sources.SeededSources.PolisenNyheterUrl));
+
+        var evt = Assert.Single(await ingestor.FetchEventsAsync());
+
+        Assert.Equal("Stärkt samverkan för en trygg och säker fotboll", evt.Title);
+        Assert.StartsWith("Polismyndigheten deltar", evt.Content); // källans text oförändrad
+        Assert.Equal(new DateTime(2026, 12, 7, 9, 1, 0, DateTimeKind.Utc), evt.PublishedAt);
+        Assert.True(evt.IsNational); // ingen ort i flödet -> hela landet
+        Assert.Equal(MetadataFallbacks.DefaultSeverity, evt.Severity);
+    }
+
     [Fact]
     public async Task FetchEvents_EmptySourceUrl_ReturnsEmptyListWithoutCallingHttp()
     {

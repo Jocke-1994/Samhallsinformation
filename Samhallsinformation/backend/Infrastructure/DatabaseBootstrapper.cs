@@ -1332,6 +1332,29 @@ public static class DatabaseBootstrapper
                 await db.SaveChangesAsync();
             }
 
+            // Seed Polisen Nyheter (skiva 6) — Polisens nationella nyheter, t.ex. nya
+            // arbetssätt och kampanjer. Grund för förslag till Just nu (skiva 7). Samma
+            // ShortName som övriga Polisen-flöden: delar ämne och menyrad, och följs som
+            // en grupp (backfillen nedan slår på den för alla som följer Polisen, så de
+            // får även push för nyheterna). Bevakningarna (typ + område) gäller däremot
+            // bara händelseflödet, se PolisenBevakningMatcher.HandelserSourceId.
+            // IsPublished=false tills admin sett flödet i Sandlådan och publicerat.
+            if (!db.Sources.Any(s => s.Url == SeededSources.PolisenNyheterUrl))
+            {
+                db.Sources.Add(new Source
+                {
+                    Name = "Polisen Nyheter",
+                    ShortName = "Polisen",
+                    BaseUrl = "https://polisen.se",
+                    Url = SeededSources.PolisenNyheterUrl,
+                    Category = "Nationell",
+                    Type = SourceType.RSS,
+                    IsActive = true,
+                    IsPublished = false,
+                });
+                await db.SaveChangesAsync();
+            }
+
             // V4-6: backfill — källor som delar ShortName (multi-feed-mönstret, t.ex.
             // Polisen + Polisen Efterlysningar, SMHI + SMHI Nyheter) visas nu som EN rad
             // i Aktiva/Alla källor, och UserSourcesController expanderar framtida

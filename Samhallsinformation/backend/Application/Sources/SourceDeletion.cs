@@ -7,7 +7,7 @@ using Samhallsinformation.Models;
 
 /// <summary>
 /// Källor som <c>Program.cs</c> seedar/återskapar vid varje start. En raderad sådan källa dyker upp igen
-/// (dedikerade ingestorer med hårdkodade Id:n 1/4/5/10, samt de två seedade RSS-komplementen identifierade via URL),
+/// (dedikerade ingestorer med hårdkodade Id:n 1/4/5/10, samt de seedade RSS-komplementen identifierade via URL),
 /// så radering är aldrig varaktig — de ska inaktiveras (IsActive=false), inte raderas.
 /// </summary>
 public static class SeededSources
@@ -15,11 +15,15 @@ public static class SeededSources
     // Delas med Program.cs så att seed-villkoret och raderingsspärren aldrig glider isär.
     public const string SmhiNyheterUrl = "https://www.smhi.se/rss/nyheter-fran-smhi";
     public const string PolisenEfterlysningarUrl = "https://polisen.se/aktuellt/rss/hela-landet/hjalp-polisen-rss/";
+    // Polisens nationella nyheter (skiva 6). Inte "nyheter-hela-landet": den har alla lokala
+    // nyheter, och RSS-insamlingen läser inte ut någon ort, så de skulle visas som "Hela landet".
+    public const string PolisenNyheterUrl = "https://polisen.se/aktuellt/rss/hela-landet/nyheter-rss---nationella/";
 
     public static bool IsSeeded(Source source, IEnumerable<IIngestor> dedicatedIngestors) =>
         dedicatedIngestors.Any(i => i.Source.Id == source.Id)
         || source.Url == SmhiNyheterUrl
-        || source.Url == PolisenEfterlysningarUrl;
+        || source.Url == PolisenEfterlysningarUrl
+        || source.Url == PolisenNyheterUrl;
 }
 
 /// <summary>Vad en radering tog bort — används i aktivitetsloggen.</summary>

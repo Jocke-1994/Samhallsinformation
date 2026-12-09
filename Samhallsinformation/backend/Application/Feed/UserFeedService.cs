@@ -31,7 +31,6 @@ using Samhallsinformation.Services;
 // (3) sida N skannar om från början (kostnad ~ N * pageSize / träffandel).
 public class UserFeedService : IUserFeedService
 {
-    public const string PolisenShortName = "Polisen";
     public const int PolisenFonsterDagar = 30;
     public const int BatchStorlek = 200;
 
@@ -50,14 +49,17 @@ public class UserFeedService : IUserFeedService
 
         var kallor = await _db.UserSourcePreferences
             .Where(p => p.UserId == userId && p.IsActive && p.Source.IsPublished)
-            .Select(p => new { p.SourceId, p.Source.ShortName })
+            .Select(p => p.SourceId)
             .ToListAsync(ct);
 
         if (kallor.Count == 0)
             return new FeedPage(0, page, pageSize, [], false, true);
 
-        var polisenIds = kallor.Where(k => k.ShortName == PolisenShortName).Select(k => k.SourceId).ToList();
-        var andraIds = kallor.Where(k => k.ShortName != PolisenShortName).Select(k => k.SourceId).ToList();
+        // Bara Polisens händelseflöde filtreras på bevakningarna (se
+        // PolisenBevakningMatcher.HandelserSourceId); Efterlysningar och Nyheter
+        // visas som vilken källa som helst.
+        var polisenIds = kallor.Where(id => id == PolisenBevakningMatcher.HandelserSourceId).ToList();
+        var andraIds = kallor.Where(id => id != PolisenBevakningMatcher.HandelserSourceId).ToList();
 
         var bevakningar = polisenIds.Count == 0
             ? new List<PolisenBevakning>()
@@ -66,8 +68,7 @@ public class UserFeedService : IUserFeedService
         if (bevakningar.Count == 0)
         {
             // Ingen matchning i minnet behövs: ren SQL, exakt total.
-            var allaIds = kallor.Select(k => k.SourceId).ToList();
-            return await SidaFranSqlAsync(_db.Events.Where(e => allaIds.Contains(e.SourceId)), page, pageSize, ct);
+            return await SidaFranSqlAsync(_db.Events.Where(e => kallor.Contains(e.SourceId)), page, pageSize, ct);
         }
 
         return await SkannaMedBevakningarAsync(andraIds, polisenIds, bevakningar, page, pageSize, ct);

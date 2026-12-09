@@ -382,7 +382,8 @@ public class AdminUserDetailsController : ControllerBase
         if (pref == null || !pref.IsActive)
             return Ok(new { visasIMittFlode = false, anledning = $"Prenumererar inte på {sourceName}." });
 
-        if (sourceName != "Polisen")
+        // Bara händelseflödet filtreras på bevakningar, inte övriga Polisen-flöden.
+        if (ev.SourceId != PolisenBevakningMatcher.HandelserSourceId)
             return Ok(new { visasIMittFlode = true, anledning = $"Prenumererar på {sourceName} — inget ytterligare filter för den källan." });
 
         var bevakningar = await _db.PolisenBevakningar.Where(b => b.UserId == id).ToListAsync();
