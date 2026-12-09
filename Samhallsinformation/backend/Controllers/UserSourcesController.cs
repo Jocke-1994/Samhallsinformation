@@ -57,12 +57,19 @@ public class UserSourcesController : ControllerBase
         // Aktiva/Alla källor (frontend grupperar på ShortName) — en ändring på
         // bara den ena skulle osynkronisera gruppen från det användaren faktiskt
         // ser. Expandera varje begärd ändring till hela ShortName-gruppen:
-        // avaktivering gäller alltid alla syskon, aktivering bara publicerade
-        // syskon (en opublicerad syskonkälla ska aldrig kunna blockera att
-        // huvudkällan går att aktivera — se publiceringsvalideringen nedan).
+        // avaktivering gäller alla syskon användaren har en rad för, aktivering
+        // bara publicerade syskon. En opublicerad syskonkälla ska aldrig kunna
+        // blockera att huvudkällan går att följa eller sluta följa (se
+        // publiceringsvalideringen nedan): den nekar en ny rad för en
+        // opublicerad källa, så ett syskon utan rad hoppas över.
         var siblingsByShortName = allSources
             .GroupBy(s => s.ShortName)
             .ToDictionary(g => g.Key, g => g.Select(s => s.Id).ToList());
+
+        var existing = await _db.UserSourcePreferences
+            .Where(p => p.UserId == userId)
+            .ToListAsync();
+        var harRad = existing.Select(p => p.SourceId).ToHashSet();
 
         var expanded = items.ToDictionary(i => i.SourceId);
         foreach (var item in items)
@@ -71,15 +78,17 @@ public class UserSourcesController : ControllerBase
             foreach (var siblingId in siblingsByShortName.GetValueOrDefault(src.ShortName, []))
             {
                 if (siblingId == item.SourceId || expanded.ContainsKey(siblingId)) continue;
-                if (item.IsActive && !sourceById[siblingId].IsPublished) continue;
+                if (!sourceById[siblingId].IsPublished && (item.IsActive || !harRad.Contains(siblingId))) continue;
                 expanded[siblingId] = item with { SourceId = siblingId };
             }
         }
-        items = expanded.Values.ToList();
-
-        var existing = await _db.UserSourcePreferences
-            .Where(p => p.UserId == userId)
-            .ToListAsync();
+        // Samma sak när klienten själv skickar med en opublicerad källa utan rad
+        // som bortval (t.ex. sidan laddades innan admin avpublicerade den): det
+        // finns inget att stänga av, så den hoppas över i stället för att neka allt.
+        items = expanded.Values
+            .Where(i => i.IsActive || harRad.Contains(i.SourceId)
+                || !sourceById.TryGetValue(i.SourceId, out var s) || s.IsPublished)
+            .ToList();
 
         // Validera mot Sources innan något skrivs (atomärt: ett ogiltigt id avvisar hela anropet).
         // Publiceringsregeln är densamma som i SourcesController/EventsController: Source.IsPublished.
