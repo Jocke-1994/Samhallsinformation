@@ -1,4 +1,4 @@
-﻿namespace Samhallsinformation.Controllers;
+namespace Samhallsinformation.Controllers;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

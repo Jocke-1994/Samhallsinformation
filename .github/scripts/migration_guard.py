@@ -1,4 +1,4 @@
-﻿"""Migrationsspärren, del 2.
+"""Migrationsspärren, del 2.
 
 Del 1 är backend.Tests/MigrationDataSafetyTests.cs. Den låter EF bygga varje
 migration och stoppar allt som kan radera, döpa om eller skriva över befintlig
