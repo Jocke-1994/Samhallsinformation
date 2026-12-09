@@ -152,6 +152,36 @@ public class ValjFlodenTests
     }
 
     [Fact]
+    public async Task SattFlode_KallaUtanSyskon_KanSlasPa()
+    {
+        using var db = TestDb.Create();
+        var anna = await NewUser(db);
+        var kris = await NewSource(db, "Krisinformation", shortName: "Krisinformation");
+
+        Assert.IsType<OkResult>(await NewController(db, anna.Id).SattFlode(kris.Id, new FlodeRequest(true)));
+        Assert.True((await Prefs(db, anna.Id))[kris.Id].IsActive);
+    }
+
+    [Fact]
+    public async Task SetUserSourceActive_AdminSlarPaFlodeIGruppAnvandarenInteFoljer_DrarInteInHelaGruppen()
+    {
+        // Granskningsfynd runda 4.
+        using var db = TestDb.Create();
+        var anna = await NewUser(db);
+        var h = await NewSource(db, "Polisen");
+        var e = await NewSource(db, "Polisen Efterlysningar");
+        var n = await NewSource(db, "Polisen Nyheter");
+
+        await new AdminUserDetailsController(db).SetUserSourceActive(anna.Id, n.Id, new SetSourceActiveRequest(true));
+        await SyskonBackfill.KorAsync(db);
+
+        var prefs = await Prefs(db, anna.Id);
+        Assert.True(prefs[n.Id].IsActive);
+        Assert.False(prefs[h.Id].IsActive);
+        Assert.False(prefs[e.Id].IsActive);
+    }
+
+    [Fact]
     public async Task SattFlode_OkandKalla_Ger404()
     {
         using var db = TestDb.Create();
@@ -179,6 +209,44 @@ public class ValjFlodenTests
         Assert.True(prefs[n.Id].BortvaltFlode);
         Assert.True(prefs[e.Id].IsActive);
         Assert.Equal(7, prefs[h.Id].SortOrder);
+    }
+
+    [Fact]
+    public async Task SaveSources_OmsorteringMedFlodeUtanRad_StangerInteAvGruppenEllerMarkerar()
+    {
+        // Granskningsfynd runda 4: omsorteringen skickar {Nyheter, isActive: false}
+        // för ett flöde utan rad. Det spred sig till syskonen och stängde av gruppen.
+        using var db = TestDb.Create();
+        var anna = await NewUser(db);
+        var h = await NewSource(db, "Polisen");
+        var e = await NewSource(db, "Polisen Efterlysningar");
+        await NewController(db, anna.Id).SaveSources(new() { new(h.Id, true, 3) });
+        var n = await NewSource(db, "Polisen Nyheter");
+
+        Assert.IsType<OkResult>(await NewController(db, anna.Id).SaveSources(new() { new(n.Id, false, 8) }));
+
+        var prefs = await Prefs(db, anna.Id);
+        Assert.True(prefs[h.Id].IsActive);
+        Assert.True(prefs[e.Id].IsActive);
+        Assert.False(prefs[n.Id].BortvaltFlode);
+        await SyskonBackfill.KorAsync(db);
+        Assert.True((await Prefs(db, anna.Id))[n.Id].IsActive);
+    }
+
+    [Fact]
+    public async Task SaveSources_UttryckligtPaslagAvUrbocktFlode_SlarPaDet()
+    {
+        // Granskningsfynd runda 4: bara syskon som expansionen lade till skyddas.
+        using var db = TestDb.Create();
+        var (anna, h, _, n) = await AnnaFoljerPolisen(db);
+        var controller = NewController(db, anna.Id);
+        await controller.SattFlode(n.Id, new FlodeRequest(false));
+
+        Assert.IsType<OkResult>(await controller.SaveSources(new() { new(h.Id, true, 3), new(n.Id, true, 3) }));
+
+        var pref = (await Prefs(db, anna.Id))[n.Id];
+        Assert.True(pref.IsActive);
+        Assert.False(pref.BortvaltFlode);
     }
 
     [Fact]

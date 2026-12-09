@@ -71,11 +71,16 @@ public class UserSourcesController : ControllerBase
             .Where(p => p.UserId == userId)
             .ToListAsync();
         var harRad = existing.Select(p => p.SourceId).ToHashSet();
+        var aktivNu = existing.Where(p => p.IsActive).Select(p => p.SourceId).ToHashSet();
+        var iBegaran = items.Select(i => i.SourceId).ToHashSet();
 
         var expanded = items.ToDictionary(i => i.SourceId);
         foreach (var item in items)
         {
             if (!sourceById.TryGetValue(item.SourceId, out var src)) continue;
+            // Ett "av" för en källa som redan är av (eller saknar rad, t.ex. när
+            // menyn sorteras om) är ingen ändring och sprids inte till syskonen.
+            if (!item.IsActive && !aktivNu.Contains(item.SourceId)) continue;
             foreach (var siblingId in siblingsByShortName.GetValueOrDefault(src.ShortName, []))
             {
                 if (siblingId == item.SourceId || expanded.ContainsKey(siblingId)) continue;
@@ -105,7 +110,8 @@ public class UserSourcesController : ControllerBase
             .Select(p => p.SourceId)
             .ToHashSet();
         items = items
-            .Select(i => i.IsActive && bortvaltIFoljdGrupp.Contains(i.SourceId) ? i with { IsActive = false } : i)
+            // Bara syskon som expansionen lade till: ett uttryckligt påslag i anropet gäller.
+            .Select(i => i.IsActive && bortvaltIFoljdGrupp.Contains(i.SourceId) && !iBegaran.Contains(i.SourceId) ? i with { IsActive = false } : i)
             .ToList();
         var nyFoljdaGrupper = items
             .Where(i => i.IsActive && sourceById.ContainsKey(i.SourceId))
@@ -148,17 +154,18 @@ public class UserSourcesController : ControllerBase
                     UserId = userId,
                     SourceId = item.SourceId,
                     IsActive = item.IsActive,
-                    BortvaltFlode = !item.IsActive,
                     SortOrder = item.SortOrder,
                 });
             }
             else
             {
-                // Varje avstängning användaren gör markeras, så att SyskonBackfill
-                // aldrig slår på något hen själv stängt av (inte ens efter en flytt
-                // till en annan grupp). En påslagning tar bort markeringen.
+                // När användaren stänger av en källa (på → av) markeras det, så att
+                // SyskonBackfill aldrig slår på den igen (inte ens efter en flytt till
+                // en annan grupp). En påslagning tar bort markeringen. Är den redan av,
+                // t.ex. när menyn bara sorteras om, ändras markeringen inte.
+                if (pref.IsActive && !item.IsActive) pref.BortvaltFlode = true;
+                else if (item.IsActive) pref.BortvaltFlode = false;
                 pref.IsActive = item.IsActive;
-                pref.BortvaltFlode = !item.IsActive;
                 pref.SortOrder = item.SortOrder;
             }
         }
@@ -231,7 +238,8 @@ public class UserSourcesController : ControllerBase
             // Ett flöde slås bara på i en grupp man redan följer. Att börja följa
             // en grupp görs med PUT ovan, som ger alla flöden.
             // Följer = ett aktivt publicerat flöde, samma regel som SyskonBackfill.
-            if (!gruppRader.Any(p => p.IsActive && publiceradeIGruppen.Contains(p.SourceId)))
+            // En källa utan syskon är hela sin grupp, så där är påslag = följa.
+            if (publiceradeIGruppen.Count > 0 && !gruppRader.Any(p => p.IsActive && publiceradeIGruppen.Contains(p.SourceId)))
                 return BadRequest($"Följ {source.ShortName} först.");
         }
         // Inget att stänga av, och ingen rad behövs för en opublicerad källa.

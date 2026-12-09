@@ -149,6 +149,7 @@ public class AdminUserDetailsController : ControllerBase
                 shortName = p.Source.ShortName,
                 name = p.Source.Name,
                 isActive = p.IsActive,
+                bortvaltFlode = p.BortvaltFlode,
             })
             .ToListAsync();
 
@@ -161,6 +162,42 @@ public class AdminUserDetailsController : ControllerBase
     {
         var pref = await _db.UserSourcePreferences.FirstOrDefaultAsync(p => p.UserId == id && p.SourceId == sourceId);
         var gammaltVärde = pref?.IsActive.ToString() ?? "false";
+        var varAktiv = pref?.IsActive ?? false;
+
+        // Slår admin på ett flöde i en grupp användaren inte följer ska hen inte
+        // dras in i hela gruppen vid nästa backfill: gruppens övriga publicerade
+        // flöden markeras som bortvalda (samma skydd som vid en flytt).
+        if (req.IsActive && !varAktiv)
+        {
+            var kalla = await _db.Sources.FirstOrDefaultAsync(s => s.Id == sourceId);
+            if (kalla != null)
+            {
+                var ovriga = await _db.Sources
+                    .Where(s => s.ShortName == kalla.ShortName && s.Id != sourceId && s.IsPublished)
+                    .Select(s => s.Id)
+                    .ToListAsync();
+                var gruppRader = await _db.UserSourcePreferences
+                    .Where(p => p.UserId == id && ovriga.Contains(p.SourceId))
+                    .ToListAsync();
+                if (ovriga.Count > 0 && !gruppRader.Any(p => p.IsActive))
+                {
+                    foreach (var ovrig in ovriga)
+                    {
+                        var rad = gruppRader.FirstOrDefault(p => p.SourceId == ovrig);
+                        if (rad != null) rad.BortvaltFlode = true;
+                        else _db.UserSourcePreferences.Add(new UserSourcePreference
+                        {
+                            UserId = id,
+                            SourceId = ovrig,
+                            IsActive = false,
+                            BortvaltFlode = true,
+                            SortOrder = pref?.SortOrder ?? 0,
+                        });
+                    }
+                }
+            }
+        }
+
         if (pref == null)
         {
             var nästaOrder = await _db.UserSourcePreferences.Where(p => p.UserId == id).CountAsync();
@@ -171,9 +208,11 @@ public class AdminUserDetailsController : ControllerBase
         {
             pref.IsActive = req.IsActive;
         }
-        // Samma regel som för användarens egna val: en avstängning markeras så att
-        // SyskonBackfill inte slår på flödet igen, en påslagning tar bort markeringen.
-        pref.BortvaltFlode = !req.IsActive;
+        // Samma regel som för användarens egna val: en avstängning (på → av)
+        // markeras så att SyskonBackfill inte slår på flödet igen, en påslagning
+        // tar bort markeringen.
+        if (varAktiv && !req.IsActive) pref.BortvaltFlode = true;
+        else if (req.IsActive) pref.BortvaltFlode = false;
 
         if (gammaltVärde != req.IsActive.ToString())
             _db.UserSettingAuditLogs.Add(new UserSettingAuditLog

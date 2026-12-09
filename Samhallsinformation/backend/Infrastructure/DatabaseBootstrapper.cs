@@ -1182,13 +1182,14 @@ public static class DatabaseBootstrapper
                     ");
                 }
 
-                // UserSourcePreferences.BortvaltFlode (boolean): ett flöde i en grupp som
-                // användaren själv bockat ur. SQLite-scaffoldingen skrev INTEGER, som
-                // Npgsql annars tar bokstavligt.
+                // UserSourcePreferences.BortvaltFlode (boolean): en källa som användaren
+                // stängt av. SQLite-scaffoldingen skrev INTEGER, som Npgsql annars tar
+                // bokstavligt. Rader som redan är inaktiva räknas som bortval (se migrationen).
                 if (pendingMigrations.Contains("20261209175039_AddBortvaltFlode"))
                 {
                     await db.Database.ExecuteSqlRawAsync(@"
                         ALTER TABLE ""UserSourcePreferences"" ADD COLUMN IF NOT EXISTS ""BortvaltFlode"" boolean NOT NULL DEFAULT false;
+                        UPDATE ""UserSourcePreferences"" SET ""BortvaltFlode"" = true WHERE ""IsActive"" = false;
 
                         INSERT INTO ""__EFMigrationsHistory"" (""MigrationId"", ""ProductVersion"")
                         VALUES ('20261209175039_AddBortvaltFlode', '10.0.16')
@@ -1372,6 +1373,17 @@ public static class DatabaseBootstrapper
             // V4-6: den som följer en grupp (samma ShortName, t.ex. Polisen +
             // Polisen Efterlysningar) får gruppens övriga publicerade flöden, utom
             // flöden hen själv bockat ur. Se SyskonBackfill.
+            // Rätta KEMI ShortName: sattes till "KEMI" vid aktivering via admin.
+            // Före backfillen, och med samma skydd som en flytt i admin, så att
+            // följarna inte dras in i en annan grupp.
+            var kemiSource = await db.Sources.FirstOrDefaultAsync(s => s.ShortName == "KEMI");
+            if (kemiSource != null)
+            {
+                await SyskonBackfill.ForberedFlyttAsync(db, kemiSource.Id, "Kemikalieinspektionen");
+                kemiSource.ShortName = "Kemikalieinspektionen";
+                await db.SaveChangesAsync();
+            }
+
             await SyskonBackfill.KorAsync(db);
 
             // Rätta felaktiga RSS-URL:er (gamla URL:er pekade på HTML-sidor)
@@ -1390,14 +1402,6 @@ public static class DatabaseBootstrapper
             if (lkvSource != null)
             {
                 lkvSource.Url = "https://www.lakemedelsverket.se/api/newslist/newsrss?query=&pageTypeId=&from=&to=";
-                await db.SaveChangesAsync();
-            }
-
-            // Rätta KEMI ShortName: sattes till "KEMI" vid aktivering via admin
-            var kemiSource = await db.Sources.FirstOrDefaultAsync(s => s.ShortName == "KEMI");
-            if (kemiSource != null)
-            {
-                kemiSource.ShortName = "Kemikalieinspektionen";
                 await db.SaveChangesAsync();
             }
 

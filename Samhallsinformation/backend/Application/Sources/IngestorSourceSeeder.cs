@@ -43,6 +43,10 @@ public static class IngestorSourceSeeder
             }
 
             existing.Name = source.Name;
+            // Ett nytt kortnamn kan flytta källan till en annan grupp. Samma skydd
+            // som en flytt i admin: följarna dras inte in i hela den nya gruppen.
+            if (existing.ShortName != source.ShortName)
+                await SyskonBackfill.ForberedFlyttAsync(db, existing.Id, source.ShortName);
             existing.ShortName = source.ShortName;
             existing.BaseUrl = source.BaseUrl;
             existing.Type = source.Type;

@@ -43,6 +43,8 @@ public class MigrationDataSafetyTests
             "kolumner. Körd i drift 2026-08-03.",
         ["AddPolisenBevakningar"] = "Tar bort UserPolisenFilters, som ersattes av bevakningar. " +
             "Körd i drift 2026-08-19.",
+        ["AddBortvaltFlode"] = "UPDATE som sätter den NYA kolumnen BortvaltFlode = true på rader som " +
+            "redan är inaktiva. Ingen befintlig kolumn skrivs över, och IsActive rörs inte.",
     };
 
     /// <summary>
