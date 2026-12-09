@@ -279,6 +279,89 @@ class GranskaSqlfil(unittest.TestCase):
         self.assertIn("SQL med {hål}", vad(sqlfil(kod)))
 
 
+# En ny källa som seedas, som i PR:en för Polisens nyheter.
+SEED = '''            // Seed Polisen Nyheter. Samma ShortName som övriga Polisen-flöden.
+            // IsPublished=false tills admin publicerat.
+            if (!db.Sources.Any(s => s.Url == SeededSources.PolisenNyheterUrl))
+            {
+                db.Sources.Add(new Source
+                {
+                    Name = "Polisen Nyheter",
+                    ShortName = "Polisen",
+                    BaseUrl = "https://polisen.se",
+                    Url = SeededSources.PolisenNyheterUrl,
+                    Category = "Nationell",
+                    Type = SourceType.RSS,
+                    IsActive = true,
+                    IsPublished = false,
+                    Prioritet = 2,
+                });
+                await db.SaveChangesAsync();
+            }
+'''
+
+
+class Seedblock(unittest.TestCase):
+    def test_ny_kalla_ar_ok(self):
+        self.assertEqual(sqlfil(SEED), [])
+
+    def test_klammer_pa_samma_rad_och_utan_komma_ar_ok(self):
+        kod = "\n".join([
+            'if (!db.Faqs.Any(f => f.Fraga == "Vad?")) {',
+            '    db.Faqs.Add(new Faq() { Fraga = "Vad?", Svar = "Det." });',
+            "    await db.SaveChangesAsync();",
+            "}",
+        ])
+        self.assertEqual(sqlfil(kod), [])
+
+    def test_ny_kalla_mellan_befintliga_rader_ar_ok(self):
+        kod = "await db.SaveChangesAsync();\n\n" + SEED + "\nvar x = 1;\n"
+        forsta = 3
+        self.assertEqual(sqlfil(kod, tillagda=set(range(forsta, forsta + SEED.count("\n")))), [])
+
+    def test_anrop_som_varde_stoppas(self):
+        for varde in ("Hamta()", '$"{Hamta()}"', "db.Sources.First().Url", "x"):
+            with self.subTest(varde=varde):
+                kod = SEED.replace('Category = "Nationell"', f"Category = {varde}")
+                self.assertIn("ny kod i fil som kör SQL", vad(sqlfil(kod)))
+
+    def test_anrop_i_villkoret_stoppas(self):
+        kod = SEED.replace("s.Url == SeededSources.PolisenNyheterUrl", "Radera()")
+        self.assertIn("ny kod i fil som kör SQL", vad(sqlfil(kod)))
+
+    def test_annan_tabell_i_add_stoppas(self):
+        kod = SEED.replace("db.Sources.Add(", "db.Users.Add(")
+        self.assertIn("ny kod i fil som kör SQL", vad(sqlfil(kod)))
+
+    def test_extra_sats_i_blocket_stoppas(self):
+        for extra in ("db.Sources.RemoveRange(db.Sources);", "await db.Sources.ExecuteDeleteAsync();",
+                      'await db.Database.ExecuteSqlRawAsync("DELETE FROM t");'):
+            with self.subTest(extra=extra):
+                kod = SEED.replace("                await db.SaveChangesAsync();",
+                                   f"                {extra}\n                await db.SaveChangesAsync();")
+                self.assertNotEqual(sqlfil(kod), [])
+
+    def test_utan_villkor_stoppas(self):
+        # Utan "finns den redan?" läggs raden till vid varje start.
+        rader = SEED.split("\n")
+        kod = "\n".join(rader[:2] + rader[4:-2])
+        self.assertIn("ny kod i fil som kör SQL", vad(sqlfil(kod)))
+
+    def test_delvis_nytt_block_stoppas(self):
+        # Bara blockets inre är nytt: villkoret och klamrarna fanns redan.
+        rader = SEED.count("\n")
+        self.assertIn("ny kod i fil som kör SQL", vad(sqlfil(SEED, tillagda=set(range(5, rader - 1)))))
+
+    def test_mellan_befintligt_if_och_klammer_stoppas(self):
+        kod = 'if (pendingMigrations.Contains("20250101000000_A"))\n' + SEED + '{\n    Kor("ALTER TABLE t DROP a");\n}\n'
+        tillagda = set(range(2, 2 + SEED.count("\n")))
+        self.assertIn("nya rader ändrar blockstrukturen", vad(sqlfil(kod, tillagda=tillagda)))
+
+    def test_sql_strang_utanfor_blocket_granskas_fortfarande(self):
+        kod = SEED + 'await db.Database.ExecuteSqlRawAsync("DELETE FROM t");\n'
+        self.assertIn("SQL som inte bara lägger till", vad(sqlfil(kod)))
+
+
 def diff(filer, ny=lambda _: "", gammal=lambda _: "", andringar=lambda _: (set(), [])):
     return granska_diff(filer, ny, gammal, andringar)
 

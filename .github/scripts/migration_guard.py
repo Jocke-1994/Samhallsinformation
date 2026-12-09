@@ -25,7 +25,8 @@ tills en människa har satt etiketten `migration-ok`:
    enkla SELECT och COMMENT ON. Borttagna rader stoppas alltid, eftersom en
    borttagen WHERE eller if kan göra kvarvarande SQL farlig. Nya rader måste
    också vara hela block, så att befintlig SQL inte hamnar under ett annat
-   villkor.
+   villkor. Undantag: nya seedblock som bara lägger till en rad med fasta
+   värden om den inte redan finns (se SEEDBLOCK), till exempel en ny källa.
 
 I CI körs spärren i den version som ligger på main (migrationssparr.yml).
 
@@ -100,6 +101,34 @@ TILLATEN_KOD = [
     re.compile(r'^\s*await\s+db\.Database\.ExecuteSqlRawAsync\(\s*(@?"|@?""\s*\)\s*;)\s*(//.*)?$'),
     re.compile(r'^\s*"\s*\)\s*;\s*(//.*)?$'),
 ]
+
+# Seedblock: lägger till en ny rad i en tabell om den inte redan finns, som när
+# en ny källa seedas:
+#
+#     if (!db.Sources.Any(s => s.Url == SeededSources.X))
+#     {
+#         db.Sources.Add(new Source
+#         {
+#             Name = "…",
+#             IsPublished = false,
+#         });
+#         await db.SaveChangesAsync();
+#     }
+#
+# Blocket lägger bara till. Värdena måste vara fasta (text utan {hål}, tal,
+# true/false, null eller Namn.Namn), så att inget anrop i blocket kan göra något
+# annat. Samma tabell i Any och Add. Strängarna i blocket blir kolumnvärden och
+# aldrig SQL, så de granskas inte som SQL.
+VARDE = r'(?:@?""|true|false|null|-?\d+(?:\.\d+)?[mMdDfFlLuU]?|[A-Z]\w*(?:\.[A-Z]\w*)+)'
+SEEDBLOCK = re.compile(
+    r"(?m)^[ \t]*"
+    rf"if\s*\(\s*!\s*db\.(?P<tabell>\w+)\.Any\(\s*(?P<v>\w+)\s*=>\s*(?P=v)\.\w+\s*==\s*{VARDE}\s*\)\s*\)\s*\{{"
+    r"\s*db\.(?P=tabell)\.Add\(\s*new\s+\w+(?:\s*\(\s*\))?\s*\{"
+    rf"(?:\s*\w+\s*=\s*{VARDE}\s*,)*(?:\s*\w+\s*=\s*{VARDE})?"
+    r"\s*\}\s*\)\s*;"
+    r"\s*await\s+db\.SaveChangesAsync\(\s*\)\s*;"
+    r"\s*\}[ \t]*$"
+)
 
 MIGRATIONS_ID = re.compile(r"^\d{14}_\w+$")
 
@@ -470,6 +499,26 @@ def ar_nytt_villkor(kodrader: list[str], tillagda: set[int], klammerrad: int) ->
     return q in tillagda and monster.fullmatch(villkor) is not None
 
 
+def seedrader(kodrader: list[str], tillagda: set[int]) -> set[int]:
+    """Raderna i nya, hela seedblock (se SEEDBLOCK). Varje block måste bestå
+    av bara nya rader; kommentarer och tomrader inuti är tillåtna."""
+    ut: set[int] = set()
+    rader = sorted(r for r in tillagda if r <= len(kodrader))
+    grupper: list[list[int]] = []
+    for r in rader:
+        if grupper and grupper[-1][-1] == r - 1:
+            grupper[-1].append(r)
+        else:
+            grupper.append([r])
+    for g in grupper:
+        text = "\n".join(kod_utan_kommentar(kodrader[r - 1]) for r in g)
+        for m in SEEDBLOCK.finditer(text):
+            forsta = text.count("\n", 0, m.start())
+            sista = text.count("\n", 0, m.end())
+            ut.update(g[forsta:sista + 1])
+    return ut
+
+
 def kod_utan_kommentar(rad: str) -> str:
     rad = re.sub(r"'(\\.|[^'\\])'", "''", rad)  # teckenlitteraler som '{'
     return rad.split("//", 1)[0]
@@ -560,7 +609,10 @@ def granska_sqlfil(fil: str, ny_kallkod: str, tillagda: set[int], borttagna: lis
         # bara vid \n, så sådana tecken skulle kunna gömma kod i en kommentar.
         if rad - 1 < len(kallrader) and re.search(r"\r(?!$)|[  \u0085]", kallrader[rad - 1]):
             fynd.append(Fynd(fil, rad, "ovanligt radslut", "kan gömma kod för spärren"))
+    seed = seedrader(kodrader, tillagda)
     for rad in sorted(tillagda):
+        if rad in seed:
+            continue
         if rad - 1 < len(kodrader) and not any(p.match(kodrader[rad - 1]) for p in TILLATEN_KOD):
             fynd.append(Fynd(fil, rad, "ny kod i fil som kör SQL",
                              "följer inte mönstret för startblock: " + kodrader[rad - 1].strip()[:60]))
@@ -576,6 +628,8 @@ def granska_sqlfil(fil: str, ny_kallkod: str, tillagda: set[int], borttagna: lis
         forsta, sista = radnummer(ny_kallkod, s.start), radnummer(ny_kallkod, s.slut)
         if not any(forsta <= r <= sista for r in tillagda) or MIGRATIONS_ID.match(s.text):
             continue
+        if all(r in seed for r in range(forsta, sista + 1)):
+            continue  # kolumnvärde i ett seedblock, inte SQL
         if s.har_hal:
             fynd.append(Fynd(fil, forsta, "SQL med {hål}",
                              "SQL som byggs med interpolering kan inte granskas automatiskt"))
