@@ -82,7 +82,13 @@ public class UserSourcesController : ControllerBase
                 expanded[siblingId] = item with { SourceId = siblingId };
             }
         }
-        items = expanded.Values.ToList();
+        // Samma sak när klienten själv skickar med en opublicerad källa utan rad
+        // som bortval (t.ex. sidan laddades innan admin avpublicerade den): det
+        // finns inget att stänga av, så den hoppas över i stället för att neka allt.
+        items = expanded.Values
+            .Where(i => i.IsActive || harRad.Contains(i.SourceId)
+                || !sourceById.TryGetValue(i.SourceId, out var s) || s.IsPublished)
+            .ToList();
 
         // Validera mot Sources innan något skrivs (atomärt: ett ogiltigt id avvisar hela anropet).
         // Publiceringsregeln är densamma som i SourcesController/EventsController: Source.IsPublished.
