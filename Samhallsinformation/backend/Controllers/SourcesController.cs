@@ -42,7 +42,8 @@ public class SourcesController : ControllerBase
         var amnen = Amnen.PerKortnamn(alla);
         return Ok(alla
             .Where(s => s.IsPublished)
-            .Select(s => new PublicSourceDto(s.Id, s.Name, s.ShortName, s.IsActive, amnen[s.ShortName])));
+            .Select(s => new PublicSourceDto(s.Id, s.Name, s.ShortName, s.IsActive, amnen[s.ShortName],
+                Floden.Namn(s), s.FlodeExempel)));
     }
 
     // De fasta ämnena i menyns ordning. Listan finns bara här; frontend hämtar
@@ -84,6 +85,10 @@ public class SourcesController : ControllerBase
             // Valt ämne (null = inget valt) och det som faktiskt visas.
             s.Amne,
             EffektivtAmne = gruppAmnen[s.ShortName],
+            // Sparat flödesnamn (null = härlett) och det som visas.
+            s.FlodeNamn,
+            EffektivtFlodeNamn = Floden.Namn(s),
+            s.FlodeExempel,
             s.Type,
             s.IsActive,
             s.IsPublished,
@@ -141,6 +146,10 @@ public class SourcesController : ControllerBase
         var source = await _db.Sources.FindAsync(id);
         if (source == null) return NotFound();
         if (!ArGiltigtAmne(req.Amne)) return BadRequest(OgiltigtAmne);
+        if (req.FlodeNamn?.Trim().Length > Floden.MaxNamn)
+            return BadRequest($"Flödesnamnet får vara högst {Floden.MaxNamn} tecken.");
+        if (req.FlodeExempel?.Trim().Length > Floden.MaxExempel)
+            return BadRequest($"Exempeltexten får vara högst {Floden.MaxExempel} tecken.");
 
         // Ämnet som visas innan något ändras: förvalet beror på kortnamnet,
         // som kan bytas i samma anrop.
@@ -185,6 +194,16 @@ public class SourcesController : ControllerBase
                 ändringar.Add($"Ämne: {amneFore} → {req.Amne}"
                     + (andrade.Count > 0
                         ? $" (även {string.Join(", ", andrade)}, som visade {syskonVisadeFore})" : ""));
+        }
+        if (req.FlodeNamn != null)
+        {
+            var nytt = string.IsNullOrWhiteSpace(req.FlodeNamn) ? null : req.FlodeNamn.Trim();
+            if (nytt != source.FlodeNamn) { ändringar.Add($"Flödesnamn: {Floden.Namn(source)} → {nytt ?? "(härlett)"}"); source.FlodeNamn = nytt; }
+        }
+        if (req.FlodeExempel != null)
+        {
+            var nytt = string.IsNullOrWhiteSpace(req.FlodeExempel) ? null : req.FlodeExempel.Trim();
+            if (nytt != source.FlodeExempel) { ändringar.Add($"Exempeltext: {source.FlodeExempel ?? "(ingen)"} → {nytt ?? "(ingen)"}"); source.FlodeExempel = nytt; }
         }
         if (req.IsActive.HasValue && req.IsActive.Value != source.IsActive) { ändringar.Add($"Aktiv: {source.IsActive} → {req.IsActive.Value}"); source.IsActive = req.IsActive.Value; }
         if (req.IsPublished.HasValue && req.IsPublished.Value != source.IsPublished) { ändringar.Add($"Publicerad: {source.IsPublished} → {req.IsPublished.Value}"); source.IsPublished = req.IsPublished.Value; publicerades = req.IsPublished.Value; }
@@ -249,6 +268,8 @@ public class SourcesController : ControllerBase
                 IsActive = s.IsActive,
                 IsPublished = s.IsPublished,
                 Amne = s.Amne,
+                FlodeNamn = s.FlodeNamn,
+                FlodeExempel = s.FlodeExempel,
             })
             .ToListAsync();
 
@@ -355,7 +376,9 @@ public class SourcesController : ControllerBase
 
 // IsActive behålls: Sidebar och useUnreadSourceIds filtrerar på s.isActive.
 // Amne är alltid ifyllt i svaret (Amnen.Effektivt: valt ämne, förval eller standard).
-public record PublicSourceDto(int Id, string Name, string ShortName, bool IsActive, string Amne);
+// FlodeNamn är alltid ifyllt (Floden.Namn); FlodeExempel är null tills admin skrivit en.
+public record PublicSourceDto(int Id, string Name, string ShortName, bool IsActive, string Amne,
+    string FlodeNamn, string? FlodeExempel);
 
 public record CreateSourceRequest(
     string Name,
@@ -374,5 +397,8 @@ public record UpdateSourceRequest(
     string? Category,
     bool? IsActive,
     bool? IsPublished,
-    string? Amne = null
+    string? Amne = null,
+    // Null = oförändrat, tom sträng = tillbaka till härlett namn / ingen exempeltext.
+    string? FlodeNamn = null,
+    string? FlodeExempel = null
 );

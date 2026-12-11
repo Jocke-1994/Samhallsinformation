@@ -11,11 +11,35 @@ public class Source
     // Ett av de fasta ämnena i Amnen.Alla (menyn och flödet grupperar på det).
     // Null = inte valt i Källhantering; då gäller Amnen.Effektivt.
     public string? Amne { get; set; }
+    // Flödets namn och exempeltext när en grupp (samma kortnamn) visas uppdelad i
+    // flöden, t.ex. "Händelser" med "Inbrott, Stockholm". Fasta texter som admin
+    // skriver i Källhantering (beslut 2026-12-09). Null = härleds, se Floden.
+    public string? FlodeNamn { get; set; }
+    public string? FlodeExempel { get; set; }
     public SourceType Type { get; set; }
     public bool IsActive { get; set; }
     public bool IsPublished { get; set; }
     public DateTime? LastFetchedAt { get; set; }
     public string? LastFetchError { get; set; }
+}
+
+// Flödesnamnet som visas när en grupp delas upp i flöden. Ett namn valt i
+// Källhantering vinner. Annars resten av namnet efter kortnamnet ("Polisen
+// Nyheter" → "Nyheter"), och för gruppens huvudflöde (namn = kortnamn) "Händelser".
+public static class Floden
+{
+    public const int MaxNamn = 40;
+    public const int MaxExempel = 120;
+    public const string Huvudflode = "Händelser";
+
+    public static string Namn(Source s)
+    {
+        if (!string.IsNullOrWhiteSpace(s.FlodeNamn)) return s.FlodeNamn;
+        var prefix = s.ShortName + " ";
+        if (s.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && s.Name.Length > prefix.Length)
+            return s.Name[prefix.Length..];
+        return Huvudflode;
+    }
 }
 
 // De fasta ämnena som källor sorteras under (beslut 2026-12-05). Listan finns

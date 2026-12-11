@@ -784,6 +784,12 @@ namespace Samhallsinformation.Migrations
                     b.Property<string>("Category")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("FlodeExempel")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FlodeNamn")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 

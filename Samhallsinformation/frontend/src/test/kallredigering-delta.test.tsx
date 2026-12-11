@@ -35,6 +35,9 @@ const KÄLLA: AdminSource = {
   lastFetchError: null,
   amne: null,
   effektivtAmne: 'Myndighetsnyheter',
+  flodeNamn: null,
+  effektivtFlodeNamn: 'Händelser',
+  flodeExempel: null,
 }
 
 function renderaMedQuery() {
@@ -195,6 +198,9 @@ describe('beräknaKällDelta', () => {
     händelser: 0,
     amne: 'Myndighetsnyheter',
     valtAmne: 'Myndighetsnyheter',
+    flodeNamn: 'Händelser',
+    valtFlodeNamn: null,
+    flodeExempel: 'Inbrott, Stockholm',
   }
 
   it('utelämnar fält som är lika med aktuellt läge och aldrig isActive', () => {
@@ -222,6 +228,23 @@ describe('beräknaKällDelta', () => {
     const utanVal = { ...aktuell, valtAmne: null }
     expect(beräknaKällDelta(utanVal, { amne: 'Myndighetsnyheter' })).toEqual({
       amne: 'Myndighetsnyheter',
+    })
+  })
+
+  it('skickar flödesnamn och exempeltext bara när de ändrats, trimmade', () => {
+    expect(
+      beräknaKällDelta(aktuell, { valtFlodeNamn: '', flodeExempel: ' Inbrott, Stockholm ' }),
+    ).toEqual({})
+    expect(
+      beräknaKällDelta(aktuell, { valtFlodeNamn: ' Brott ', flodeExempel: 'Brand, Trollhättan' }),
+    ).toEqual({ flodeNamn: 'Brott', flodeExempel: 'Brand, Trollhättan' })
+  })
+
+  it('tömt fält skickas som tom sträng, så att servern tar bort värdet', () => {
+    const medNamn = { ...aktuell, valtFlodeNamn: 'Brott' }
+    expect(beräknaKällDelta(medNamn, { valtFlodeNamn: '', flodeExempel: '  ' })).toEqual({
+      flodeNamn: '',
+      flodeExempel: '',
     })
   })
 })

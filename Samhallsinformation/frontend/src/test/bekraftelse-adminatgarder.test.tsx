@@ -74,6 +74,9 @@ const KÄLLA: AdminSource = {
   lastFetchError: null,
   amne: null,
   effektivtAmne: 'Myndighetsnyheter',
+  flodeNamn: null,
+  effektivtFlodeNamn: 'Händelser',
+  flodeExempel: null,
 }
 
 describe('Källhantering: Ta bort källa (V2-15, E6#4)', () => {
