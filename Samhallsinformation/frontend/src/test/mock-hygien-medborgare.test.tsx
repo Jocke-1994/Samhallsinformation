@@ -45,6 +45,7 @@ const LEVANDE_FLAGGOR: FlagKey[] = [
   'meny_amnen',
   'alla_kallor',
   'flode_ihopslagning',
+  'flode_val',
   'kallor_lagg_till',
   'kallor_aktiva',
   'kallor_alla',
