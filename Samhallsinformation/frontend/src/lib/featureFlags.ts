@@ -116,7 +116,7 @@ export const FLAG_GRUPPER: FlagGrupp[] = [
         beskrivning:
           'Meddelanden från myndigheter fästa överst i flödet. Kritisk visas som ett rött fält som inte går att dölja.',
         defaultAktiv: false,
-        roadmap: 'Del av det nya flödet för 100+ källor, lanseras fredag 2026-12-11.',
+        roadmap: 'Del av det nya flödet för 100+ källor (skiva 1).',
         roadmapSedan: '2026-12-06',
       },
       {
@@ -125,7 +125,7 @@ export const FLAG_GRUPPER: FlagGrupp[] = [
         beskrivning:
           'Varje källa hör till ett ämne som visas efter källnamnet, och kantfärgen följer allvaret i stället för källan.',
         defaultAktiv: false,
-        roadmap: 'Del av det nya flödet för 100+ källor, lanseras fredag 2026-12-11.',
+        roadmap: 'Del av det nya flödet för 100+ källor (skiva 2).',
         roadmapSedan: '2026-12-06',
       },
       {
@@ -134,7 +134,7 @@ export const FLAG_GRUPPER: FlagGrupp[] = [
         beskrivning:
           'Sidomenyn visar källorna under sina ämnen (utfällbara) med sökning, och inloggade ser sina egna källor överst.',
         defaultAktiv: false,
-        roadmap: 'Del av det nya flödet för 100+ källor, lanseras fredag 2026-12-11.',
+        roadmap: 'Del av det nya flödet för 100+ källor (skiva 3).',
         roadmapSedan: '2026-12-06',
       },
       {
@@ -143,7 +143,7 @@ export const FLAG_GRUPPER: FlagGrupp[] = [
         beskrivning:
           'En sida med alla källor sorterade efter ämne, där inloggade följer källor till Mitt flöde. Menyn länkar dit.',
         defaultAktiv: false,
-        roadmap: 'Del av det nya flödet för 100+ källor, lanseras fredag 2026-12-11.',
+        roadmap: 'Del av det nya flödet för 100+ källor (skiva 4).',
         roadmapSedan: '2026-12-06',
       },
       {
