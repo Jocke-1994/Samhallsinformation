@@ -152,8 +152,11 @@ public class SourcesController : ControllerBase
         // Övriga källor i källans grupp efter ändringen, och ämnet de visade före.
         var syskon = gruppFore.Where(s => s.Id != source.Id).ToList();
         var syskonVisadeFore = amneFore;
+        var bytteKortnamn = false;
+        var publicerades = false;
         if (req.ShortName != null && req.ShortName != source.ShortName)
         {
+            bytteKortnamn = true;
             ändringar.Add($"Kortnamn: {source.ShortName} → {req.ShortName}");
             // Källorna som blir kvar behåller ämnet de visade.
             LasAmne(syskon, amneFore);
@@ -184,13 +187,45 @@ public class SourcesController : ControllerBase
                         ? $" (även {string.Join(", ", andrade)}, som visade {syskonVisadeFore})" : ""));
         }
         if (req.IsActive.HasValue && req.IsActive.Value != source.IsActive) { ändringar.Add($"Aktiv: {source.IsActive} → {req.IsActive.Value}"); source.IsActive = req.IsActive.Value; }
-        if (req.IsPublished.HasValue && req.IsPublished.Value != source.IsPublished) { ändringar.Add($"Publicerad: {source.IsPublished} → {req.IsPublished.Value}"); source.IsPublished = req.IsPublished.Value; }
+        if (req.IsPublished.HasValue && req.IsPublished.Value != source.IsPublished) { ändringar.Add($"Publicerad: {source.IsPublished} → {req.IsPublished.Value}"); source.IsPublished = req.IsPublished.Value; publicerades = req.IsPublished.Value; }
+
+        // Flyttas källan till en annan grupp markeras det i samma SaveChanges som
+        // kortnamnsbytet, så att flytten aldrig sparas utan markeringarna.
+        if (bytteKortnamn) await SyskonBackfill.ForberedFlyttAsync(_db, source.Id, source.ShortName);
 
         await _db.SaveChangesAsync();
         if (ändringar.Count > 0)
             await _aktivitetslogg.LogAsync(
                 AktörTyper.Admin, LoggTyper.Konfiguration,
                 $"Källa redigerad — {source.Name}", string.Join(", ", ändringar));
+
+        // Ett nytt flöde i en grupp (publicerat, eller flyttat dit med nytt kortnamn)
+        // slås på direkt för dem som följer gruppen, inte först vid nästa omstart.
+        // Källan är redan sparad, så ett fel här får inte se ut som att ändringen
+        // misslyckades: backfillen körs i stället vid nästa uppstart.
+        if (source.IsPublished && (bytteKortnamn || publicerades))
+        {
+            try
+            {
+                await SyskonBackfill.KorAsync(_db, source.ShortName);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _db.ChangeTracker.Clear();
+                try
+                {
+                    await _aktivitetslogg.LogAsync(
+                        AktörTyper.System, LoggTyper.Konfiguration,
+                        $"Följare fick inte {source.Name} direkt", "Det görs vid nästa uppstart.");
+                }
+                catch (Exception logFel) when (logFel is not OperationCanceledException)
+                {
+                    // Databasen svarar inte alls. Ändringen är ändå sparad, och
+                    // backfillen körs vid nästa uppstart, så svaret är fortfarande 200.
+                    _db.ChangeTracker.Clear();
+                }
+            }
+        }
         return Ok(source);
     }
 

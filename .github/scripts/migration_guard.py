@@ -87,6 +87,7 @@ STARTFILER = (
     BACKEND + "Application/Auth/EmailNormalizer.cs",
     BACKEND + "Application/Faq/FaqSeeder.cs",
     BACKEND + "Application/Sources/IngestorSourceSeeder.cs",
+    BACKEND + "Application/Sources/SyskonBackfill.cs",
 )
 
 # Kodrader som är tillåtna i nya rader i en SQL-fil. Stränginnehåll är redan
