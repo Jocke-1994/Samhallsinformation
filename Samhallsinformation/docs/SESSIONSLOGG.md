@@ -9,6 +9,26 @@ inte historik. Sessioner 1–28 arkiverades hit redan 2026-09-12, sessioner
 
 ---
 
+### Session 67 — 2026-12-09–11
+**What was done:**
+- **Migrationsspärren godtar seedblock (PR #790, mergad).** Därefter mergades **Polisen Nyheter som källa (PR #788)**, men källan är inte publicerad.
+- **Hotfix (PR #791, mergad):** att sluta följa Polisen gav 400 när gruppen hade ett opublicerat syskon. Det var en live-bugg.
+- **Beslut:** inga fasta lanseringsdatum, och fredagslanseringen 2026-12-11 är struken. Följare av Polisen får Nyheter automatiskt och kan bocka ur. Följ igen = alla flöden påbockade. Exempeltexterna är fasta och skrivs av admin. Allt står i Obsidian `1. Översikt/Rapporter/SI/Scenarier.md`.
+- **PR A, bocka ur ett enskilt flöde (PR #792, mergad):** BortvaltFlode, `PUT /api/user/sources/{id}/flode` och SyskonBackfill (körs vid uppstart, publicering och flytt). Fem granskningsrundor.
+- **PR B, flödesnamn och exempeltext per källa (PR #799, öppen):** två nya fält i Källhantering. UI:t är godkänt.
+
+**Problem och lösningar:**
+- Granskningen hittade nya kantfall i varje runda. Roten var att en inaktiv rad betydde två saker. Lösningen blev att markera varje avstängning från på till av och aldrig markera vid omsortering.
+- PowerShell: villkor med `+` inuti `@( ,@(...) )` kapade strängar, och `gh pr create --body` med citattecken gick sönder. Använd Edit-verktyget eller `--body-file`.
+- Auto-läget nekar `gh pr merge --auto` även för dokumentations-PR:er. Ägaren mergar dem själv.
+
+**Next session:**
+- PR #799: merge efter ägarens ok. Fyll sedan i Polisens tre exempeltexter i Källhantering (texterna står i Scenarier.md).
+- PR C: UI:t från skissen bakom en ny flagga. Skärmbilder på dator och mobil före ok.
+- Lokala grenar att ta bort: `ci/spärr-seedade-kallor`, `feat/polisen-nyheter`, `fix/sluta-folja-opublicerat-syskon` och `feat/valj-floden-backend`. Auto-läget nekar Claude att radera grenar.
+
+---
+
 ### Session 66 — 2026-12-08
 **What was done:**
 - **Prova själv: Alla källor (PR #786, mergad):** nytt mål som leder till `/kallor`, i både frontend och backend. Lanseringsnoten är uppdaterad
