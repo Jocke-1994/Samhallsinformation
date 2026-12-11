@@ -14,6 +14,7 @@ import RekommenderadeKallorKort from './RekommenderadeKallorKort'
 import AllaKallorKort from './AllaKallorKort'
 import { useFlags } from '../../../context/FeatureFlagsContext'
 import { useAnvandare } from '../../../hooks/useAnvandare'
+import { useSattFlode } from '../../../hooks/useSattFlode'
 import { anvandarKallorNyckel } from '../../../lib/queryNycklar'
 import type { Source } from '../../../types'
 
@@ -73,11 +74,25 @@ export default function MinaKallor() {
 
   // Ett skrivande anrop i taget: medan PUT:en pågår är korten låsta, så att ett
   // andra klick inte skickar en ny ändring ovanpå en ännu obekräftad.
-  const sparar = mutation.isPending
+  const flode = useSattFlode()
+  const sparar = mutation.isPending || flode.sparar
+  // Ett nytt försök tar bort ett gammalt fel från den andra sortens ändring.
+  const flodeVal = {
+    sattFlode: (sourceId: number, pa: boolean) => {
+      if (sparar) return
+      mutation.reset()
+      flode.sattFlode(sourceId, pa)
+    },
+    // Låst medan någon ändring i profilen sparas, inte bara flödesval.
+    sparar,
+    fel: flode.fel,
+  }
 
   function handleAdd(ids: number[]) {
-    if (sparar) return
-    let nastaOrdning = prefs.filter((p) => p.isActive).length
+    if (sparar || ids.length === 0) return
+    flode.aterstall()
+    // Efter det högsta sortOrder: urbockade flöden har rader som också numreras.
+    let nastaOrdning = prefs.reduce((max, p) => Math.max(max, p.sortOrder + 1), 0)
     const uppdateringar: SourcePrefUpdate[] = ids.map((sourceId) => {
       const befintlig = prefs.find((p) => p.sourceId === sourceId)
       return { sourceId, isActive: true, sortOrder: befintlig?.sortOrder ?? nastaOrdning++ }
@@ -85,17 +100,20 @@ export default function MinaKallor() {
     mutation.mutate(uppdateringar)
   }
 
-  function handleRemove(ids: number[]) {
-    if (sparar) return
+  // onKlar körs först när servern sparat borttagningen.
+  function handleRemove(ids: number[], onKlar?: () => void) {
+    if (sparar || ids.length === 0) return
+    flode.aterstall()
     const uppdateringar: SourcePrefUpdate[] = ids.map((sourceId) => {
       const befintlig = prefs.find((p) => p.sourceId === sourceId)
       return { sourceId, isActive: false, sortOrder: befintlig?.sortOrder ?? 0 }
     })
-    mutation.mutate(uppdateringar)
+    mutation.mutate(uppdateringar, { onSuccess: () => onKlar?.() })
   }
 
   function handleDeleteAll() {
     if (sparar) return
+    flode.aterstall()
     mutation.mutate(prefs.filter((p) => p.isActive).map((p) => ({ ...p, isActive: false })))
   }
 
@@ -142,6 +160,10 @@ export default function MinaKallor() {
             <div className="flex-1 min-w-0">
               <AktivaKallorKort
                 sources={activeSources}
+                allaKallor={sources}
+                activeIds={activeIds}
+                onAdd={handleAdd}
+                flodeVal={flodeVal}
                 onRemove={handleRemove}
                 onDeleteAll={handleDeleteAll}
                 highlightId={highlightId}

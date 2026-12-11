@@ -89,11 +89,13 @@ export function useFoljKallor() {
 
   return {
     foljer,
+    foljda,
     sattFoljer,
     redo,
     valenLaddar: isLoggedIn && valenLaddar,
     valenFel: isLoggedIn && valenFel,
     sparar: mutation.isPending,
     fel: mutation.isError,
+    aterstall: mutation.reset,
   }
 }

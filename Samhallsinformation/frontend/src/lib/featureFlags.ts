@@ -8,6 +8,7 @@ export type FlagKey =
   | 'meny_amnen'
   | 'alla_kallor'
   | 'flode_ihopslagning'
+  | 'flode_val'
   | 'kallor_lagg_till'
   | 'kallor_aktiva'
   | 'kallor_rekommenderade'
@@ -153,6 +154,16 @@ export const FLAG_GRUPPER: FlagGrupp[] = [
         defaultAktiv: false,
         roadmap: 'Del av det nya flödet för 100+ källor (skiva 5).',
         roadmapSedan: '2026-12-08',
+      },
+      {
+        key: 'flode_val',
+        label: 'Välj flöden',
+        beskrivning:
+          'Inloggade som följer en källa med flera flöden (t.ex. Polisens Händelser, Efterlysningar och Nyheter) kan bocka ur enskilda flöden, på Alla källor och i profilen.',
+        defaultAktiv: false,
+        roadmap:
+          'Del av Polisen Nyheter (skiva 6). Fyll i exempeltexterna i Källhantering innan den slås på.',
+        roadmapSedan: '2026-12-11',
       },
     ],
   },

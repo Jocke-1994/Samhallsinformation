@@ -9,6 +9,9 @@ import { fetchAmnen, fetchSources } from '../api/sources'
 import { useAuth } from '../context/AuthContext'
 import { useFlaggLäge, useFlags } from '../context/FeatureFlagsContext'
 import { useFoljKallor } from '../hooks/useFoljKallor'
+import { useSattFlode } from '../hooks/useSattFlode'
+import FlodesVal from '../components/common/FlodesVal'
+import { flodesNamn, sorteraFloden } from '../lib/floden'
 import { grupperaPerAmne, matcharSok } from '../lib/amnesMeny'
 import type { Source } from '../types'
 
@@ -32,7 +35,14 @@ function AllaKallor() {
   const [valtAmne, setValtAmne] = useState<string | null>(null)
   const [baraFoljda, setBaraFoljda] = useState(false)
   const [loggaInFor, setLoggaInFor] = useState<string | null>(null)
-  const { foljer, sattFoljer, redo, valenLaddar, valenFel, sparar, fel } = useFoljKallor()
+  const { foljer, foljda, sattFoljer, redo, valenLaddar, valenFel, sparar, fel, aterstall } =
+    useFoljKallor()
+  const kortId = useId()
+  const flodeVal = useSattFlode()
+  // Flaggan flode_val: välja enskilda flöden i en grupp man följer.
+  const valjFloden = useFlags().flode_val && isLoggedIn
+  const [oppnaFloden, setOppnaFloden] = useState<ReadonlySet<string>>(new Set())
+  const lasdSpar = sparar || flodeVal.sparar
   // Följ-knappen som öppnade inloggningsrutan får tillbaka fokus när den stängs.
   const foljKnapp = useRef<HTMLElement | null>(null)
   // Ämnesraden scrollar i sidled på mobil. Sidans svep (öppna/stäng menyn)
@@ -102,9 +112,31 @@ function AllaKallor() {
       setLoggaInFor(kortnamn)
       return
     }
-    if (!redo || sparar) return
-    if (baraFoljda && foljer(ids(kortnamn))) setKvar((k) => new Set(k).add(kortnamn))
-    sattFoljer(ids(kortnamn), !foljer(ids(kortnamn)))
+    if (!redo || lasdSpar) return
+    flodeVal.aterstall()
+    if (foljer(ids(kortnamn))) slutaFolja(kortnamn)
+    else sattFoljer(ids(kortnamn), true)
+  }
+
+  function slutaFolja(kortnamn: string) {
+    if (!redo || lasdSpar) return
+    flodeVal.aterstall()
+    if (baraFoljda) setKvar((k) => new Set(k).add(kortnamn))
+    setOppnaFloden((o) => {
+      const n = new Set(o)
+      n.delete(kortnamn)
+      return n
+    })
+    sattFoljer(ids(kortnamn), false)
+  }
+
+  function vaxlaFloden(kortnamn: string) {
+    setOppnaFloden((o) => {
+      const n = new Set(o)
+      if (n.has(kortnamn)) n.delete(kortnamn)
+      else n.add(kortnamn)
+      return n
+    })
   }
 
   const chip = (aktiv: boolean) =>
@@ -220,7 +252,7 @@ function AllaKallor() {
 
         <div className="px-4 md:px-10 py-6">
           <div className="max-w-5xl mx-auto flex flex-col gap-7">
-            {(fel || valenFel) && (
+            {(fel || flodeVal.fel || valenFel) && (
               <p
                 role="alert"
                 className="rounded-xl border border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-300"
@@ -251,42 +283,99 @@ function AllaKallor() {
                       · {kortnamn.length}
                     </span>
                   </h2>
-                  <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 items-start">
                     {kortnamn.map((k) => {
                       const grupp = grupper.get(k)!
                       const f = redo && foljer(ids(k))
                       // Inloggad men valen inte hämtade: knappen syns men gör inget än.
-                      const lasd = isLoggedIn && (!redo || sparar)
+                      const lasd = isLoggedIn && (!redo || lasdSpar)
                       const flöden = grupp.map((s) => s.name).filter((n) => n !== k)
+                      // Följda flöden som admin pausat visas också, så att listan
+                      // räknar likadant som profilen och servern.
+                      const sorterade = sorteraFloden(
+                        sources.filter(
+                          (s) => s.shortName === k && (s.isActive || foljda.has(s.id)),
+                        ),
+                      )
+                      const antalPa = sorterade.filter((s) => foljda.has(s.id)).length
+                      const flodesLista = valjFloden && f && sorterade.length > 1
+                      const oppen = flodesLista && oppnaFloden.has(k)
+                      const listaId = `${kortId}-${[...grupper.keys()].indexOf(k)}`
                       return (
                         <li
                           key={k}
-                          className="flex items-start gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3.5"
+                          className={`flex flex-col gap-2.5 rounded-xl border bg-white dark:bg-slate-800 p-3.5 ${
+                            oppen
+                              ? 'border-violet-300 dark:border-violet-700'
+                              : 'border-slate-200 dark:border-slate-700'
+                          }`}
                         >
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                              {k}
-                            </p>
-                            {flöden.length > 0 && (
-                              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                                Även {flöden.join(', ')}
+                          <div className="flex items-start gap-3">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                                {k}
                               </p>
-                            )}
+                              {flodesLista ? (
+                                <button
+                                  type="button"
+                                  onClick={() => vaxlaFloden(k)}
+                                  aria-expanded={oppen}
+                                  aria-controls={listaId}
+                                  className="mt-0.5 p-0 text-xs font-semibold text-violet-700 dark:text-violet-300 hover:underline"
+                                >
+                                  {antalPa} av {sorterade.length} flöden {oppen ? '▴' : '▾'}
+                                </button>
+                              ) : valjFloden && redo && grupp.length > 1 ? (
+                                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                  {sorterade.map(flodesNamn).join(', ')}
+                                </p>
+                              ) : valjFloden && redo ? (
+                                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                  Ett flöde, inget att välja
+                                </p>
+                              ) : (
+                                flöden.length > 0 && (
+                                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                    Även {flöden.join(', ')}
+                                  </p>
+                                )
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => tryckFolj(k, e.currentTarget)}
+                              aria-disabled={lasd || undefined}
+                              aria-pressed={isLoggedIn ? f : undefined}
+                              aria-label={`Följ ${k}`}
+                              className={`shrink-0 min-h-9 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors aria-disabled:opacity-60 aria-disabled:cursor-wait ${
+                                f
+                                  ? 'border-violet-300 bg-violet-50 text-violet-700 dark:bg-violet-900/40 dark:text-violet-200 dark:border-violet-700'
+                                  : 'border-slate-300 bg-white text-slate-700 hover:border-violet-400 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-600'
+                              }`}
+                            >
+                              {valenLaddar ? '…' : f ? 'Följer ✓' : '+ Följ'}
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={(e) => tryckFolj(k, e.currentTarget)}
-                            aria-disabled={lasd || undefined}
-                            aria-pressed={isLoggedIn ? f : undefined}
-                            aria-label={`Följ ${k}`}
-                            className={`shrink-0 min-h-9 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors aria-disabled:opacity-60 aria-disabled:cursor-wait ${
-                              f
-                                ? 'border-violet-300 bg-violet-50 text-violet-700 dark:bg-violet-900/40 dark:text-violet-200 dark:border-violet-700'
-                                : 'border-slate-300 bg-white text-slate-700 hover:border-violet-400 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-600'
-                            }`}
-                          >
-                            {valenLaddar ? '…' : f ? 'Följer ✓' : '+ Följ'}
-                          </button>
+                          {oppen && (
+                            <div
+                              id={listaId}
+                              className="border-t border-slate-100 dark:border-slate-700 pt-2.5"
+                            >
+                              <FlodesVal
+                                kortnamn={k}
+                                floden={sorterade}
+                                aktiva={foljda}
+                                lasd={lasd}
+                                onVaxla={(id, pa) => {
+                                  aterstall()
+                                  flodeVal.sattFlode(id, pa)
+                                }}
+                                onSlutaFolja={() => slutaFolja(k)}
+                                bekraftaText={`Det här är det sista flödet. Bockar du ur det slutar du följa ${k}.`}
+                                bekraftaKnapp="Sluta följa"
+                              />
+                            </div>
+                          )}
                         </li>
                       )
                     })}
