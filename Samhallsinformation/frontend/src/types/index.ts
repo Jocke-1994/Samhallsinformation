@@ -7,6 +7,10 @@ export interface Source {
   category?: string | null
   // Ett av de fasta ämnena; servern fyller alltid i det (förval eller standard).
   amne?: string | null
+  // Flödets namn när gruppen delas upp i flöden (servern fyller alltid i det)
+  // och adminens exempeltext (null = ingen skriven än).
+  flodeNamn?: string
+  flodeExempel?: string | null
   isActive: boolean
   scope: 'nationell' | 'regional'
 }
@@ -21,6 +25,10 @@ export interface AdminSource {
   // Valt ämne (null = inget valt) och det som faktiskt visas.
   amne: string | null
   effektivtAmne: string
+  // Valt flödesnamn (null = härlett) och det som visas, samt exempeltexten.
+  flodeNamn: string | null
+  effektivtFlodeNamn: string
+  flodeExempel: string | null
   type: number
   isActive: boolean
   isPublished: boolean

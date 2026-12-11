@@ -242,6 +242,10 @@ interface Källa {
   // (null = inget valt).
   amne: string
   valtAmne: string | null
+  // Flödesnamnet som visas, det sparade (null = härlett) och exempeltexten.
+  flodeNamn: string
+  valtFlodeNamn: string | null
+  flodeExempel: string | null
   status: KällStatus
   aktiv: boolean
   publicerad: boolean
@@ -285,6 +289,9 @@ function toKälla(s: AdminSource): Källa {
     kategori: (s.category ?? 'Nationell') as Kategori,
     amne: s.effektivtAmne,
     valtAmne: s.amne,
+    flodeNamn: s.effektivtFlodeNamn,
+    valtFlodeNamn: s.flodeNamn,
+    flodeExempel: s.flodeExempel,
     status: deriveStatus(s),
     aktiv: s.isActive,
     publicerad: s.isPublished,
@@ -295,7 +302,12 @@ function toKälla(s: AdminSource): Källa {
 }
 
 // Fält som redigeringsformuläret äger. Bara det användaren faktiskt rört sparas i utkastet.
-export type KällUtkast = Partial<Pick<Källa, 'namn' | 'url' | 'kategori' | 'amne' | 'publicerad'>>
+export type KällUtkast = Partial<
+  Pick<
+    Källa,
+    'namn' | 'url' | 'kategori' | 'amne' | 'publicerad' | 'valtFlodeNamn' | 'flodeExempel'
+  >
+>
 
 // Delta mot källans AKTUELLA läge (inte en kopia från när formuläret öppnades): bara ändrade fält
 // skickas, och aldrig isActive — så att en ändring gjord någon annanstans under tiden
@@ -318,6 +330,15 @@ export function beräknaKällDelta(
     (utkast.amne !== aktuell.valtAmne || utkast.amne !== aktuell.amne)
   )
     delta.amne = utkast.amne
+  // Tomt fält = tillbaka till härlett namn / ingen exempeltext (skickas som tom sträng).
+  if (utkast.valtFlodeNamn !== undefined) {
+    const nytt = (utkast.valtFlodeNamn ?? '').trim()
+    if (nytt !== (aktuell.valtFlodeNamn ?? '')) delta.flodeNamn = nytt
+  }
+  if (utkast.flodeExempel !== undefined) {
+    const nytt = (utkast.flodeExempel ?? '').trim()
+    if (nytt !== (aktuell.flodeExempel ?? '')) delta.flodeExempel = nytt
+  }
   if (utkast.publicerad !== undefined && utkast.publicerad !== aktuell.publicerad)
     delta.isPublished = utkast.publicerad
   return delta
@@ -985,6 +1006,53 @@ export default function Kallhantering() {
                               </p>
                             )}
                           </div>
+                          <div className="flex flex-col gap-1.5">
+                            <label
+                              htmlFor={`flodenamn-${redigerar.id}`}
+                              className="text-xs font-medium text-slate-500"
+                            >
+                              Flödesnamn
+                            </label>
+                            <input
+                              id={`flodenamn-${redigerar.id}`}
+                              type="text"
+                              maxLength={40}
+                              value={redigerar.valtFlodeNamn ?? ''}
+                              placeholder={aktuellRedigerad?.flodeNamn}
+                              onChange={(e) =>
+                                setUtkast((u) => ({ ...u, valtFlodeNamn: e.target.value }))
+                              }
+                              aria-describedby={`floden-hjalp-${redigerar.id}`}
+                              className={inputCls}
+                            />
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                            <label
+                              htmlFor={`flodeexempel-${redigerar.id}`}
+                              className="text-xs font-medium text-slate-500"
+                            >
+                              Exempeltext
+                            </label>
+                            <input
+                              id={`flodeexempel-${redigerar.id}`}
+                              type="text"
+                              maxLength={120}
+                              value={redigerar.flodeExempel ?? ''}
+                              placeholder="T.ex. en riktig rubrik från flödet"
+                              onChange={(e) =>
+                                setUtkast((u) => ({ ...u, flodeExempel: e.target.value }))
+                              }
+                              aria-describedby={`floden-hjalp-${redigerar.id}`}
+                              className={inputCls}
+                            />
+                          </div>
+                          <p
+                            id={`floden-hjalp-${redigerar.id}`}
+                            className="col-span-3 -mt-2 text-xs text-slate-500"
+                          >
+                            Visas när användaren väljer flöden i en källa med flera flöden. Tomt
+                            flödesnamn = det som står i rutan.
+                          </p>
                         </div>
                         <div className="flex items-center gap-2 mt-3">
                           <button

@@ -34,6 +34,9 @@ const KÄLLA: AdminSource = {
   lastFetchError: null,
   amne: null,
   effektivtAmne: 'Myndighetsnyheter',
+  flodeNamn: null,
+  effektivtFlodeNamn: 'Händelser',
+  flodeExempel: null,
 }
 
 function rendera() {

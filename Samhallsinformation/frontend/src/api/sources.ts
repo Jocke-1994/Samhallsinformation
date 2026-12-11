@@ -145,6 +145,9 @@ export async function updateAdminSource(
     url?: string
     category?: string
     amne?: string
+    // Tom sträng = tillbaka till härlett namn / ingen exempeltext.
+    flodeNamn?: string
+    flodeExempel?: string
     isActive?: boolean
     isPublished?: boolean
   },

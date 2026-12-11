@@ -88,7 +88,7 @@ public class PublicDtoTests
 
         var row = Assert.Single(rows);
         var keys = row.EnumerateObject().Select(p => p.Name).OrderBy(n => n).ToArray();
-        Assert.Equal(new[] { "amne", "id", "isActive", "name", "shortName" }, keys);
+        Assert.Equal(new[] { "amne", "flodeExempel", "flodeNamn", "id", "isActive", "name", "shortName" }, keys);
         Assert.DoesNotContain("lastFetchError", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("intern/detalj", json);
     }
