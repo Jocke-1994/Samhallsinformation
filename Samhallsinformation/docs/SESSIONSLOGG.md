@@ -9,6 +9,25 @@ inte historik. Sessioner 1–28 arkiverades hit redan 2026-09-12, sessioner
 
 ---
 
+### Session 68 — 2026-12-11–12
+**What was done:**
+- **PR B, flödesnamn och exempeltext (PR #799, mergad).** Exempeltexterna är inte ifyllda än. Ägaren fyller i dem före lanseringen.
+- **PR C, Välj flöden (PR #801, mergad):** man kan bocka i och ur flöden per källa, både på Alla källor och i profilen under Aktiva källor. Det sista flödet kräver en bekräftelse, och i profilen finns Följ igen. Allt ligger bakom den nya flaggan `flode_val`, som är av. Två granskningsrundor. Skärmbilderna ligger i en Claude-artefakt.
+- **PR #802 (mergad):** det inaktuella datumet 2026-12-11 är borttaget ur fyra flaggtexter.
+- **Lanseringschecklista** i Obsidian: `1. Översikt/Rapporter/SI/Lansering – Nya flödet.md`, med sju delar och ägare per punkt. Den ersätter fredagsnoten.
+- **Beslut:** Aktivera-knappen behövs inte till den här lanseringen.
+- Produktionen kontrollerad: alla sex lanseringsflaggor är av och Polisen Nyheter är opublicerad. Frontend 729 och backend 1506 tester är gröna.
+
+**Problem och lösningar:**
+- En notis som sattes i mutatens onSuccess försvann direkt, eftersom raden fanns kvar till nästa rendering. Lösningen är att markera den som `borta` först när raden faktiskt försvinner.
+- Om Välj flöden behöver rullas tillbaka räcker det inte att slå av `flode_val`. Polisen Nyheter måste avpubliceras samtidigt, annars går nyheterna inte att välja bort. Det står i checklistan.
+
+**Next session:**
+- Checklistan: ägaren fyller i Polisens tre exempeltexter, provar Polisen Nyheter i Sandlådan och gör provkörningen. Öppna frågor: behöver SMHI exempeltexter, och är uppdateringstexten (v1.2) rätt?
+- Lokala grenar att ta bort (auto-läget nekar Claude): `feat/flode-visningsnamn`, `feat/flode-val-ui`, `fix/flaggtexter-utan-datum`, plus de som står i session 67.
+
+---
+
 ### Session 67 — 2026-12-09–11
 **What was done:**
 - **Migrationsspärren godtar seedblock (PR #790, mergad).** Därefter mergades **Polisen Nyheter som källa (PR #788)**, men källan är inte publicerad.
