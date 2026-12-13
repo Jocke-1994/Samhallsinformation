@@ -63,4 +63,7 @@ export function datumOchTid(iso: string): string {
   return `${d.toLocaleDateString('sv-SE', KORT_DATUM).replace('.', '')} ${d.toLocaleTimeString('sv-SE', KLOCKA)}`
 }
 
+/** Längsta text i en Ny version-push, så att den får plats i en notis. */
+export const PUSH_MAX_TECKEN = 120
+
 export const PUSH_LOGG_NYCKEL = ['admin-push-logg'] as const

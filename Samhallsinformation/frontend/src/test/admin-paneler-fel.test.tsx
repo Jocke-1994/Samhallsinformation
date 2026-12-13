@@ -29,7 +29,10 @@ vi.mock('../api/uppdateringar', () => ({
   deleteUppdatering: vi.fn(),
 }))
 vi.mock('../api/featureFlags', () => ({ fetchAdminFeatureFlags: vi.fn() }))
-vi.mock('../api/push', () => ({ sendNewVersionNotice: vi.fn() }))
+vi.mock('../api/push', () => ({
+  sendNewVersionNotice: vi.fn(),
+  fetchNyVersionMottagare: vi.fn().mockResolvedValue(0),
+}))
 vi.mock('../context/FeatureFlagsContext', () => ({ useFeatureFlagsAdmin: () => ({ flaggor: {} }) }))
 
 const faq = await import('../api/faq')
