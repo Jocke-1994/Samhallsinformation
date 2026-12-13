@@ -50,7 +50,10 @@ vi.mock('../components/Sidebar/Sidebar', () => ({ default: () => null }))
 vi.mock('../components/common/MobilTopBar', () => ({ default: () => null }))
 vi.mock('../api/featureFlags', () => ({ fetchAdminFeatureFlags: () => Promise.resolve([]) }))
 vi.mock('../api/faq', () => ({ fetchAdminFaq: () => Promise.resolve([]) }))
-vi.mock('../api/push', () => ({ sendNewVersionNotice: vi.fn() }))
+vi.mock('../api/push', () => ({
+  sendNewVersionNotice: vi.fn(),
+  fetchNyVersionMottagare: vi.fn().mockResolvedValue(0),
+}))
 
 const { getTypConfig, PUNKT_TYPER } = await import('../lib/uppdateringTyp')
 // Den RIKTIGA fetchUppdateringar (modulen är mockad ovan för komponenttesterna).

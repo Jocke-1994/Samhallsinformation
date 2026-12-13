@@ -25,7 +25,14 @@ import UppdateringarMobilLista from './UppdateringarMobilLista'
 import UppdateringDetalj from './UppdateringDetalj'
 import UppdateringPush from './UppdateringPush'
 import { useArMobil } from '../../hooks/useArMobil'
-import { PUSH_LOGG_NYCKEL, senastePushFör } from '../../lib/uppdateringStatus'
+import {
+  PUSH_LOGG_NYCKEL,
+  PUSH_MAX_TECKEN,
+  datumOchTid,
+  senastePushFör,
+} from '../../lib/uppdateringStatus'
+import { fetchNyVersionMottagare } from '../../api/push'
+import PushNotis from './PushNotis'
 import UppdateringForhandsvisning from './UppdateringForhandsvisning'
 import { FLAG_DEFINITIONER } from '../../lib/featureFlags'
 import { PROVA_SJALV, PROVA_SJALV_MÅL } from '../../lib/provaSjalv'
@@ -138,6 +145,42 @@ function nyPunkt(radId: number): PunktFormRad {
 }
 
 let nästaRadId = 0
+
+// På mobil fälls formulärets delar ihop bakom en rubrik med en sammanfattning,
+// så att det inte blir en lång sida. På dator visas allt som tidigare.
+function Avsnitt({
+  mobil,
+  titel,
+  sammanfattning,
+  children,
+}: {
+  mobil: boolean
+  titel: string
+  sammanfattning: string
+  children: React.ReactNode
+}) {
+  const [öppen, setÖppen] = useState(false)
+  if (!mobil) return <>{children}</>
+  return (
+    <div className="border border-slate-200 rounded-xl">
+      <button
+        type="button"
+        aria-expanded={öppen}
+        onClick={() => setÖppen((v) => !v)}
+        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left"
+      >
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold text-slate-800">{titel}</span>
+          <span className="block text-xs text-slate-400 truncate">{sammanfattning}</span>
+        </span>
+        <span aria-hidden="true" className="text-slate-400 shrink-0">
+          {öppen ? '⌃' : '›'}
+        </span>
+      </button>
+      {öppen && <div className="px-3 pb-3 flex flex-col gap-3">{children}</div>}
+    </div>
+  )
+}
 
 function FormPanel({
   redigerar,
@@ -403,6 +446,26 @@ function FormPanel({
     return FLAG_DEFINITIONER.find((f) => f.key === key)?.defaultAktiv ?? false
   }
 
+  const ärMobil = useArMobil()
+  // Antalet enheter som får pushen om den gick ut nu. Kan ändras fram till lanseringen.
+  const pushMottagare = useQuery({
+    queryKey: ['admin-push-mottagare'],
+    queryFn: fetchNyVersionMottagare,
+    enabled: schemalagd && skickaPush,
+  })
+  const ifylldaRader = punkter.filter((p) => p.text.trim() !== '')
+  const lanseringSammanfattning = !schemalagd
+    ? 'Ingen schemalagd lansering'
+    : [
+        schemaDatum ? datumOchTid(schemaDatum) : 'Ingen tid vald',
+        valdaFlaggor.length > 0
+          ? `${valdaFlaggor.length} flagg${valdaFlaggor.length === 1 ? 'a' : 'or'}`
+          : null,
+        skickaPush ? 'push på' : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+
   const förhandsData: FörhandsData = {
     titel,
     datum,
@@ -448,7 +511,7 @@ function FormPanel({
           På mindre skärmar ser panelen ut som tidigare (beslut 2026-11-02). */}
       <div className="fixed top-0 right-0 bottom-0 z-40 w-[560px] max-w-full lg:w-[min(1180px,100vw)] bg-white shadow-2xl flex flex-col">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
           <h2 className="text-base font-semibold text-slate-900">
             {redigerar ? 'Redigera uppdatering' : 'Ny uppdatering'}
           </h2>
@@ -464,7 +527,7 @@ function FormPanel({
         <div className="flex-1 min-h-0 flex">
           <div className="w-full lg:w-[560px] shrink-0 flex flex-col min-h-0">
             {/* Innehåll */}
-            <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
+            <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 flex flex-col gap-4 sm:gap-5">
               {utkast && (
                 <div
                   role="status"
@@ -491,12 +554,12 @@ function FormPanel({
                   value={titel}
                   onChange={(e) => setTitel(e.target.value)}
                   placeholder="T.ex. 'Logga in och skapa konto'"
-                  className="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                  className="text-sm text-slate-800 bg-white dark:[color-scheme:dark] border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
                 />
               </div>
 
               {/* Version + Datum + Status */}
-              <div className="grid grid-cols-[96px_1fr_1fr] gap-3">
+              <div className="grid grid-cols-[96px_1fr] sm:grid-cols-[96px_1fr_1fr] gap-3">
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="uppdatering-version"
@@ -510,7 +573,7 @@ function FormPanel({
                     value={version}
                     onChange={(e) => setVersion(e.target.value)}
                     placeholder="1.1"
-                    className={`text-sm border rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100 ${versionGiltig ? 'border-slate-200' : 'border-red-400'}`}
+                    className={`text-sm text-slate-800 bg-white dark:[color-scheme:dark] border rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100 ${versionGiltig ? 'border-slate-200' : 'border-red-400'}`}
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -521,10 +584,10 @@ function FormPanel({
                     type="date"
                     value={datum}
                     onChange={(e) => setDatum(e.target.value)}
-                    className="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                    className="text-sm text-slate-800 bg-white dark:[color-scheme:dark] border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
                   />
                 </div>
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-1">
                   <label className="text-xs font-medium text-slate-500 uppercase tracking-wide">
                     Status
                   </label>
@@ -536,8 +599,8 @@ function FormPanel({
                         className={`flex-1 rounded-xl text-sm font-medium border transition-colors ${
                           publicerad === p
                             ? p
-                              ? 'bg-green-100 text-green-700 border-green-200'
-                              : 'bg-slate-100 text-slate-500 border-slate-200'
+                              ? 'bg-green-100 text-green-700 border-green-200 dark:bg-green-900/50 dark:text-green-300 dark:border-green-700'
+                              : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-600 dark:text-white dark:border-slate-500'
                             : 'border-slate-200 text-slate-400 hover:bg-slate-50'
                         }`}
                       >
@@ -549,374 +612,424 @@ function FormPanel({
               </div>
 
               {/* Schemalägg lansering */}
-              <div className="flex flex-col gap-3 border border-slate-200 rounded-xl p-4">
-                <label className="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={schemalagd}
-                    onChange={(e) => setSchemalagd(e.target.checked)}
-                    className="rounded border-slate-300 text-violet-600 focus:ring-violet-400"
-                  />
-                  Schemalägg lansering
-                </label>
+              <Avsnitt
+                mobil={ärMobil}
+                titel="Lansering och push"
+                sammanfattning={lanseringSammanfattning}
+              >
+                <div
+                  className={`flex flex-col gap-3 ${ärMobil ? '' : 'border border-slate-200 rounded-xl p-4'}`}
+                >
+                  <label className="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={schemalagd}
+                      onChange={(e) => setSchemalagd(e.target.checked)}
+                      className="rounded border-slate-300 text-violet-600 focus:ring-violet-400"
+                    />
+                    Schemalägg lansering
+                  </label>
 
-                {schemalagd && (
-                  <div className="flex flex-col gap-3 pl-6">
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                        Datum/tid (din lokala tid)
-                      </label>
-                      <input
-                        type="datetime-local"
-                        value={schemaDatum}
-                        onChange={(e) => setSchemaDatum(e.target.value)}
-                        className="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
-                      />
-                    </div>
+                  {schemalagd && (
+                    <div className="flex flex-col gap-3 pl-6">
+                      <div className="flex flex-col gap-1.5">
+                        <label className="text-xs font-medium text-slate-500 uppercase tracking-wide">
+                          Datum/tid (din lokala tid)
+                        </label>
+                        <input
+                          type="datetime-local"
+                          value={schemaDatum}
+                          onChange={(e) => setSchemaDatum(e.target.value)}
+                          className="text-sm text-slate-800 bg-white dark:[color-scheme:dark] border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                        />
+                      </div>
 
-                    {/* Del 3: annonsering i förväg (Beslut 2026-10-08) — en andra,
+                      {/* Del 3: annonsering i förväg (Beslut 2026-10-08) — en andra,
                     tidigare tidpunkt. Posten visas som "Kommer snart" från
                     den tidpunkten tills lanseringen ovan slår in. */}
-                    <div className="flex flex-col gap-2">
-                      <label className="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={annonsera}
-                          onChange={(e) => setAnnonsera(e.target.checked)}
-                          className="rounded border-slate-300 text-violet-600 focus:ring-violet-400"
-                        />
-                        Annonsera i förväg
-                      </label>
-                      {annonsera && (
-                        <div className="flex flex-col gap-1.5 pl-6">
-                          <label className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                            Annonseringsdatum/tid (din lokala tid)
-                          </label>
+                      <div className="flex flex-col gap-2">
+                        <label className="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
                           <input
-                            type="datetime-local"
-                            value={annonseDatum}
-                            onChange={(e) => setAnnonseDatum(e.target.value)}
-                            className="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                            type="checkbox"
+                            checked={annonsera}
+                            onChange={(e) => setAnnonsera(e.target.checked)}
+                            className="rounded border-slate-300 text-violet-600 focus:ring-violet-400"
                           />
-                          {!annonseFoeLansering && (
-                            <p className="text-xs text-red-500">
-                              Måste vara före lanseringsdatumet.
-                            </p>
-                          )}
-                        </div>
-                      )}
-                    </div>
+                          Annonsera i förväg
+                        </label>
+                        {annonsera && (
+                          <div className="flex flex-col gap-1.5 pl-6">
+                            <label className="text-xs font-medium text-slate-500 uppercase tracking-wide">
+                              Annonseringsdatum/tid (din lokala tid)
+                            </label>
+                            <input
+                              type="datetime-local"
+                              value={annonseDatum}
+                              onChange={(e) => setAnnonseDatum(e.target.value)}
+                              className="text-sm text-slate-800 bg-white dark:[color-scheme:dark] border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                            />
+                            {!annonseFoeLansering && (
+                              <p className="text-xs text-red-500">
+                                Måste vara före lanseringsdatumet.
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
 
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                        Flaggor att aktivera
-                      </label>
-                      {flaggFråga.isError && flaggFråga.data === undefined ? (
-                        <HamtningsFel
-                          fel={flaggFråga.error}
-                          reserv="Kunde inte hämta flaggorna. Listan är inte tom — den gick bara inte att läsa."
-                          onForsokIgen={() => {
-                            void flaggFråga.refetch()
-                          }}
-                          arIgang={flaggFråga.isFetching}
-                          className="items-start text-left"
-                        />
-                      ) : valbaraFlaggor.length === 0 ? (
-                        <p className="text-xs text-slate-400">
-                          Alla flaggor är redan på för användarna — det finns inget att lansera.
-                        </p>
-                      ) : (
-                        <div className="flex flex-wrap gap-1.5">
-                          {valbaraFlaggor.map((f) => (
-                            <button
-                              key={f.key}
-                              type="button"
-                              title={
-                                f.label
-                                  ? `${f.label}${f.redo ? ' — markerad redo att lanseras' : ''}`
-                                  : undefined
-                              }
-                              aria-pressed={valdaFlaggor.includes(f.key)}
-                              onClick={() => toggleFlagga(f.key)}
-                              className={`text-xs font-medium px-2.5 py-1 rounded-full border transition-colors ${
-                                valdaFlaggor.includes(f.key)
-                                  ? 'bg-violet-100 text-violet-700 border-violet-200'
-                                  : 'border-slate-200 text-slate-500 hover:bg-slate-50'
-                              }`}
-                            >
-                              {f.key}
-                              {f.redo && (
-                                <span aria-hidden="true" className="ml-1 text-emerald-600">
-                                  ✓
-                                </span>
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                      {valbaraFlaggor.some((f) => f.redo) && (
-                        <p className="text-[11px] text-slate-400">
-                          ✓ = markerad "redo att lanseras" i Feature flags. Håll muspekaren över en
-                          flagga för att se vad den heter.
-                        </p>
-                      )}
-                    </div>
+                      <div className="flex flex-col gap-1.5">
+                        <label className="text-xs font-medium text-slate-500 uppercase tracking-wide">
+                          Flaggor att aktivera
+                        </label>
+                        {flaggFråga.isError && flaggFråga.data === undefined ? (
+                          <HamtningsFel
+                            fel={flaggFråga.error}
+                            reserv="Kunde inte hämta flaggorna. Listan är inte tom — den gick bara inte att läsa."
+                            onForsokIgen={() => {
+                              void flaggFråga.refetch()
+                            }}
+                            arIgang={flaggFråga.isFetching}
+                            className="items-start text-left"
+                          />
+                        ) : valbaraFlaggor.length === 0 ? (
+                          <p className="text-xs text-slate-400">
+                            Alla flaggor är redan på för användarna — det finns inget att lansera.
+                          </p>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {valbaraFlaggor.map((f) => (
+                              <button
+                                key={f.key}
+                                type="button"
+                                title={
+                                  f.label
+                                    ? `${f.label}${f.redo ? ' — markerad redo att lanseras' : ''}`
+                                    : undefined
+                                }
+                                aria-pressed={valdaFlaggor.includes(f.key)}
+                                onClick={() => toggleFlagga(f.key)}
+                                className={`text-xs font-medium px-2.5 py-1 rounded-full border transition-colors ${
+                                  valdaFlaggor.includes(f.key)
+                                    ? 'bg-violet-100 text-violet-700 border-violet-200'
+                                    : 'border-slate-200 text-slate-500 hover:bg-slate-50'
+                                }`}
+                              >
+                                {f.key}
+                                {f.redo && (
+                                  <span aria-hidden="true" className="ml-1 text-emerald-600">
+                                    ✓
+                                  </span>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {valbaraFlaggor.some((f) => f.redo) && (
+                          <p className="text-[11px] text-slate-400">
+                            ✓ = markerad "redo att lanseras" i Feature flags. Håll muspekaren över
+                            en flagga för att se vad den heter.
+                          </p>
+                        )}
+                      </div>
 
-                    {/* Del 4: FAQ-listan i formuläret (Beslut 2026-10-08) — inget
+                      {/* Del 4: FAQ-listan i formuläret (Beslut 2026-10-08) — inget
                     nytt beteende, bara synliggjort. FaqItem.FlagKey styr
                     redan den faktiska visningen (session 42). */}
-                    {kopplatFaq.length > 0 && (
-                      <div className="flex flex-col gap-1.5 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                        <p className="text-xs font-medium text-amber-800">
-                          {kopplatFaq.length} FAQ-{kopplatFaq.length === 1 ? 'fråga' : 'frågor'}{' '}
-                          kopplad{kopplatFaq.length === 1 ? '' : 'e'} till valda flaggor:
-                        </p>
-                        <ul className="flex flex-col gap-1">
-                          {kopplatFaq.map((f) => (
-                            <li
-                              key={f.id}
-                              className="text-xs text-amber-700 flex items-start justify-between gap-2"
-                            >
-                              <span className="flex-1">{f.fraga}</span>
-                              <span
-                                className={`shrink-0 font-medium ${f.publicerad ? 'text-green-700' : 'text-slate-500'}`}
+                      {kopplatFaq.length > 0 && (
+                        <div className="flex flex-col gap-1.5 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                          <p className="text-xs font-medium text-amber-800">
+                            {kopplatFaq.length} FAQ-{kopplatFaq.length === 1 ? 'fråga' : 'frågor'}{' '}
+                            kopplad{kopplatFaq.length === 1 ? '' : 'e'} till valda flaggor:
+                          </p>
+                          <ul className="flex flex-col gap-1">
+                            {kopplatFaq.map((f) => (
+                              <li
+                                key={f.id}
+                                className="text-xs text-amber-700 flex items-start justify-between gap-2"
                               >
-                                {f.publicerad ? 'Syns vid lansering' : 'Förblir dold'}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                        <p className="text-xs text-amber-600">
-                          Granska/uppdatera dem i FAQ-fliken innan lansering.
-                        </p>
-                      </div>
-                    )}
+                                <span className="flex-1">{f.fraga}</span>
+                                <span
+                                  className={`shrink-0 font-medium ${f.publicerad ? 'text-green-700' : 'text-slate-500'}`}
+                                >
+                                  {f.publicerad ? 'Syns vid lansering' : 'Förblir dold'}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="text-xs text-amber-600">
+                            Granska/uppdatera dem i FAQ-fliken innan lansering.
+                          </p>
+                        </div>
+                      )}
 
-                    {/* Del 2: push + banderoll vid lansering (Beslut 2026-10-08).
+                      {/* Del 2: push + banderoll vid lansering (Beslut 2026-10-08).
                     Skapas av bakgrundstjänsten vid lanseringstidpunkten, inte
                     nu vid sparande. */}
-                    <div className="flex flex-col gap-2 border-t border-slate-100 pt-3">
-                      <label className="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={skickaPush}
-                          onChange={(e) => {
-                            const checked = e.target.checked
-                            setSkickaPush(checked)
-                            if (checked && pushMeddelande.trim() === '') setPushMeddelande(titel)
-                          }}
-                          className="rounded border-slate-300 text-violet-600 focus:ring-violet-400"
-                        />
-                        Skicka push till inloggade
-                      </label>
-                      {skickaPush && (
-                        <div className="flex flex-col gap-1.5 pl-6">
-                          <p
-                            className={`text-xs ${version.trim() ? 'text-slate-500' : 'text-red-500'}`}
-                          >
-                            {version.trim()
-                              ? `Rubrik: "Ny version: ${version.trim()}"`
-                              : 'Fyll i Version högst upp — pushen använder den.'}
-                          </p>
+                      <div className="flex flex-col gap-2 border-t border-slate-100 pt-3">
+                        <label className="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
                           <input
-                            type="text"
-                            value={pushMeddelande}
-                            onChange={(e) => setPushMeddelande(e.target.value)}
-                            placeholder="Pushens meddelande"
-                            className="text-sm border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                            type="checkbox"
+                            checked={skickaPush}
+                            onChange={(e) => {
+                              const checked = e.target.checked
+                              setSkickaPush(checked)
+                              if (checked && pushMeddelande.trim() === '') setPushMeddelande(titel)
+                            }}
+                            className="rounded border-slate-300 text-violet-600 focus:ring-violet-400"
                           />
-                        </div>
-                      )}
-                      {skickaPush && annonsera && (
-                        <div className="flex items-center gap-2 pl-6">
-                          <span className="text-[11px] text-slate-400 shrink-0">Skicka vid</span>
-                          {(['Annonsering', 'Lansering', 'Båda'] as PushSkickaVid[]).map((v) => (
-                            <button
-                              key={v}
-                              type="button"
-                              onClick={() => setPushSkickaVid(v)}
-                              className={`text-[11px] font-medium px-2 py-0.5 rounded-full border transition-colors ${
-                                pushSkickaVid === v
-                                  ? 'bg-slate-800 text-white border-slate-800'
-                                  : 'border-slate-200 text-slate-400 hover:bg-slate-50'
-                              }`}
+                          Skicka push till inloggade
+                        </label>
+                        {skickaPush && (
+                          <div className="flex flex-col gap-1.5 pl-6">
+                            <p
+                              className={`text-xs ${version.trim() ? 'text-slate-500' : 'text-red-500'}`}
                             >
-                              {v}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                              {version.trim()
+                                ? `Rubrik: "Ny version: ${version.trim()}"`
+                                : 'Fyll i Version högst upp — pushen använder den.'}
+                            </p>
+                            <label
+                              htmlFor="uppdatering-pushtext"
+                              className="text-[11px] text-slate-400"
+                            >
+                              Text · {pushMeddelande.length} av {PUSH_MAX_TECKEN} tecken
+                            </label>
+                            <input
+                              id="uppdatering-pushtext"
+                              type="text"
+                              value={pushMeddelande}
+                              maxLength={PUSH_MAX_TECKEN}
+                              onChange={(e) => setPushMeddelande(e.target.value)}
+                              placeholder="Pushens meddelande"
+                              className="text-sm text-slate-800 bg-white dark:[color-scheme:dark] border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                            />
+                            <p className="text-[11px] text-slate-400 mt-1">
+                              Så här ser den ut på en telefon
+                            </p>
+                            <PushNotis
+                              version={version.trim()}
+                              text={pushMeddelande.trim()}
+                              när={schemaDatum ? datumOchTid(schemaDatum) : 'vid lanseringen'}
+                            />
+                            <p className="text-xs text-slate-500" aria-live="polite">
+                              {pushMottagare.isLoading
+                                ? 'Räknar mottagare…'
+                                : pushMottagare.isError
+                                  ? 'Kunde inte räkna mottagarna just nu.'
+                                  : `Går ut till de som har Ny version på vid lanseringen, i dag ${pushMottagare.data} ${pushMottagare.data === 1 ? 'enhet' : 'enheter'}.`}
+                            </p>
+                          </div>
+                        )}
+                        {skickaPush && annonsera && (
+                          <div className="flex items-center gap-2 pl-6">
+                            <span className="text-[11px] text-slate-400 shrink-0">Skicka vid</span>
+                            {(['Annonsering', 'Lansering', 'Båda'] as PushSkickaVid[]).map((v) => (
+                              <button
+                                key={v}
+                                type="button"
+                                onClick={() => setPushSkickaVid(v)}
+                                className={`text-[11px] font-medium px-2 py-0.5 rounded-full border transition-colors ${
+                                  pushSkickaVid === v
+                                    ? 'bg-slate-800 text-white border-slate-800'
+                                    : 'border-slate-200 text-slate-400 hover:bg-slate-50'
+                                }`}
+                              >
+                                {v}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
 
-                    <div className="flex flex-col gap-1.5">
-                      <label
-                        className={`flex items-center gap-2 text-sm font-medium cursor-pointer ${kanVisaBanderoll ? 'text-slate-700' : 'text-slate-400 cursor-not-allowed'}`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={visaBanderoll}
-                          disabled={!kanVisaBanderoll}
-                          onChange={(e) => setVisaBanderoll(e.target.checked)}
-                          className="rounded border-slate-300 text-violet-600 focus:ring-violet-400 disabled:opacity-40"
-                        />
-                        Visa banderoll på sajten
-                      </label>
-                      {!kanVisaBanderoll ? (
-                        <p className="text-xs text-slate-400 pl-6">
-                          Kräver minst en ifylld innehållsrad.
-                        </p>
-                      ) : visaBanderoll ? (
-                        <p className="text-xs text-slate-400 pl-6">
-                          Visas för: {banderollMålgrupp}
-                        </p>
-                      ) : null}
+                      <div className="flex flex-col gap-1.5">
+                        <label
+                          className={`flex items-center gap-2 text-sm font-medium cursor-pointer ${kanVisaBanderoll ? 'text-slate-700' : 'text-slate-400 cursor-not-allowed'}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={visaBanderoll}
+                            disabled={!kanVisaBanderoll}
+                            onChange={(e) => setVisaBanderoll(e.target.checked)}
+                            className="rounded border-slate-300 text-violet-600 focus:ring-violet-400 disabled:opacity-40"
+                          />
+                          Visa banderoll på sajten
+                        </label>
+                        {!kanVisaBanderoll ? (
+                          <p className="text-xs text-slate-400 pl-6">
+                            Kräver minst en ifylld innehållsrad.
+                          </p>
+                        ) : visaBanderoll ? (
+                          <p className="text-xs text-slate-400 pl-6">
+                            Visas för: {banderollMålgrupp}
+                          </p>
+                        ) : null}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              </Avsnitt>
 
               {/* Vad är nytt-rutan (Ideer/Vad ar nytt-modal.md) — samma "kräver
               innehåll"-spärr som banderollen, men gäller även utan schema. */}
-              <div className="flex flex-col gap-1.5">
-                <label
-                  className={`flex items-center gap-2 text-sm font-medium cursor-pointer ${harInnehåll ? 'text-slate-700' : 'text-slate-400 cursor-not-allowed'}`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={visaVadArNytt}
-                    disabled={!harInnehåll}
-                    onChange={(e) => setVisaVadArNytt(e.target.checked)}
-                    className="rounded border-slate-300 text-violet-600 focus:ring-violet-400 disabled:opacity-40"
-                  />
-                  Visa som Vad är nytt
-                </label>
-                <p className="text-xs text-slate-400 pl-6">
-                  {harInnehåll
-                    ? 'Inloggade som inte sett den får en ruta en gång. Bara den senaste ikryssade releasen visas.'
-                    : 'Kräver minst en ifylld innehållsrad för att visas som Vad är nytt.'}
-                </p>
-              </div>
+              <Avsnitt
+                mobil={ärMobil}
+                titel="Visas för användare"
+                sammanfattning={`Vad är nytt-ruta ${visaVadArNytt ? 'på' : 'av'} · Banderoll ${schemalagd && visaBanderoll && kanVisaBanderoll ? 'på' : 'av'}`}
+              >
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    className={`flex items-center gap-2 text-sm font-medium cursor-pointer ${harInnehåll ? 'text-slate-700' : 'text-slate-400 cursor-not-allowed'}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={visaVadArNytt}
+                      disabled={!harInnehåll}
+                      onChange={(e) => setVisaVadArNytt(e.target.checked)}
+                      className="rounded border-slate-300 text-violet-600 focus:ring-violet-400 disabled:opacity-40"
+                    />
+                    Visa som Vad är nytt
+                  </label>
+                  <p className="text-xs text-slate-400 pl-6">
+                    {harInnehåll
+                      ? 'Inloggade som inte sett den får en ruta en gång. Bara den senaste ikryssade releasen visas.'
+                      : 'Kräver minst en ifylld innehållsrad för att visas som Vad är nytt.'}
+                  </p>
+                </div>
+              </Avsnitt>
 
-              {/* Separator */}
-              <div className="flex items-center gap-3">
-                <div className="flex-1 h-px bg-slate-100" />
-                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
-                  Innehåll
-                </span>
-                <div className="flex-1 h-px bg-slate-100" />
-              </div>
+              <Avsnitt
+                mobil={ärMobil}
+                titel={`Innehåll (${ifylldaRader.length} ${ifylldaRader.length === 1 ? 'rad' : 'rader'})`}
+                sammanfattning={ifylldaRader[0]?.text.trim() || 'Inget innehåll ännu'}
+              >
+                {/* Separator */}
+                <div className="hidden sm:flex items-center gap-3">
+                  <div className="flex-1 h-px bg-slate-100" />
+                  <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+                    Innehåll
+                  </span>
+                  <div className="flex-1 h-px bg-slate-100" />
+                </div>
 
-              {/* Punkter */}
-              <div className="flex flex-col gap-3">
-                {punkter.map((p, idx) => (
-                  <div key={p.radId} className="border border-slate-200 rounded-xl overflow-hidden">
-                    {/* Topprad: nummer + typ-pills + plats + ta bort */}
-                    <div className="bg-slate-50 px-3 py-2 flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-bold text-slate-400 w-4 shrink-0">
-                        {idx + 1}
-                      </span>
+                {/* Punkter */}
+                <div className="flex flex-col gap-3">
+                  {punkter.map((p, idx) => (
+                    <div
+                      key={p.radId}
+                      className="border border-slate-200 rounded-xl overflow-hidden"
+                    >
+                      {/* Topprad: nummer + typ-pills + plats + ta bort */}
+                      <div className="bg-slate-50 px-3 py-2 flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-bold text-slate-400 w-4 shrink-0">
+                          {idx + 1}
+                        </span>
 
-                      {/* Typ-pills */}
-                      <div className="flex gap-1 flex-wrap flex-1">
-                        {ALLA_TYPER_FORM.map((t) => (
+                        {/* Typ-pills */}
+                        <div className="flex gap-1 flex-wrap flex-1">
+                          {ALLA_TYPER_FORM.map((t) => (
+                            <button
+                              key={t}
+                              onClick={() => updatePunkt(p.radId, 'typ', t)}
+                              className={`text-xs font-medium px-2 py-0.5 rounded-full border transition-colors ${
+                                p.typ === t
+                                  ? getTypConfig(t).formPillAktiv
+                                  : getTypConfig(t).formPill
+                              }`}
+                            >
+                              {getTypConfig(t).adminLabel}
+                            </button>
+                          ))}
+                        </div>
+
+                        {/* Plats */}
+                        <select
+                          value={p.plats}
+                          onChange={(e) => updatePunkt(p.radId, 'plats', e.target.value)}
+                          className="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white text-slate-700 focus:outline-none focus:border-violet-400 shrink-0"
+                        >
+                          {PLATS_OPTIONS.map((o) => (
+                            <option key={o} value={o}>
+                              {o}
+                            </option>
+                          ))}
+                        </select>
+
+                        {/* Ta bort */}
+                        <button
+                          onClick={() => removePunkt(p.radId)}
+                          disabled={punkter.length === 1 && !kanHaNollPunkter}
+                          className="text-slate-300 hover:text-red-400 disabled:opacity-30 transition-colors text-sm shrink-0"
+                          title="Ta bort rad"
+                        >
+                          ✕
+                        </button>
+                      </div>
+
+                      {/* Text */}
+                      <div className="px-3 py-2">
+                        <input
+                          type="text"
+                          value={p.text}
+                          onChange={(e) => updatePunkt(p.radId, 'text', e.target.value)}
+                          placeholder="Beskriv ändringen kort och tydligt..."
+                          className="w-full text-sm text-slate-700 placeholder:text-slate-300 focus:outline-none bg-transparent"
+                        />
+                      </div>
+
+                      {/* Synlighet — vem ser den här punkten */}
+                      <div className="px-3 pb-2.5 flex items-center gap-2">
+                        <span className="text-[11px] text-slate-400 shrink-0">Syns för</span>
+                        {(['alla', 'inloggade'] as Synlighet[]).map((s) => (
                           <button
-                            key={t}
-                            onClick={() => updatePunkt(p.radId, 'typ', t)}
-                            className={`text-xs font-medium px-2 py-0.5 rounded-full border transition-colors ${
-                              p.typ === t ? getTypConfig(t).formPillAktiv : getTypConfig(t).formPill
+                            key={s}
+                            onClick={() => updatePunkt(p.radId, 'synlighet', s)}
+                            className={`text-[11px] font-medium px-2 py-0.5 rounded-full border transition-colors ${
+                              p.synlighet === s
+                                ? 'bg-slate-800 text-white border-slate-800'
+                                : 'border-slate-200 text-slate-400 hover:bg-slate-50'
                             }`}
                           >
-                            {getTypConfig(t).adminLabel}
+                            {s === 'alla' ? 'Alla (även besökare)' : 'Endast inloggade'}
                           </button>
                         ))}
                       </div>
 
-                      {/* Plats */}
-                      <select
-                        value={p.plats}
-                        onChange={(e) => updatePunkt(p.radId, 'plats', e.target.value)}
-                        className="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white focus:outline-none focus:border-violet-400 shrink-0"
-                      >
-                        {PLATS_OPTIONS.map((o) => (
-                          <option key={o} value={o}>
-                            {o}
-                          </option>
-                        ))}
-                      </select>
-
-                      {/* Ta bort */}
-                      <button
-                        onClick={() => removePunkt(p.radId)}
-                        disabled={punkter.length === 1 && !kanHaNollPunkter}
-                        className="text-slate-300 hover:text-red-400 disabled:opacity-30 transition-colors text-sm shrink-0"
-                        title="Ta bort rad"
-                      >
-                        ✕
-                      </button>
-                    </div>
-
-                    {/* Text */}
-                    <div className="px-3 py-2">
-                      <input
-                        type="text"
-                        value={p.text}
-                        onChange={(e) => updatePunkt(p.radId, 'text', e.target.value)}
-                        placeholder="Beskriv ändringen kort och tydligt..."
-                        className="w-full text-sm text-slate-700 placeholder:text-slate-300 focus:outline-none bg-transparent"
-                      />
-                    </div>
-
-                    {/* Synlighet — vem ser den här punkten */}
-                    <div className="px-3 pb-2.5 flex items-center gap-2">
-                      <span className="text-[11px] text-slate-400 shrink-0">Syns för</span>
-                      {(['alla', 'inloggade'] as Synlighet[]).map((s) => (
-                        <button
-                          key={s}
-                          onClick={() => updatePunkt(p.radId, 'synlighet', s)}
-                          className={`text-[11px] font-medium px-2 py-0.5 rounded-full border transition-colors ${
-                            p.synlighet === s
-                              ? 'bg-slate-800 text-white border-slate-800'
-                              : 'border-slate-200 text-slate-400 hover:bg-slate-50'
-                          }`}
+                      {/* Prova själv — fast lista med mål, aldrig fritext (lib/provaSjalv.ts) */}
+                      <label className="px-3 pb-3 flex items-center gap-2">
+                        <span className="text-[11px] font-semibold text-violet-700 dark:text-violet-300 shrink-0">
+                          Prova själv
+                        </span>
+                        <select
+                          value={p.provaSjalv ?? ''}
+                          onChange={(e) =>
+                            updatePunkt(p.radId, 'provaSjalv', e.target.value || null)
+                          }
+                          className="flex-1 min-w-0 text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white text-slate-700 focus:outline-none focus:border-violet-400"
                         >
-                          {s === 'alla' ? 'Alla (även besökare)' : 'Endast inloggade'}
-                        </button>
-                      ))}
+                          <option value="">Ingen länk</option>
+                          {PROVA_SJALV_MÅL.map((m) => (
+                            <option key={m} value={m}>
+                              {PROVA_SJALV[m].etikett}
+                              {PROVA_SJALV[m].kräverKonto ? ' · kräver konto' : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                     </div>
+                  ))}
 
-                    {/* Prova själv — fast lista med mål, aldrig fritext (lib/provaSjalv.ts) */}
-                    <label className="px-3 pb-3 flex items-center gap-2">
-                      <span className="text-[11px] font-semibold text-violet-700 shrink-0">
-                        Prova själv
-                      </span>
-                      <select
-                        value={p.provaSjalv ?? ''}
-                        onChange={(e) => updatePunkt(p.radId, 'provaSjalv', e.target.value || null)}
-                        className="flex-1 min-w-0 text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white focus:outline-none focus:border-violet-400"
-                      >
-                        <option value="">Ingen länk</option>
-                        {PROVA_SJALV_MÅL.map((m) => (
-                          <option key={m} value={m}>
-                            {PROVA_SJALV[m].etikett}
-                            {PROVA_SJALV[m].kräverKonto ? ' · kräver konto' : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                ))}
-
-                <button
-                  onClick={addPunkt}
-                  className="text-sm font-medium text-violet-600 hover:text-violet-800 border border-dashed border-violet-200 hover:border-violet-400 rounded-xl py-2.5 transition-colors"
-                >
-                  + Lägg till rad
-                </button>
-              </div>
+                  <button
+                    onClick={addPunkt}
+                    className="text-sm font-medium text-violet-600 hover:text-violet-800 border border-dashed border-violet-200 hover:border-violet-400 rounded-xl py-2.5 transition-colors"
+                  >
+                    + Lägg till rad
+                  </button>
+                </div>
+              </Avsnitt>
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-4 border-t border-slate-100 flex flex-col gap-3 shrink-0">
+            <div className="px-4 sm:px-6 py-4 border-t border-slate-100 flex flex-col gap-3 shrink-0">
               <MutationFel
                 fel={fel}
                 reserv="Uppdateringen kunde inte sparas. Din text finns kvar — försök igen."
@@ -924,7 +1037,7 @@ function FormPanel({
 
               {/* Sammanfattning — inget syns förrän schemat slår in (Beslut 2026-10-08). */}
               {schemalagd && annonsera && annonseDatum && (
-                <ul className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 flex flex-col gap-0.5">
+                <ul className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 hidden sm:flex flex-col gap-0.5">
                   <li>Vid {annonseDatum.replace('T', ' ')} (annonsering):</li>
                   {harInnehåll && <li>• Uppdateringen publiceras som "Kommer snart"</li>}
                   {skickaPush && (pushSkickaVid === 'Annonsering' || pushSkickaVid === 'Båda') && (
@@ -936,7 +1049,7 @@ function FormPanel({
                 </ul>
               )}
               {schemalagd && schemaDatum && (
-                <ul className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 flex flex-col gap-0.5">
+                <ul className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 hidden sm:flex flex-col gap-0.5">
                   <li>
                     Vid {schemaDatum.replace('T', ' ')} ({annonsera ? 'lansering' : 'publicering'}):
                   </li>

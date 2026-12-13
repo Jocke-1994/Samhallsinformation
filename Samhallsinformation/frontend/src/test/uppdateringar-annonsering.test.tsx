@@ -21,7 +21,10 @@ vi.mock('../api/uppdateringar', async () => {
 })
 vi.mock('../api/featureFlags', () => ({ fetchAdminFeatureFlags: vi.fn().mockResolvedValue([]) }))
 vi.mock('../api/faq', () => ({ fetchAdminFaq: vi.fn().mockResolvedValue([]) }))
-vi.mock('../api/push', () => ({ sendNewVersionNotice: vi.fn() }))
+vi.mock('../api/push', () => ({
+  sendNewVersionNotice: vi.fn(),
+  fetchNyVersionMottagare: vi.fn().mockResolvedValue(0),
+}))
 
 const api = await import('../api/uppdateringar')
 const { default: AdminUppdateringar } = await import('../components/Admin/AdminUppdateringar')

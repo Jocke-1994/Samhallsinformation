@@ -3,29 +3,15 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchNyVersionMottagare, sendNewVersionNotice } from '../../api/push'
 import type { Uppdatering } from '../../api/uppdateringar'
 import { visaFel } from '../../lib/felmeddelande'
-import { datumOchTid, PUSH_LOGG_NYCKEL } from '../../lib/uppdateringStatus'
+import { datumOchTid, PUSH_LOGG_NYCKEL, PUSH_MAX_TECKEN } from '../../lib/uppdateringStatus'
 import Blad from '../common/Blad'
+import Notis from './PushNotis'
 
 // "Ny version"-push i tre steg: skriv → bekräfta antalet → kvitto.
 // Utgår från en uppdatering (version och text förifyllda) eller, för det
 // sällsynta fallet, från ingenting ("Push utan uppdatering").
 
-const MAX_TECKEN = 120
-
-function Notis({ version, text }: { version: string; text: string }) {
-  return (
-    <div className="flex gap-2.5 items-start rounded-xl bg-white border border-slate-200 shadow-sm px-3 py-2.5 text-slate-800">
-      <span className="w-7 h-7 shrink-0 rounded-lg bg-violet-600 text-white text-[10px] font-bold flex items-center justify-center">
-        SI
-      </span>
-      <div className="min-w-0">
-        <p className="text-[11px] text-slate-400">Samhällsinformation · nu</p>
-        <p className="text-sm font-bold break-words">Ny version: {version || '…'}</p>
-        <p className="text-sm break-words">{text || 'Texten du skriver visas här.'}</p>
-      </div>
-    </div>
-  )
-}
+const MAX_TECKEN = PUSH_MAX_TECKEN
 
 export default function UppdateringPush({
   uppdatering,

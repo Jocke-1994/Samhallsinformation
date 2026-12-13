@@ -197,6 +197,36 @@ describe('Uppdateringar på mobil', () => {
     )
   })
 
+  it('redigera på mobil: delarna är hopfällda med en sammanfattning', async () => {
+    rendera()
+    await userEvent.click(await screen.findByRole('button', { name: /Ämnen och Just nu/ }))
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Redigera' }),
+    )
+    const lansering = await screen.findByRole('button', { name: /^Lansering och push/ })
+    expect(lansering).toHaveAttribute('aria-expanded', 'false')
+    expect(lansering).toHaveTextContent('push på')
+    expect(screen.getByRole('button', { name: /^Innehåll \(1 rad\)/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Visas för användare/ })).toHaveTextContent(
+      'Vad är nytt-ruta på',
+    )
+    expect(screen.queryByText('Schemalägg lansering')).toBeNull()
+  })
+
+  it('lansering och push visar notisen och hur många som får den i dag', async () => {
+    rendera()
+    await userEvent.click(await screen.findByRole('button', { name: /Ämnen och Just nu/ }))
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Redigera' }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /^Lansering och push/ }))
+    expect(screen.getByText('Ny version: 1.2')).toBeInTheDocument()
+    expect(await screen.findByText(/i dag 14 enheter/)).toBeInTheDocument()
+    const text = screen.getByLabelText(/^Text · \d+ av 120 tecken/)
+    await userEvent.type(text, 'Ämnen och Just nu')
+    expect(screen.getByText('Ämnen och Just nu', { selector: 'p' })).toBeInTheDocument()
+  })
+
   it('kunde loggen inte läsas står det, i stället för "inte skickad"', async () => {
     vi.mocked(logg.fetchAdminActivityLog).mockRejectedValue(new Error('500'))
     rendera()
