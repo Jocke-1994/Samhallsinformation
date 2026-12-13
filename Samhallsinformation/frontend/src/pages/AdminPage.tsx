@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import AdminSidebar from '../components/Admin/AdminSidebar'
+import AdminBottenmeny from '../components/Admin/AdminBottenmeny'
+import { useArMobil, SMAL_FRAGA } from '../hooks/useArMobil'
 import {
   effektivAdminRoll,
   startSektion,
@@ -34,6 +36,8 @@ import { usePwaIdentity, ADMIN_PWA_IDENTITET } from '../hooks/usePwaIdentity'
 import { usePushSubscription, isPushSupported } from '../hooks/usePushSubscription'
 import { fetchPushSettings, savePushSettings } from '../api/push'
 import { fetchAdminTickets } from '../api/support'
+import { fetchAdminSources } from '../api/sources'
+import { fetchAdminAlerts } from '../api/alerts'
 
 const SECTION_LABELS: Record<AdminSection, string> = {
   oversikt: 'Översikt',
@@ -128,6 +132,31 @@ export default function AdminPage() {
       (!a.lastViewedAt || new Date(a.lastUserMessageAt) > new Date(a.lastViewedAt)),
   ).length
 
+  // Röda siffror i menyerna: aktiva källor med hämtningsfel och okvitterade
+  // larm. Samma queryKey som Källhantering och LarmKort, så ingen extra
+  // hämtning när sidan redan är öppen. Bara för Admin: Support får 403.
+  const ärAdminVy = adminRoll === 'Admin'
+  const { data: källorFörMärke = [] } = useQuery({
+    queryKey: ['admin-sources'],
+    queryFn: fetchAdminSources,
+    enabled: isLoggedIn && ärAdminVy,
+    refetchInterval: 60_000,
+  })
+  const { data: larmFörMärke } = useQuery({
+    queryKey: ['admin-alerts'],
+    queryFn: fetchAdminAlerts,
+    enabled: isLoggedIn && ärAdminVy,
+    refetchInterval: 60_000,
+  })
+  const märken: Partial<Record<AdminSection, number>> = {
+    'support-inbox': olästaTotalt,
+    ...(ärAdminVy && {
+      kallor: källorFörMärke.filter((k) => k.isActive && !!k.lastFetchError).length,
+      // Larmen visas i Felsökning (LarmKort) tills Översikt får "Kräver åtgärd".
+      felsökning: (larmFörMärke?.open ?? []).filter((a) => !a.acknowledgedAt).length,
+    }),
+  }
+
   const [section, setSection] = useState<AdminSection>(startSektion(adminRoll))
   // Sektionsvakt (härledd, ingen effekt): en sektion rollen inte får se renderas
   // aldrig, inte ens en frame — byter en Admin till Support-vyn på t.ex. Källhantering
@@ -137,6 +166,8 @@ export default function AdminPage() {
     ? section
     : startSektion(adminRoll)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  // Bottenmenyn renderas bara på smal skärm, så att varje sidknapp finns en gång.
+  const smalSkärm = useArMobil(SMAL_FRAGA)
   // Klockans lista har EN källa (V3-20, E6#11): båda notisfrågorna ägs här, inte av
   // sektionerna, så listan är komplett oavsett vilken flik som är öppen.
   const notiser = useAdminNotiser(isLoggedIn && (roll === 'Admin' || roll === 'Support'), adminRoll)
@@ -228,38 +259,23 @@ export default function AdminPage() {
         roll={adminRoll}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
-        badges={{ 'support-inbox': olästaTotalt }}
+        badges={märken}
       />
 
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Topbar */}
-        <div className="bg-white border-b border-slate-200 px-4 md:px-8 py-4 flex items-center justify-between shrink-0">
+        <div className="bg-white border-b border-slate-200 px-4 md:px-8 py-3 md:py-4 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <button
-              onClick={() => setSidebarOpen(true)}
-              className="md:hidden w-9 h-9 shrink-0 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600"
-              aria-label="Öppna meny"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            </button>
             <h1 className="text-lg font-semibold text-slate-900 truncate">
               {SECTION_LABELS[aktivSektion]}
             </h1>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1 md:gap-3 shrink-0">
             {/* Push-notiser för nya ärenden/användare — av som standard tills
                 den här enheten prenumererar. isPushSupported() är false på
                 t.ex. iOS Safari om PWA:n inte är hemskärmsinstallerad. */}
             {isPushSupported() && (
-              <div className="relative">
+              <div className="relative hidden md:block">
                 <button
                   onClick={växlaPush}
                   disabled={pushLoading || pushBusy}
@@ -383,14 +399,17 @@ export default function AdminPage() {
             <div className="relative">
               <button
                 onClick={() => setAvatarDropdown((v) => !v)}
-                className={`flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl transition-colors ${avatarDropdown ? 'bg-slate-100' : 'hover:bg-slate-100'}`}
+                aria-label={`${adminRoll}-läge, byt vy`}
+                className={`flex items-center gap-2 p-1 md:pl-2 md:pr-3 md:py-1.5 rounded-xl transition-colors ${avatarDropdown ? 'bg-slate-100' : 'hover:bg-slate-100'}`}
               >
                 <div
                   className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${ROLL_FÄRG[adminRoll]}`}
                 >
                   {adminRoll === 'Admin' ? 'A' : 'S'}
                 </div>
-                <span className={`text-xs font-medium ${ROLL_FÄRG[adminRoll].split(' ')[1]}`}>
+                <span
+                  className={`hidden md:inline text-xs font-medium ${ROLL_FÄRG[adminRoll].split(' ')[1]}`}
+                >
                   {adminRoll}-läge
                 </span>
               </button>
@@ -407,6 +426,27 @@ export default function AdminPage() {
                         {adminRoll}
                       </span>
                     </div>
+                    {isPushSupported() && (
+                      <div className="md:hidden px-3 py-2 border-b border-slate-100">
+                        <button
+                          onClick={växlaPush}
+                          disabled={pushLoading || pushBusy}
+                          role="switch"
+                          aria-checked={pushAktiv}
+                          className="w-full flex items-center justify-between gap-3 px-1 py-2 text-sm text-slate-700 disabled:opacity-50"
+                        >
+                          <span className="text-left">Push till den här telefonen</span>
+                          <span
+                            className={`w-10 h-5 rounded-full relative shrink-0 transition-colors ${pushAktiv ? 'bg-violet-600' : 'bg-slate-200'}`}
+                          >
+                            <span
+                              className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${pushAktiv ? 'left-5' : 'left-0.5'}`}
+                            />
+                          </span>
+                        </button>
+                        {pushFel && <p className="text-xs text-red-600 px-1">{pushFel}</p>}
+                      </div>
+                    )}
                     <div className="px-3 py-2">
                       <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 px-1">
                         Byt vy
@@ -434,7 +474,7 @@ export default function AdminPage() {
         </div>
 
         {/* Innehåll */}
-        <div className="flex-1 overflow-y-auto" style={{ padding: '2rem 3rem' }}>
+        <div className="flex-1 overflow-y-auto px-4 py-5 md:px-12 md:py-8">
           <div style={{ maxWidth: '1100px' }}>
             {aktivSektion === 'oversikt' && (
               <Oversikt onNavigate={setSection} onÖppnaÄrende={öppnaÄrende} />
@@ -521,6 +561,20 @@ export default function AdminPage() {
               )}
           </div>
         </div>
+
+        {smalSkärm && (
+          <AdminBottenmeny
+            aktiv={aktivSektion}
+            roll={adminRoll}
+            märken={märken}
+            merÖppen={sidebarOpen}
+            onVälj={(s) => {
+              setSection(s)
+              setSidebarOpen(false)
+            }}
+            onMer={() => setSidebarOpen((v) => !v)}
+          />
+        )}
       </div>
     </div>
   )
