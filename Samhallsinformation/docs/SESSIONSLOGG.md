@@ -9,6 +9,23 @@ inte historik. Sessioner 1–28 arkiverades hit redan 2026-09-12, sessioner
 
 ---
 
+### Session 69 — 2026-12-12–14
+**What was done:**
+- **Admin på mobil är klar.** Alla sju stegen är mergade: Källhantering (PR #807), bottenmeny (PR #808), Översikt (PR #809), avdelare i mörkt läge (PR #810), Uppdateringar (PR #811), Support och Användare (PR #812), FAQ, Rapporter och Felsökning (PR #813), Aktivitetslogg och Funktionsidéer (PR #814), ett kortare uppdateringsformulär med förhandsvisning av pushnotisen (PR #815) och en bottenmeny som går att anpassa (PR #816).
+- **Beslut:** den anpassade bottenmenyn sparas på kontot (`Users.AdminBottenmeny`, `api/user/adminmeny`). Vanliga användare påverkas inte.
+- **Landningssidan** är fotograferad i 360 px (Claude-artefakt). Fyra iakttagelser: toppen tar för mycket plats, allt annat ligger bakom hamburgaren, nivåetiketten på korten tar för mycket bredd, och inloggade landar inte i sitt eget flöde.
+- De tillfälliga skärmbildstesterna är borttagna ur repot.
+
+**Problem och lösningar:**
+- Fält i mörkt läge fick mörk text på mörk bakgrund. Lösningen är `text-slate-800 bg-white dark:[color-scheme:dark]` på alla fält. Skärmbilderna granskas nu för kontrast innan de visas.
+- När en komponent börjar använda en ny export från `api/push` måste varje test som mockar modulen ha den med, annars faller testerna.
+
+**Next session:**
+- Landningssidan: ägaren svarar på tre frågor. Vilka flikar ska bottenmenyn ha (förslag: Flöde, Ämnen, Sök, Konto)? Ska inloggade starta i Mina? Ska nivåerna visas som svepbara knappar med etikett bara för Viktigt och Kritisk? Därefter görs en skiss.
+- Inspektionslista: en artefakt med alla adminvyer på mobil. Steg 5, 6a, 6b, 4B och 7 är inte granskade i telefonen.
+
+---
+
 ### Session 68 — 2026-12-11–12
 **What was done:**
 - **PR B, flödesnamn och exempeltext (PR #799, mergad).** Exempeltexterna är inte ifyllda än. Ägaren fyller i dem före lanseringen.
