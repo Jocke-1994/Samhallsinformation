@@ -12,6 +12,7 @@ import {
 import { FLAG_DEFINITIONER, type FlagKey } from '../../lib/featureFlags'
 import { useFeatureFlagsAdmin } from '../../context/FeatureFlagsContext'
 import { HamtningsFel, MutationFel } from '../common/HamtningsStatus'
+import { useArMobil } from '../../hooks/useArMobil'
 
 const KATEGORIER: FaqKategori[] = ['Notifieringar', 'Mina källor', 'Konto', 'Uppdateringar']
 
@@ -231,6 +232,7 @@ function FormPanel({
 // ---------------------------------------------------------------------------
 
 export default function AdminFaq() {
+  const ärMobil = useArMobil()
   const queryClient = useQueryClient()
   const { flaggor } = useFeatureFlagsAdmin()
   const frågeFråga = useQuery({
@@ -374,7 +376,7 @@ export default function AdminFaq() {
       )}
 
       {/* Stat-kort */}
-      <div className="grid grid-cols-6 gap-4">
+      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-4">
         {[
           { label: 'Totalt', värde: antal.totalt, färg: 'text-slate-800' },
           { label: 'Publicerade', värde: antal.publicerade, färg: 'text-green-600' },
@@ -385,12 +387,14 @@ export default function AdminFaq() {
         ].map((s) => (
           <div
             key={s.label}
-            className="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-5 text-center"
+            className="bg-white rounded-2xl border border-slate-200 shadow-sm px-1 py-2.5 sm:px-5 sm:py-5 text-center min-w-0"
           >
-            <p className={`text-3xl font-bold ${frågorOkända ? 'text-slate-300' : s.färg}`}>
+            <p
+              className={`text-xl sm:text-3xl font-bold ${frågorOkända ? 'text-slate-300' : s.färg}`}
+            >
               {frågorOkända ? '—' : s.värde}
             </p>
-            <p className="text-xs text-slate-400 mt-1 uppercase tracking-wide font-medium">
+            <p className="text-[10px] sm:text-xs text-slate-400 sm:mt-1 uppercase tracking-wide font-medium truncate">
               {s.label}
             </p>
           </div>
@@ -400,7 +404,7 @@ export default function AdminFaq() {
       {/* Lista */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         {/* Verktygsfält */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-3 flex-wrap">
+        <div className="px-3 sm:px-6 py-3 sm:py-4 border-b border-slate-100 flex items-center gap-2 sm:gap-3 flex-wrap">
           {/* Kategorifiltrar */}
           <div className="flex gap-1 flex-wrap">
             {(['alla', ...KATEGORIER] as (FaqKategori | 'alla')[]).map((k) => (
@@ -421,13 +425,13 @@ export default function AdminFaq() {
           </div>
 
           {/* Sök */}
-          <div className="relative ml-auto">
+          <div className="relative w-full sm:w-auto sm:ml-auto">
             <input
               type="text"
               value={sökning}
               onChange={(e) => setSökning(e.target.value)}
               placeholder="Sök fråga eller svar…"
-              className="pl-8 pr-7 py-1.5 text-sm border border-slate-200 rounded-xl bg-slate-50 text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-transparent w-56"
+              className="pl-8 pr-7 py-1.5 text-sm border border-slate-200 rounded-xl bg-slate-50 text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-transparent w-full sm:w-56"
             />
             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">
               🔍
@@ -444,123 +448,198 @@ export default function AdminFaq() {
 
           <button
             onClick={öppnaSkapa}
-            className="text-sm font-semibold px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white transition-colors shrink-0"
+            className="w-full sm:w-auto min-h-11 sm:min-h-0 text-sm font-semibold px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white transition-colors shrink-0"
           >
             + Ny fråga
           </button>
         </div>
 
-        {/* Tabell */}
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-100 text-xs text-slate-400 uppercase tracking-wide">
-              <th className="text-left px-6 py-3 font-medium">Fråga</th>
-              <th className="text-left px-4 py-3 font-medium">Svar</th>
-              <th className="text-left px-4 py-3 font-medium">Kategori</th>
-              <th className="text-left px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-50">
+        {ärMobil ? (
+          <ul className="divide-y divide-slate-100">
             {filtrerade.map((f) => (
-              <tr
-                key={f.id}
-                className={`transition-colors ${f.publicerad ? 'hover:bg-slate-50' : 'bg-slate-50/60 opacity-60 hover:opacity-80'}`}
-              >
-                <td className="px-6 py-3 w-64">
-                  <p className="font-medium text-slate-800 line-clamp-2">{f.fraga}</p>
-                </td>
-                <td className="px-4 py-3">
-                  <p className="text-sm text-slate-500 line-clamp-2">{f.svar}</p>
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap">
+              <li key={f.id} className="px-4 py-3 flex flex-col gap-2">
+                <p className="font-semibold text-sm text-slate-800 break-words">{f.fraga}</p>
+                <p className="text-sm text-slate-500 line-clamp-3 break-words">{f.svar}</p>
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span
                     className={`text-xs font-medium px-2.5 py-1 rounded-full border ${KAT_FÄRG[f.kategori]}`}
                   >
                     {f.kategori}
                   </span>
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap">
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      onClick={() => togglePublicerad(f)}
-                      className={`text-xs font-semibold px-2.5 py-1 rounded-full border transition-colors ${
-                        f.publicerad
-                          ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100'
-                          : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'
-                      }`}
-                    >
-                      {f.publicerad ? 'Publicerad' : 'Dold'}
-                    </button>
-                    {flaggaÄrAv(f) && (
-                      <span
-                        title={`Kopplad funktion (${f.flagKey}) är avstängd — frågan visas inte för besökare oavsett status ovan`}
-                        className="text-xs font-semibold px-2 py-1 rounded-full border bg-amber-50 text-amber-700 border-amber-200"
-                      >
-                        ⚠️ Dold av flagga
-                      </span>
-                    )}
-                  </div>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-2 justify-end">
-                    <button
-                      onClick={() => öppnaRedigera(f)}
-                      className="text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 transition-colors"
-                    >
-                      Redigera
-                    </button>
-                    <button
-                      onClick={() => setTaBort(f)}
-                      className="text-xs font-medium px-2.5 py-1 rounded-lg border border-red-200 text-red-500 hover:bg-red-50 transition-colors"
-                    >
-                      Ta bort
-                    </button>
-                  </div>
-                </td>
-              </tr>
+                  <button
+                    onClick={() => togglePublicerad(f)}
+                    aria-label={`${f.publicerad ? 'Publicerad' : 'Dold'}, tryck för att ${f.publicerad ? 'dölja' : 'publicera'}`}
+                    className={`text-xs font-semibold px-2.5 py-1 rounded-full border transition-colors ${
+                      f.publicerad
+                        ? 'bg-green-50 text-green-700 border-green-200'
+                        : 'bg-slate-100 text-slate-500 border-slate-200'
+                    }`}
+                  >
+                    {f.publicerad ? 'Publicerad' : 'Dold'}
+                  </button>
+                  {flaggaÄrAv(f) && (
+                    <span className="text-xs font-semibold px-2 py-1 rounded-full border bg-amber-50 text-amber-700 border-amber-200">
+                      ⚠️ Dold av flagga
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => öppnaRedigera(f)}
+                    className="flex-1 min-h-10 text-sm font-medium rounded-lg border border-slate-200 text-slate-600"
+                  >
+                    Redigera
+                  </button>
+                  <button
+                    onClick={() => setTaBort(f)}
+                    className="flex-1 min-h-10 text-sm font-medium rounded-lg border border-red-200 text-red-500"
+                  >
+                    Ta bort
+                  </button>
+                </div>
+              </li>
             ))}
             {frågeFråga.isLoading && (
-              <tr>
-                <td colSpan={5} className="px-6 py-10 text-center text-sm text-slate-400">
-                  Laddar frågor...
-                </td>
-              </tr>
+              <li className="px-4 py-10 text-center text-sm text-slate-400">Laddar frågor...</li>
             )}
             {frågeFråga.isError && (
-              <tr>
-                <td colSpan={5} className="p-0">
-                  <HamtningsFel
-                    fel={frågeFråga.error}
-                    reserv={
-                      frågorOkända
-                        ? 'Kunde inte hämta frågorna. Det här är inte samma sak som att inga frågor finns.'
-                        : 'Kunde inte uppdatera listan. Den kan vara inaktuell.'
-                    }
-                    onForsokIgen={() => {
-                      void frågeFråga.refetch()
-                    }}
-                    arIgang={frågeFråga.isFetching}
-                    className="py-10"
-                  />
-                </td>
-              </tr>
+              <li>
+                <HamtningsFel
+                  fel={frågeFråga.error}
+                  reserv={
+                    frågorOkända
+                      ? 'Kunde inte hämta frågorna. Det här är inte samma sak som att inga frågor finns.'
+                      : 'Kunde inte uppdatera listan. Den kan vara inaktuell.'
+                  }
+                  onForsokIgen={() => {
+                    void frågeFråga.refetch()
+                  }}
+                  arIgang={frågeFråga.isFetching}
+                  className="py-10"
+                />
+              </li>
             )}
             {!frågeFråga.isLoading && !frågorOkända && filtrerade.length === 0 && (
-              <tr>
-                <td colSpan={4} className="px-6 py-10 text-center text-sm text-slate-400">
-                  {sökning ? (
-                    <>
-                      Inga frågor matchade <strong className="text-slate-500">"{sökning}"</strong>.
-                    </>
-                  ) : (
-                    'Inga frågor i den här kategorin.'
-                  )}
-                </td>
-              </tr>
+              <li className="px-4 py-10 text-center text-sm text-slate-400">
+                {sökning
+                  ? `Inga frågor matchade "${sökning}".`
+                  : 'Inga frågor i den här kategorin.'}
+              </li>
             )}
-          </tbody>
-        </table>
+          </ul>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 text-xs text-slate-400 uppercase tracking-wide">
+                <th className="text-left px-6 py-3 font-medium">Fråga</th>
+                <th className="text-left px-4 py-3 font-medium">Svar</th>
+                <th className="text-left px-4 py-3 font-medium">Kategori</th>
+                <th className="text-left px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {filtrerade.map((f) => (
+                <tr
+                  key={f.id}
+                  className={`transition-colors ${f.publicerad ? 'hover:bg-slate-50' : 'bg-slate-50/60 opacity-60 hover:opacity-80'}`}
+                >
+                  <td className="px-6 py-3 w-64">
+                    <p className="font-medium text-slate-800 line-clamp-2">{f.fraga}</p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <p className="text-sm text-slate-500 line-clamp-2">{f.svar}</p>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <span
+                      className={`text-xs font-medium px-2.5 py-1 rounded-full border ${KAT_FÄRG[f.kategori]}`}
+                    >
+                      {f.kategori}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => togglePublicerad(f)}
+                        className={`text-xs font-semibold px-2.5 py-1 rounded-full border transition-colors ${
+                          f.publicerad
+                            ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100'
+                            : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'
+                        }`}
+                      >
+                        {f.publicerad ? 'Publicerad' : 'Dold'}
+                      </button>
+                      {flaggaÄrAv(f) && (
+                        <span
+                          title={`Kopplad funktion (${f.flagKey}) är avstängd — frågan visas inte för besökare oavsett status ovan`}
+                          className="text-xs font-semibold px-2 py-1 rounded-full border bg-amber-50 text-amber-700 border-amber-200"
+                        >
+                          ⚠️ Dold av flagga
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2 justify-end">
+                      <button
+                        onClick={() => öppnaRedigera(f)}
+                        className="text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 transition-colors"
+                      >
+                        Redigera
+                      </button>
+                      <button
+                        onClick={() => setTaBort(f)}
+                        className="text-xs font-medium px-2.5 py-1 rounded-lg border border-red-200 text-red-500 hover:bg-red-50 transition-colors"
+                      >
+                        Ta bort
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {frågeFråga.isLoading && (
+                <tr>
+                  <td colSpan={5} className="px-6 py-10 text-center text-sm text-slate-400">
+                    Laddar frågor...
+                  </td>
+                </tr>
+              )}
+              {frågeFråga.isError && (
+                <tr>
+                  <td colSpan={5} className="p-0">
+                    <HamtningsFel
+                      fel={frågeFråga.error}
+                      reserv={
+                        frågorOkända
+                          ? 'Kunde inte hämta frågorna. Det här är inte samma sak som att inga frågor finns.'
+                          : 'Kunde inte uppdatera listan. Den kan vara inaktuell.'
+                      }
+                      onForsokIgen={() => {
+                        void frågeFråga.refetch()
+                      }}
+                      arIgang={frågeFråga.isFetching}
+                      className="py-10"
+                    />
+                  </td>
+                </tr>
+              )}
+              {!frågeFråga.isLoading && !frågorOkända && filtrerade.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-6 py-10 text-center text-sm text-slate-400">
+                    {sökning ? (
+                      <>
+                        Inga frågor matchade <strong className="text-slate-500">"{sökning}"</strong>
+                        .
+                      </>
+                    ) : (
+                      'Inga frågor i den här kategorin.'
+                    )}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   )

@@ -218,7 +218,7 @@ function KommandeKontroller() {
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-col items-start sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
             Kommande kontroller <MockBadge />
@@ -525,7 +525,7 @@ export default function Felsökning() {
 
       {/* Systemhälsa */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-col items-start sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
               Systemhälsa
@@ -537,9 +537,9 @@ export default function Felsökning() {
               Riktiga kontroller — databasanslutning, källornas senaste hämtning, notisleverans
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <div
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border ${hälsaOkänd ? 'bg-slate-100 text-slate-600 border-slate-200' : systemOK ? 'bg-green-100 text-green-700 border-green-200' : systemVarning ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-red-100 text-red-700 border-red-200'}`}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap ${hälsaOkänd ? 'bg-slate-100 text-slate-600 border-slate-200' : systemOK ? 'bg-green-100 text-green-700 border-green-200' : systemVarning ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-red-100 text-red-700 border-red-200'}`}
             >
               <span
                 className={`w-2 h-2 rounded-full ${hälsaOkänd ? 'bg-slate-400' : systemOK ? 'bg-green-500' : systemVarning ? 'bg-amber-400' : 'bg-red-500'}`}
@@ -576,19 +576,28 @@ export default function Felsökning() {
           {tjänster.map((t) => {
             const cls = HÄLSA_CLS[t.hälsa]
             return (
-              <div key={t.id} className="flex items-center gap-4 px-6 py-4">
+              <div
+                key={t.id}
+                className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 px-4 sm:px-6 py-4"
+              >
                 <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${cls.dot}`} />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-slate-800">{t.namn}</p>
                   <p className="text-xs text-slate-400">{t.beskrivning}</p>
                 </div>
-                <span className="text-xs text-slate-400 w-24 text-right">{t.svarstid}</span>
-                <span className="text-xs text-slate-400 w-20 text-right">kl {t.senast}</span>
-                <span
-                  className={`text-xs font-medium px-2.5 py-1 rounded-full border w-32 text-center ${cls.pill}`}
-                >
-                  {t.hälsa}
-                </span>
+                <div className="w-full sm:w-auto pl-6 sm:pl-0 flex items-center gap-3 sm:gap-4">
+                  <span className="text-xs text-slate-400 sm:w-24 sm:text-right whitespace-nowrap">
+                    {t.svarstid}
+                  </span>
+                  <span className="text-xs text-slate-400 sm:w-20 sm:text-right whitespace-nowrap">
+                    kl {t.senast}
+                  </span>
+                  <span
+                    className={`ml-auto sm:ml-0 text-xs font-medium px-2.5 py-1 rounded-full border sm:w-32 text-center ${cls.pill}`}
+                  >
+                    {t.hälsa}
+                  </span>
+                </div>
               </div>
             )
           })}
@@ -597,7 +606,7 @@ export default function Felsökning() {
 
       {/* Källkontroller — live */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-col items-start sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
               Källkontroller
@@ -634,17 +643,17 @@ export default function Felsökning() {
               const cls = HÄLSA_CLS[k.hälsa]
               const pågår = testar === k.id
               return (
-                <div key={k.id} className="px-6 py-4 flex flex-col gap-2">
-                  <div className="flex items-center gap-4">
+                <div key={k.id} className="px-4 sm:px-6 py-4 flex flex-col gap-2">
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2">
                     <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${cls.dot}`} />
 
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-0 basis-[calc(100%-2rem)] sm:basis-0">
                       <p className="text-sm font-semibold text-slate-800">{k.namn}</p>
                       <p className="text-xs text-slate-400 truncate">{k.url}</p>
                     </div>
 
                     {/* Senast hämtad */}
-                    <div className="text-right shrink-0 w-36">
+                    <div className="shrink-0 pl-6 sm:pl-0 sm:w-36 sm:text-right">
                       <p className="text-xs text-slate-400">Senast hämtad</p>
                       <p className={`text-xs ${FÄRSKHET_CLS[k.färskhetStatus]}`}>
                         {k.senastHämtad === '—' ? '—' : `kl ${k.senastHämtad}`}
@@ -660,6 +669,9 @@ export default function Felsökning() {
                       <button
                         onClick={() => toggleAktiv(k)}
                         disabled={updateMutation.isPending}
+                        role="switch"
+                        aria-checked={k.aktiv}
+                        aria-label={`Aktiv: ${k.namn}`}
                         className={`relative w-9 h-5 rounded-full transition-colors disabled:opacity-60 ${k.aktiv ? 'bg-green-500' : 'bg-slate-200'}`}
                       >
                         <span
@@ -694,7 +706,7 @@ export default function Felsökning() {
 
                   {/* Pipeline-trace */}
                   {pipeline[k.id] && (
-                    <div className="ml-6 bg-slate-50 border border-slate-200 rounded-lg px-4 py-3 flex flex-col gap-1.5">
+                    <div className="sm:ml-6 bg-slate-50 border border-slate-200 rounded-lg px-4 py-3 flex flex-col gap-1.5">
                       {pipeline[k.id].map((steg, i) => (
                         <div key={i} className="flex items-baseline gap-2">
                           <span
@@ -702,7 +714,9 @@ export default function Felsökning() {
                           >
                             {STEG_IKON[steg.status]}
                           </span>
-                          <span className="text-xs text-slate-600 w-44 shrink-0">{steg.namn}</span>
+                          <span className="text-xs text-slate-600 w-28 sm:w-44 shrink-0">
+                            {steg.namn}
+                          </span>
                           {steg.detalj && (
                             <span
                               className={`text-xs ${steg.status === 'Fel' ? 'text-red-500' : steg.status === 'Varning' ? 'text-amber-500' : 'text-slate-400'}`}
@@ -761,7 +775,7 @@ export default function Felsökning() {
 
       {/* Felloggar */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-col items-start sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
               Felloggar <MockBadge />
