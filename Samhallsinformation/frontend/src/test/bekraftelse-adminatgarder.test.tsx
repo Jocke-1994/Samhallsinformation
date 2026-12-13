@@ -17,7 +17,8 @@ vi.mock('../api/sources', () => ({
   deleteAdminSource: vi.fn(),
   resyncAdminSource: vi.fn(),
 }))
-vi.mock('../api/push', () => ({ sendNewVersionNotice: vi.fn() }))
+vi.mock('../api/push', () => ({ sendNewVersionNotice: vi.fn(), fetchNyVersionMottagare: vi.fn() }))
+vi.mock('../api/activityLog', () => ({ fetchAdminActivityLog: vi.fn() }))
 vi.mock('../api/featureFlags', () => ({
   fetchAdminFeatureFlags: vi.fn(),
   setFeatureFlagRedo: vi.fn(),
@@ -35,7 +36,8 @@ vi.mock('../api/siteSettings', () => ({
 }))
 
 const { fetchAdminSources, deleteAdminSource } = await import('../api/sources')
-const { sendNewVersionNotice } = await import('../api/push')
+const { sendNewVersionNotice, fetchNyVersionMottagare } = await import('../api/push')
+const { fetchAdminActivityLog } = await import('../api/activityLog')
 const { fetchAdminFeatureFlags } = await import('../api/featureFlags')
 const { fetchAdminUppdateringar } = await import('../api/uppdateringar')
 const { fetchAdminFaq } = await import('../api/faq')
@@ -209,54 +211,62 @@ describe('Feature flags: Återställ standardvärden (V2-15, E6#5)', () => {
 // Skicka "Ny version"-notis (E6#17)
 // ---------------------------------------------------------------------------
 
-describe('Uppdateringar: Skicka "Ny version"-notis (V2-15, E6#17)', () => {
+describe('Uppdateringar: Skicka "Ny version"-push (V2-15, E6#17)', () => {
   beforeEach(() => {
     vi.mocked(sendNewVersionNotice).mockReset().mockResolvedValue({ sent: 3 })
+    vi.mocked(fetchNyVersionMottagare).mockReset().mockResolvedValue(3)
+    vi.mocked(fetchAdminActivityLog)
+      .mockReset()
+      .mockResolvedValue({
+        rader: [],
+        totalt: 0,
+        sammanfattning: { ingestor: 0, fel: 0, varningar: 0 },
+      })
     vi.mocked(fetchAdminUppdateringar).mockReset().mockResolvedValue([])
     vi.mocked(fetchAdminFeatureFlags).mockReset().mockResolvedValue([])
     vi.mocked(fetchAdminFaq).mockReset().mockResolvedValue([])
   })
 
-  async function fylIFormuläretOchKlickaSkicka() {
+  async function skrivOchFortsätt() {
     renderaMedQuery(<AdminUppdateringar />)
-    await userEvent.type(await screen.findByPlaceholderText('T.ex. 0.6.0'), '9.9.9')
-    await userEvent.type(
-      screen.getByPlaceholderText(/Nya källor och en snabbare/),
-      'Testmeddelande',
-    )
-    await userEvent.click(screen.getByRole('button', { name: 'Skicka nu' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Push utan uppdatering…' }))
+    const blad = await screen.findByRole('dialog')
+    await userEvent.type(within(blad).getByPlaceholderText('T.ex. 1.2'), '9.9.9')
+    await userEvent.type(within(blad).getByPlaceholderText('Vad är nytt, kort.'), 'Testmeddelande')
+    await userEvent.click(within(blad).getByRole('button', { name: 'Fortsätt' }))
+    return blad
   }
 
-  it('visar en dialog med tydlig text om riktig notis till alla, utan att skicka', async () => {
-    await fylIFormuläretOchKlickaSkicka()
-
-    const d = await screen.findByRole('alertdialog')
-    expect(d).toHaveTextContent(/riktig push-notis/i)
-    expect(d).toHaveTextContent(/alla\s+prenumeranter/i)
-    expect(d).toHaveTextContent('9.9.9')
-    expect(d).toHaveTextContent('Testmeddelande')
+  it('visar antalet mottagare och att pushen inte går att ta tillbaka, utan att skicka', async () => {
+    const blad = await skrivOchFortsätt()
+    expect(await within(blad).findByText('Skicka till 3 enheter?')).toBeInTheDocument()
+    expect(blad).toHaveTextContent(/går inte att ta tillbaka/i)
+    expect(blad).toHaveTextContent('Ny version: 9.9.9')
+    expect(blad).toHaveTextContent('Testmeddelande')
     expect(sendNewVersionNotice).not.toHaveBeenCalled()
   })
 
-  it('Avbryt och Esc skickar ingenting', async () => {
-    await fylIFormuläretOchKlickaSkicka()
-    expect(await screen.findByRole('button', { name: 'Avbryt' })).toHaveFocus()
-    await userEvent.click(screen.getByRole('button', { name: 'Avbryt' }))
-    expect(dialog()).toBeNull()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Skicka nu' }))
-    await screen.findByRole('alertdialog')
+  it('Ändra och Esc skickar ingenting', async () => {
+    const blad = await skrivOchFortsätt()
+    await userEvent.click(await within(blad).findByRole('button', { name: 'Ändra' }))
+    expect(within(blad).getByRole('button', { name: 'Fortsätt' })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
-    expect(dialog()).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(sendNewVersionNotice).not.toHaveBeenCalled()
   })
 
-  it('Bekräfta skickar exakt en gång med rätt version och text', async () => {
-    await fylIFormuläretOchKlickaSkicka()
-    await userEvent.click(await screen.findByRole('button', { name: 'Skicka till alla' }))
+  it('Bekräfta skickar exakt en gång med rätt version och text och visar kvitto', async () => {
+    const blad = await skrivOchFortsätt()
+    await userEvent.click(await within(blad).findByRole('button', { name: 'Skicka till 3' }))
     await waitFor(() => expect(sendNewVersionNotice).toHaveBeenCalledTimes(1))
-    expect(sendNewVersionNotice).toHaveBeenCalledWith('9.9.9', 'Testmeddelande')
-    expect(await screen.findByText(/Skickat till 3 enheter/)).toBeInTheDocument()
+    expect(sendNewVersionNotice).toHaveBeenCalledWith('9.9.9', 'Testmeddelande', undefined)
+    expect(await screen.findByText(/Skickad till 3 enheter/)).toBeInTheDocument()
+  })
+
+  it('går inte att skicka när ingen enhet har Ny version på', async () => {
+    vi.mocked(fetchNyVersionMottagare).mockResolvedValue(0)
+    const blad = await skrivOchFortsätt()
+    expect(await within(blad).findByRole('button', { name: 'Skicka till 0' })).toBeDisabled()
   })
 })
 

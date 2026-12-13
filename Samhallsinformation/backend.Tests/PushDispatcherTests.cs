@@ -545,6 +545,43 @@ public class PushDispatcherTests
         await push.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default!, default, default, default);
     }
 
+    [Fact]
+    public async Task CountNewVersionDevicesAsync_RaknarSammaEnheterSomUtskicket()
+    {
+        using var db = NewDb();
+        SeedSubscriber(db); // PushNyVersion defaultar till true
+        var push = Substitute.For<IPushNotificationService>();
+
+        var räknade = await PushDispatcher.CountNewVersionDevicesAsync(db);
+        var skickade = await PushDispatcher.DispatchNewVersionAsync(db, push, "https://test.local", "1.2.0", "Text");
+
+        Assert.Equal(1, räknade);
+        Assert.Equal(skickade, räknade);
+    }
+
+    [Theory]
+    [InlineData("optedOut")]
+    [InlineData("inactive")]
+    [InlineData("deleted")]
+    [InlineData("suspendedAt")]
+    [InlineData("deletionScheduled")]
+    public async Task CountNewVersionDevicesAsync_RaknarInteDeSomInteFarPush(string state)
+    {
+        using var db = NewDb();
+        var (user, _, _) = SeedSubscriber(db);
+        if (state == "optedOut")
+        {
+            user.PushNyVersion = false;
+            db.SaveChanges();
+        }
+        else
+        {
+            MakeIneligible(db, user, state);
+        }
+
+        Assert.Equal(0, await PushDispatcher.CountNewVersionDevicesAsync(db));
+    }
+
     private static (User Admin, UserDevice Device) SeedAdminWithDevice(AppDbContext db, bool pushEnabled = true, string role = "Admin")
     {
         var admin = new User
