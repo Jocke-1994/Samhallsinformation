@@ -554,7 +554,7 @@ function FormPanel({
                   value={titel}
                   onChange={(e) => setTitel(e.target.value)}
                   placeholder="T.ex. 'Logga in och skapa konto'"
-                  className="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                  className="text-sm text-slate-800 bg-white dark:[color-scheme:dark] border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
                 />
               </div>
 
@@ -573,7 +573,7 @@ function FormPanel({
                     value={version}
                     onChange={(e) => setVersion(e.target.value)}
                     placeholder="1.1"
-                    className={`text-sm border rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100 ${versionGiltig ? 'border-slate-200' : 'border-red-400'}`}
+                    className={`text-sm text-slate-800 bg-white dark:[color-scheme:dark] border rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100 ${versionGiltig ? 'border-slate-200' : 'border-red-400'}`}
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -584,7 +584,7 @@ function FormPanel({
                     type="date"
                     value={datum}
                     onChange={(e) => setDatum(e.target.value)}
-                    className="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                    className="text-sm text-slate-800 bg-white dark:[color-scheme:dark] border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5 col-span-2 sm:col-span-1">
@@ -640,7 +640,7 @@ function FormPanel({
                           type="datetime-local"
                           value={schemaDatum}
                           onChange={(e) => setSchemaDatum(e.target.value)}
-                          className="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                          className="text-sm text-slate-800 bg-white dark:[color-scheme:dark] border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
                         />
                       </div>
 
@@ -666,7 +666,7 @@ function FormPanel({
                               type="datetime-local"
                               value={annonseDatum}
                               onChange={(e) => setAnnonseDatum(e.target.value)}
-                              className="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                              className="text-sm text-slate-800 bg-white dark:[color-scheme:dark] border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
                             />
                             {!annonseFoeLansering && (
                               <p className="text-xs text-red-500">
@@ -801,7 +801,7 @@ function FormPanel({
                               maxLength={PUSH_MAX_TECKEN}
                               onChange={(e) => setPushMeddelande(e.target.value)}
                               placeholder="Pushens meddelande"
-                              className="text-sm border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                              className="text-sm text-slate-800 bg-white dark:[color-scheme:dark] border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
                             />
                             <p className="text-[11px] text-slate-400 mt-1">
                               Så här ser den ut på en telefon
@@ -945,7 +945,7 @@ function FormPanel({
                         <select
                           value={p.plats}
                           onChange={(e) => updatePunkt(p.radId, 'plats', e.target.value)}
-                          className="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white focus:outline-none focus:border-violet-400 shrink-0"
+                          className="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white text-slate-700 focus:outline-none focus:border-violet-400 shrink-0"
                         >
                           {PLATS_OPTIONS.map((o) => (
                             <option key={o} value={o}>
@@ -996,7 +996,7 @@ function FormPanel({
 
                       {/* Prova själv — fast lista med mål, aldrig fritext (lib/provaSjalv.ts) */}
                       <label className="px-3 pb-3 flex items-center gap-2">
-                        <span className="text-[11px] font-semibold text-violet-700 shrink-0">
+                        <span className="text-[11px] font-semibold text-violet-700 dark:text-violet-300 shrink-0">
                           Prova själv
                         </span>
                         <select
@@ -1004,7 +1004,7 @@ function FormPanel({
                           onChange={(e) =>
                             updatePunkt(p.radId, 'provaSjalv', e.target.value || null)
                           }
-                          className="flex-1 min-w-0 text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white focus:outline-none focus:border-violet-400"
+                          className="flex-1 min-w-0 text-xs border border-slate-200 rounded-lg px-2 py-1 bg-white text-slate-700 focus:outline-none focus:border-violet-400"
                         >
                           <option value="">Ingen länk</option>
                           {PROVA_SJALV_MÅL.map((m) => (
