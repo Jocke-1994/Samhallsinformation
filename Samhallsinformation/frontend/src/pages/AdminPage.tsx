@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import AdminSidebar from '../components/Admin/AdminSidebar'
 import AdminBottenmeny from '../components/Admin/AdminBottenmeny'
+import AnpassaMeny from '../components/Admin/AnpassaMeny'
+import { useAdminBottenmeny } from '../hooks/useAdminBottenmeny'
+import { menyFör } from '../lib/adminBottenmeny'
 import { useArMobil, SMAL_FRAGA } from '../hooks/useArMobil'
 import {
   effektivAdminRoll,
@@ -164,6 +167,8 @@ export default function AdminPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   // Bottenmenyn renderas bara på smal skärm, så att varje sidknapp finns en gång.
   const smalSkärm = useArMobil(SMAL_FRAGA)
+  const [anpassaMeny, setAnpassaMeny] = useState(false)
+  const bottenmeny = useAdminBottenmeny()
   // Klockans lista har EN källa (V3-20, E6#11): båda notisfrågorna ägs här, inte av
   // sektionerna, så listan är komplett oavsett vilken flik som är öppen.
   const notiser = useAdminNotiser(isLoggedIn && (roll === 'Admin' || roll === 'Support'), adminRoll)
@@ -256,6 +261,7 @@ export default function AdminPage() {
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         badges={märken}
+        onAnpassaMeny={smalSkärm ? () => setAnpassaMeny(true) : undefined}
       />
 
       <div className="flex-1 flex flex-col overflow-hidden">
@@ -562,6 +568,7 @@ export default function AdminPage() {
           <AdminBottenmeny
             aktiv={aktivSektion}
             roll={adminRoll}
+            sidor={bottenmeny.sidor}
             märken={märken}
             merÖppen={sidebarOpen}
             onVälj={(s) => {
@@ -569,6 +576,16 @@ export default function AdminPage() {
               setSidebarOpen(false)
             }}
             onMer={() => setSidebarOpen((v) => !v)}
+          />
+        )}
+        {anpassaMeny && (
+          <AnpassaMeny
+            roll={adminRoll}
+            nuvarande={menyFör(adminRoll, bottenmeny.sidor)}
+            sparar={bottenmeny.sparar}
+            fel={bottenmeny.fel}
+            onSpara={(sidor) => bottenmeny.spara(sidor, () => setAnpassaMeny(false))}
+            onStäng={() => setAnpassaMeny(false)}
           />
         )}
       </div>
