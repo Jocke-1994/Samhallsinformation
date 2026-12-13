@@ -26,6 +26,14 @@ html.dark .border-slate-100 {
 html.dark .border-slate-200 {
   border-color: #334155;
 }
+/* Skiljelinjer mellan rader i listor (divide-y). Utan de här reglerna fick de
+   sin ljusa standardfärg och blev kritvita i mörkt läge. */
+html.dark .divide-slate-100 > :not(:last-child) {
+  border-color: #334155;
+}
+html.dark .divide-slate-50 > :not(:last-child) {
+  border-color: #293548;
+}
 
 html.dark .text-slate-900 {
   color: #f1f5f9;
@@ -104,6 +112,10 @@ html[data-theme='true-black'] .dark\:bg-slate-700 {
   background-color: #111111;
 }
 html[data-theme='true-black'] .border-slate-200 {
+  border-color: #1c1c1c;
+}
+html[data-theme='true-black'] .divide-slate-100 > :not(:last-child),
+html[data-theme='true-black'] .divide-slate-50 > :not(:last-child) {
   border-color: #1c1c1c;
 }
 html[data-theme='true-black'] .border-slate-700 {
