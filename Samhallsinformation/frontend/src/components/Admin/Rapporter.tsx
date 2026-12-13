@@ -220,17 +220,17 @@ export default function Rapporter({ onNavigate }: { onNavigate: (s: AdminSection
       {/* Nyckeltal */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {/* LIVE */}
-        <div className="relative bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-6 flex flex-col gap-2 items-center text-center">
+        <div className="relative bg-white rounded-2xl border border-slate-200 shadow-sm px-3 pt-8 pb-4 sm:px-5 sm:py-6 flex flex-col gap-2 items-center text-center">
           <span className="absolute top-2 right-2">
             <LiveBadge />
           </span>
           <div className="flex items-center gap-2">
-            <span className="text-2xl">👥</span>
+            <span className="hidden sm:inline text-2xl">👥</span>
             <span className="text-xs text-slate-400 font-medium uppercase tracking-wide">
               Registrerade användare
             </span>
           </div>
-          <p className="text-4xl font-bold text-violet-600">
+          <p className="text-3xl sm:text-4xl font-bold text-violet-600">
             {användareOkända ? '—' : riktigaAnvändare.length.toLocaleString('sv-SE')}
           </p>
           <p className="text-xs text-slate-400">
@@ -241,18 +241,18 @@ export default function Rapporter({ onNavigate }: { onNavigate: (s: AdminSection
         {/* LIVE */}
         <button
           onClick={() => onNavigate('felsökning')}
-          className="relative bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-6 flex flex-col gap-2 items-center text-center hover:shadow-md hover:border-slate-300 transition-all cursor-pointer"
+          className="relative bg-white rounded-2xl border border-slate-200 shadow-sm px-3 pt-8 pb-4 sm:px-5 sm:py-6 flex flex-col gap-2 items-center text-center hover:shadow-md hover:border-slate-300 transition-all cursor-pointer"
         >
           <span className="absolute top-2 right-2">
             <LiveBadge />
           </span>
           <div className="flex items-center gap-2">
-            <span className="text-2xl">📋</span>
+            <span className="hidden sm:inline text-2xl">📋</span>
             <span className="text-xs text-slate-400 font-medium uppercase tracking-wide">
               Händelser i databasen
             </span>
           </div>
-          <p className="text-4xl font-bold text-sky-600">
+          <p className="text-3xl sm:text-4xl font-bold text-sky-600">
             {isLoading ? '…' : statsOkänd ? '—' : (stats?.totalEvents ?? 0).toLocaleString('sv-SE')}
           </p>
           <p className="text-xs text-slate-400">
@@ -266,17 +266,17 @@ export default function Rapporter({ onNavigate }: { onNavigate: (s: AdminSection
         </button>
 
         {/* LIVE */}
-        <div className="relative bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-6 flex flex-col gap-2 items-center text-center">
+        <div className="relative bg-white rounded-2xl border border-slate-200 shadow-sm px-3 pt-8 pb-4 sm:px-5 sm:py-6 flex flex-col gap-2 items-center text-center">
           <span className="absolute top-2 right-2">
             <LiveBadge />
           </span>
           <div className="flex items-center gap-2">
-            <span className="text-2xl">🔔</span>
+            <span className="hidden sm:inline text-2xl">🔔</span>
             <span className="text-xs text-slate-400 font-medium uppercase tracking-wide">
               Notifieringar skickade
             </span>
           </div>
-          <p className="text-4xl font-bold text-green-600">
+          <p className="text-3xl sm:text-4xl font-bold text-green-600">
             {statsOkänd ? '—' : notisTotal.toLocaleString('sv-SE')}
           </p>
           <p className="text-xs text-slate-400">
@@ -287,12 +287,12 @@ export default function Rapporter({ onNavigate }: { onNavigate: (s: AdminSection
         {/* LIVE */}
         <button
           onClick={() => setFelModalÖppen(true)}
-          className="relative bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-6 flex flex-col gap-2 items-center text-center hover:shadow-md hover:border-slate-300 transition-all cursor-pointer"
+          className="relative bg-white rounded-2xl border border-slate-200 shadow-sm px-3 pt-8 pb-4 sm:px-5 sm:py-6 flex flex-col gap-2 items-center text-center hover:shadow-md hover:border-slate-300 transition-all cursor-pointer"
         >
           <span className="absolute top-2 right-2">
             <LiveBadge />
           </span>
-          <span className="absolute top-3 right-10 text-slate-300">
+          <span className="hidden sm:inline absolute top-3 right-10 text-slate-300">
             <svg
               width="14"
               height="14"
@@ -308,12 +308,14 @@ export default function Rapporter({ onNavigate }: { onNavigate: (s: AdminSection
             </svg>
           </span>
           <div className="flex items-center gap-2">
-            <span className="text-2xl">⚠️</span>
+            <span className="hidden sm:inline text-2xl">⚠️</span>
             <span className="text-xs text-slate-400 font-medium uppercase tracking-wide">
               Fel senaste 7 dagarna
             </span>
           </div>
-          <p className="text-4xl font-bold text-red-500">{felSummary?.totaltFel ?? '—'}</p>
+          <p className="text-3xl sm:text-4xl font-bold text-red-500">
+            {felSummary?.totaltFel ?? '—'}
+          </p>
           <p className="text-xs text-slate-400">
             {felSummary
               ? `${felSummary.kritiska} kritiska`
