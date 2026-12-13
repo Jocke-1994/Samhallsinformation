@@ -1,6 +1,6 @@
 ---
 typ: kartlaggning
-uppdaterad: 2026-11-09
+uppdaterad: 2026-12-13
 ---
 
 # Kartläggning — vilka scenarion finns, och har vi en rutin?
@@ -40,14 +40,12 @@ Gap:
   missad, push gick inte ut)
 
 ## Källhantering (Sandlådan → produktion)
-- 🟡 Ny källa: etablerat mönster sedan session 60 (torrkör mot riktiga
-  ingestorn lokalt → lägg in opublicerad i Sandlådan → efter ~1 vecka
-  publicera/vänta/stryk) men aldrig skrivet som rutin-not
-- 🔧 En publicerad källa börjar leverera trasig data: `IsActive=false`
-  ensamt räcker inte, hämtning/push fortsätter om `IsPublished` inte
-  också sätts (enhet-4, "Scenario: Trafikverket börjar leverera trasig
-  data…"). Rutin bör skrivas, men först klargöra vilken kombination som
-  faktiskt stoppar allt
+- ✅ [[1. Rutiner för admin/Lägga till en ny källa|Lägga till en ny källa]]
+  (skriven 2026-12-13, bygger på session 60 och skiva 6)
+- ✅ En publicerad källa börjar leverera trasig data: täcks av "Om det går
+  fel efteråt" i rutinen ovan. Klargjort 2026-12-13 i koden: Publicerad av
+  stoppar visning och push, och Aktiv av stoppar hämtningen
+  (`IngestorBackgroundService.ShouldIngest`). Båda av stoppar allt.
 - ❌ En källas flöde slutar fungera (RSS 404, bytt schema, fel
   Content-Type som i Ekobrottsmyndigheten-fallet session 60)
 - ❌ Dubblettkälla/id-krock mellan en seedad ingestor och en
@@ -72,8 +70,9 @@ Gap:
 - ❌ Dubbelpush till en användare med flera enheter (enhet-3)
 - ❌ Push fortsätter till en utloggad eller raderad användares enhet
   (enhet-3, enhet-5)
-- 🔧 En avstängd/avpublicerad källa fortsätter pusha (samma rotorsak
-  som källhanterings-gapet ovan)
+- ✅ En avstängd/avpublicerad källa fortsätter pusha: löst, verifierat i
+  koden 2026-12-13. `PushDispatcher` pushar inte för opublicerade källor,
+  och en inaktiv källa hämtar inget nytt att pusha om.
 
 ## Support utanför Konto-kategorin
 - ❌ Anonym feedback eller info@-ärende där ett schemalagt svar aldrig
