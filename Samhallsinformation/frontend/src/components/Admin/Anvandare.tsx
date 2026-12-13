@@ -33,6 +33,7 @@ import { searchEvents, type AdminSearchEvent } from '../../api/eventSearch'
 import KategoriFilterModal from '../Profile/MinaKallor/KategoriFilterModal'
 import { IngetKopplatAn } from '../common/MockBadge'
 import { HamtningsFel, MutationFel } from '../common/HamtningsStatus'
+import { useArMobil } from '../../hooks/useArMobil'
 import { visaFel } from '../../lib/felmeddelande'
 
 type Roll = 'Admin' | 'Support' | 'Betatestare' | 'Användare'
@@ -613,6 +614,7 @@ export default function Anvandare({
   const [statusFilter, setStatusFilter] = useState<Status | 'Alla'>('Alla')
   const [sökning, setSökning] = useState('')
   const [vald, setVald] = useState<Användare | null>(null)
+  const ärMobil = useArMobil()
   const [detaljFlik, setDetaljFlik] = useState<DetaljFlik>('oversikt')
   const [markerade, setMarkerade] = useState<Set<string>>(new Set())
   const [modal, setModal] = useState<'roller' | 'stäng-av' | 'radera' | null>(null)
@@ -1197,19 +1199,23 @@ export default function Anvandare({
       )}
 
       {/* Statistik */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-2 md:grid-cols-4 sm:gap-4">
         {[
           { label: 'Totalt', värde: antal.totalt, färg: 'text-slate-800' },
           { label: 'Aktiva', värde: antal.aktiva, färg: 'text-green-600' },
-          { label: 'Betatestare', värde: antal.betatestare, färg: 'text-amber-600' },
+          {
+            label: ärMobil ? 'Beta' : 'Betatestare',
+            värde: antal.betatestare,
+            färg: 'text-amber-600',
+          },
           { label: 'Avstängda', värde: antal.avstängda, färg: 'text-red-600' },
         ].map((s) => (
           <div
             key={s.label}
-            className="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-5 text-center"
+            className="bg-white rounded-2xl border border-slate-200 shadow-sm px-2 py-2.5 sm:px-5 sm:py-5 text-center"
           >
-            <p className={`text-3xl font-bold ${s.färg}`}>{s.värde}</p>
-            <p className="text-xs text-slate-400 mt-1 uppercase tracking-wide font-medium">
+            <p className={`text-xl sm:text-3xl font-bold ${s.färg}`}>{s.värde}</p>
+            <p className="text-[10px] sm:text-xs text-slate-400 sm:mt-1 uppercase tracking-wide font-medium">
               {s.label}
             </p>
           </div>
@@ -1218,7 +1224,7 @@ export default function Anvandare({
 
       {/* Tabell */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-3 flex-wrap min-h-[60px]">
+        <div className="px-3 sm:px-6 py-3 sm:py-4 border-b border-slate-100 flex items-center gap-2 sm:gap-3 flex-wrap min-h-[60px]">
           {markerade.size > 0 ? (
             <>
               <span className="text-sm font-medium text-violet-700">
@@ -1287,144 +1293,207 @@ export default function Anvandare({
           )}
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 text-xs text-slate-400 uppercase tracking-wide">
-                {!skrivskyddad && (
-                  <th className="px-6 py-3 w-10">
-                    <input
-                      type="checkbox"
-                      ref={rubrikCheckboxRef}
-                      checked={allaMarkerade}
-                      onChange={toggleAllaMarkerade}
-                      disabled={massmarkerbara.length === 0}
-                      aria-label="Markera alla"
-                      title="Markerar alla utom administratörer och ditt eget konto"
-                      className="rounded border-slate-300 text-violet-600 focus:ring-violet-400 cursor-pointer"
-                    />
-                  </th>
-                )}
-                <th className="text-left px-2 py-3 font-medium w-10">ID</th>
-                <th className="text-left px-4 py-3 font-medium">Användare</th>
-                <th className="text-left px-4 py-3 font-medium">Roller</th>
-                <th className="text-left px-4 py-3 font-medium">Status</th>
-                <th className="text-left px-4 py-3 font-medium">Registrerad</th>
-                <th className="text-left px-4 py-3 font-medium">Senast aktiv</th>
-                <th className="px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {filtrerade.map((u) => (
-                <tr
-                  key={u.id}
-                  className={`hover:bg-slate-50 transition-colors cursor-pointer ${markerade.has(u.id) ? 'bg-violet-50' : ''}`}
+        {ärMobil ? (
+          <ul className="divide-y divide-slate-100">
+            {filtrerade.map((u) => (
+              <li key={u.id}>
+                <button
+                  type="button"
                   onClick={() => öppnaDetalj(u)}
+                  className="w-full text-left px-4 py-3 flex items-center gap-3"
                 >
-                  {!skrivskyddad && (
-                    <td className="px-6 py-3" onClick={(e) => toggleMarkerad(e, u)}>
-                      <input
-                        type="checkbox"
-                        checked={markerade.has(u.id)}
-                        readOnly
-                        disabled={ärEgenRad(u)}
-                        aria-label={`Markera ${u.namn}`}
-                        title={ärEgenRad(u) ? 'Du kan inte massmarkera ditt eget konto' : undefined}
-                        className="rounded border-slate-300 text-violet-600 focus:ring-violet-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                      />
-                    </td>
-                  )}
-                  <td
-                    className="px-2 py-3 text-xs text-slate-400 font-mono cursor-help"
-                    title={`GUID: ${u.id}`}
-                  >
-                    #{u.joinNr}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-violet-100 flex items-center justify-center text-xs font-bold text-violet-700 shrink-0">
-                        {initialer(u.namn)}
-                      </div>
-                      <div>
-                        <p className="font-medium text-slate-800">{u.namn}</p>
-                        <p className="text-xs text-slate-400">{u.epost}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-1">
+                  <span className="w-9 h-9 rounded-full bg-violet-100 flex items-center justify-center text-xs font-bold text-violet-700 shrink-0">
+                    {initialer(u.namn)}
+                  </span>
+                  <span className="flex-1 min-w-0 flex flex-col gap-1">
+                    <span className="flex items-baseline gap-2">
+                      <span className="font-medium text-slate-800 truncate">{u.namn}</span>
+                      <span className="text-xs text-slate-400 font-mono shrink-0">#{u.joinNr}</span>
+                    </span>
+                    <span className="text-xs text-slate-400 truncate">{u.epost}</span>
+                    <span className="flex flex-wrap items-center gap-1">
                       {u.roller.map((r) => (
                         <span
                           key={r}
-                          className={`text-xs font-medium px-2 py-0.5 rounded-full border ${ROLL_CLS[r]}`}
+                          className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${ROLL_CLS[r]}`}
                         >
                           {r}
                         </span>
                       ))}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-col gap-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${STATUS_DOT[u.status]}`} />
-                        <span
-                          className={`text-xs font-medium px-2.5 py-1 rounded-full border ${STATUS_CLS[u.status]}`}
-                        >
-                          {u.status}
-                        </span>
-                      </div>
-                      {u.paminnelseAt && (
-                        <p className="text-xs text-amber-500 pl-4">
-                          ⏰ påminnelse {u.paminnelseAt}
-                        </p>
-                      )}
+                      <span
+                        className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${STATUS_CLS[u.status]}`}
+                      >
+                        {u.status}
+                      </span>
                       {u.raderasVid && (
-                        <p className="text-xs text-red-500 pl-4">🗑 raderas {u.raderasVid}</p>
+                        <span className="text-[11px] text-red-500">🗑 raderas {u.raderasVid}</span>
                       )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-slate-500">{u.registrerad}</td>
-                  <td className="px-4 py-3 text-sm text-slate-500">{u.senastAktiv}</td>
-                  <td className="px-4 py-3 text-right">
-                    <button className="text-xs text-violet-600 hover:text-violet-800 font-medium transition-colors whitespace-nowrap">
-                      Detaljer →
-                    </button>
-                  </td>
+                    </span>
+                  </span>
+                  <span aria-hidden="true" className="text-slate-300">
+                    ›
+                  </span>
+                </button>
+              </li>
+            ))}
+            {laddar && (
+              <li className="px-4 py-10 text-center text-sm text-slate-400">Laddar användare…</li>
+            )}
+            {laddningFel && (
+              <li className="px-4 py-10 text-center text-sm text-red-500">
+                Kunde inte hämta användarlistan. Försök ladda om sidan.
+              </li>
+            )}
+            {!laddar && !laddningFel && filtrerade.length === 0 && (
+              <li className="px-4 py-10 text-center text-sm text-slate-400">
+                Inga användare matchar filtret.
+              </li>
+            )}
+          </ul>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 text-xs text-slate-400 uppercase tracking-wide">
+                  {!skrivskyddad && (
+                    <th className="px-6 py-3 w-10">
+                      <input
+                        type="checkbox"
+                        ref={rubrikCheckboxRef}
+                        checked={allaMarkerade}
+                        onChange={toggleAllaMarkerade}
+                        disabled={massmarkerbara.length === 0}
+                        aria-label="Markera alla"
+                        title="Markerar alla utom administratörer och ditt eget konto"
+                        className="rounded border-slate-300 text-violet-600 focus:ring-violet-400 cursor-pointer"
+                      />
+                    </th>
+                  )}
+                  <th className="text-left px-2 py-3 font-medium w-10">ID</th>
+                  <th className="text-left px-4 py-3 font-medium">Användare</th>
+                  <th className="text-left px-4 py-3 font-medium">Roller</th>
+                  <th className="text-left px-4 py-3 font-medium">Status</th>
+                  <th className="text-left px-4 py-3 font-medium">Registrerad</th>
+                  <th className="text-left px-4 py-3 font-medium">Senast aktiv</th>
+                  <th className="px-4 py-3" />
                 </tr>
-              ))}
-              {laddar && (
-                <tr>
-                  <td
-                    colSpan={skrivskyddad ? 7 : 8}
-                    className="px-6 py-10 text-center text-sm text-slate-400"
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {filtrerade.map((u) => (
+                  <tr
+                    key={u.id}
+                    className={`hover:bg-slate-50 transition-colors cursor-pointer ${markerade.has(u.id) ? 'bg-violet-50' : ''}`}
+                    onClick={() => öppnaDetalj(u)}
                   >
-                    Laddar användare…
-                  </td>
-                </tr>
-              )}
-              {laddningFel && (
-                <tr>
-                  <td
-                    colSpan={skrivskyddad ? 7 : 8}
-                    className="px-6 py-10 text-center text-sm text-red-500"
-                  >
-                    Kunde inte hämta användarlistan. Försök ladda om sidan.
-                  </td>
-                </tr>
-              )}
-              {!laddar && !laddningFel && filtrerade.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={skrivskyddad ? 7 : 8}
-                    className="px-6 py-10 text-center text-sm text-slate-400"
-                  >
-                    Inga användare matchar filtret.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                    {!skrivskyddad && (
+                      <td className="px-6 py-3" onClick={(e) => toggleMarkerad(e, u)}>
+                        <input
+                          type="checkbox"
+                          checked={markerade.has(u.id)}
+                          readOnly
+                          disabled={ärEgenRad(u)}
+                          aria-label={`Markera ${u.namn}`}
+                          title={
+                            ärEgenRad(u) ? 'Du kan inte massmarkera ditt eget konto' : undefined
+                          }
+                          className="rounded border-slate-300 text-violet-600 focus:ring-violet-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        />
+                      </td>
+                    )}
+                    <td
+                      className="px-2 py-3 text-xs text-slate-400 font-mono cursor-help"
+                      title={`GUID: ${u.id}`}
+                    >
+                      #{u.joinNr}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-violet-100 flex items-center justify-center text-xs font-bold text-violet-700 shrink-0">
+                          {initialer(u.namn)}
+                        </div>
+                        <div>
+                          <p className="font-medium text-slate-800">{u.namn}</p>
+                          <p className="text-xs text-slate-400">{u.epost}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1">
+                        {u.roller.map((r) => (
+                          <span
+                            key={r}
+                            className={`text-xs font-medium px-2 py-0.5 rounded-full border ${ROLL_CLS[r]}`}
+                          >
+                            {r}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-col gap-0.5">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${STATUS_DOT[u.status]}`}
+                          />
+                          <span
+                            className={`text-xs font-medium px-2.5 py-1 rounded-full border ${STATUS_CLS[u.status]}`}
+                          >
+                            {u.status}
+                          </span>
+                        </div>
+                        {u.paminnelseAt && (
+                          <p className="text-xs text-amber-500 pl-4">
+                            ⏰ påminnelse {u.paminnelseAt}
+                          </p>
+                        )}
+                        {u.raderasVid && (
+                          <p className="text-xs text-red-500 pl-4">🗑 raderas {u.raderasVid}</p>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-slate-500">{u.registrerad}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500">{u.senastAktiv}</td>
+                    <td className="px-4 py-3 text-right">
+                      <button className="text-xs text-violet-600 hover:text-violet-800 font-medium transition-colors whitespace-nowrap">
+                        Detaljer →
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {laddar && (
+                  <tr>
+                    <td
+                      colSpan={skrivskyddad ? 7 : 8}
+                      className="px-6 py-10 text-center text-sm text-slate-400"
+                    >
+                      Laddar användare…
+                    </td>
+                  </tr>
+                )}
+                {laddningFel && (
+                  <tr>
+                    <td
+                      colSpan={skrivskyddad ? 7 : 8}
+                      className="px-6 py-10 text-center text-sm text-red-500"
+                    >
+                      Kunde inte hämta användarlistan. Försök ladda om sidan.
+                    </td>
+                  </tr>
+                )}
+                {!laddar && !laddningFel && filtrerade.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={skrivskyddad ? 7 : 8}
+                      className="px-6 py-10 text-center text-sm text-slate-400"
+                    >
+                      Inga användare matchar filtret.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Detaljpanel — backdrop */}
@@ -1438,14 +1507,14 @@ export default function Anvandare({
         {vald && (
           <div className="flex flex-col flex-1">
             {/* Header */}
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-3">
+            <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex items-start sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-full bg-violet-100 flex items-center justify-center text-sm font-bold text-violet-700 shrink-0">
                   {initialer(vald.namn)}
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-semibold text-slate-800">{vald.namn}</p>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-semibold text-slate-800 break-words">{vald.namn}</p>
                     <span
                       className={`text-xs font-medium px-2 py-0.5 rounded-full border ${STATUS_CLS[vald.status]}`}
                     >
@@ -1457,7 +1526,7 @@ export default function Anvandare({
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-400 mt-0.5 break-all">
                     {vald.epost} ·{' '}
                     <span
                       title={`GUID: ${vald.id}`}
@@ -1471,7 +1540,8 @@ export default function Anvandare({
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setVald(null)}
-                  className="text-slate-400 hover:text-slate-600 transition-colors text-lg leading-none"
+                  aria-label="Stäng"
+                  className="text-slate-400 hover:text-slate-600 transition-colors text-lg leading-none w-10 h-10 -mr-2 flex items-center justify-center"
                 >
                   ✕
                 </button>
@@ -1479,7 +1549,7 @@ export default function Anvandare({
             </div>
 
             {/* Flikar */}
-            <div className="flex border-b border-slate-100 px-6 overflow-x-auto">
+            <div className="flex border-b border-slate-100 px-2 sm:px-6 overflow-x-auto">
               {(
                 [
                   { id: 'oversikt', label: 'Översikt' },
@@ -1507,7 +1577,7 @@ export default function Anvandare({
             {/* ── Översikt ── */}
             {detaljFlik === 'oversikt' && (
               <div
-                className={`px-6 py-5 grid gap-8 ${skrivskyddad ? 'grid-cols-1' : 'grid-cols-2'}`}
+                className={`px-4 sm:px-6 py-5 grid gap-8 ${skrivskyddad ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}
               >
                 <div className="flex flex-col gap-5">
                   <div>
