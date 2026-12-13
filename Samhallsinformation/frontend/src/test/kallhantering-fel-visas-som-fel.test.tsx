@@ -164,7 +164,7 @@ describe('Källhantering — snabbväxlar och "Aktivera"', () => {
     vi.mocked(updateAdminSource).mockRejectedValue(new Error('updateAdminSource: 500'))
     rendera()
     const rad = (await screen.findByTitle('https://kalla.example/rss')).closest('tr')!
-    await userEvent.click(within(rad).getAllByRole('button')[0])
+    await userEvent.click(within(rad).getByRole('switch', { name: /^Aktiv:/ }))
 
     expect(await screen.findByText('Ändringen kunde inte sparas. Försök igen.')).toBeInTheDocument()
   })

@@ -10,6 +10,7 @@ import {
 } from '../../api/sources'
 import type { AdminSource } from '../../types'
 import ConfirmDialog from '../common/ConfirmDialog'
+import { useArMobil } from '../../hooks/useArMobil'
 import { MockBadge, MockBanner } from '../common/MockBadge'
 import { MutationFel } from '../common/HamtningsStatus'
 import { visaFel } from '../../lib/felmeddelande'
@@ -263,6 +264,39 @@ export const STATUS_DOT: Record<KällStatus, string> = {
 
 const KATEGORIER: Kategori[] = ['Nationell', 'Regional', 'Kommunal', 'Transport', 'Väder']
 
+// Brytare med synlig etikett, för korten på mobil: där finns ingen
+// kolumnrubrik som säger vad brytaren gäller.
+function Brytare({
+  etikett,
+  på,
+  färg,
+  onClick,
+}: {
+  etikett: string
+  på: boolean
+  färg: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={på}
+      onClick={onClick}
+      className="flex items-center gap-2 min-h-11 text-sm text-slate-600"
+    >
+      <span
+        className={`w-10 h-5 rounded-full relative transition-colors shrink-0 ${på ? färg : 'bg-slate-200'}`}
+      >
+        <span
+          className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${på ? 'left-5' : 'left-0.5'}`}
+        />
+      </span>
+      {etikett}
+    </button>
+  )
+}
+
 function relativeTime(iso: string | null): string {
   if (!iso) return '—'
   const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
@@ -428,6 +462,7 @@ export default function Kallhantering() {
   // Redigering: bara vilken källa som är öppen + det användaren ändrat. Övriga fält läses live
   // från serverns senaste läge (query-cachen), så formuläret aldrig håller en gammal kopia.
   const [redigerarId, setRedigerarId] = useState<number | null>(null)
+  const ärMobil = useArMobil()
   const [utkast, setUtkast] = useState<KällUtkast>({})
   const aktuellRedigerad =
     redigerarId != null ? kallor.find((k) => k.id === redigerarId) : undefined
@@ -599,6 +634,165 @@ export default function Kallhantering() {
   const inputCls =
     'bg-white text-slate-900 text-sm px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-violet-400 w-full'
 
+  // Redigeringsformuläret, delas av tabellen (dator) och korten (mobil).
+  function renderaRedigering() {
+    if (!redigerar) return null
+    return (
+      <>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-slate-500">Namn</label>
+            <input
+              type="text"
+              value={redigerar.namn}
+              onChange={(e) => setUtkast((u) => ({ ...u, namn: e.target.value }))}
+              className={inputCls}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-slate-500">URL</label>
+            <input
+              type="url"
+              value={redigerar.url}
+              onChange={(e) => setUtkast((u) => ({ ...u, url: e.target.value }))}
+              className={inputCls}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-slate-500">Kategori</label>
+            <select
+              value={redigerar.kategori}
+              onChange={(e) => setUtkast((u) => ({ ...u, kategori: e.target.value as Kategori }))}
+              className={selectCls}
+            >
+              {KATEGORIER.map((kat) => (
+                <option key={kat} value={kat}>
+                  {kat}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={`amne-${redigerar.id}`} className="text-xs font-medium text-slate-500">
+              Ämne
+            </label>
+            <select
+              id={`amne-${redigerar.id}`}
+              value={redigerar.amne}
+              onChange={(e) => setUtkast((u) => ({ ...u, amne: e.target.value }))}
+              disabled={amnenLaddar || amnenFel}
+              aria-describedby={
+                [
+                  amnenFel ? `amne-fel-${redigerar.id}` : '',
+                  ämnesSyskon.length > 0 ? `amne-grupp-${redigerar.id}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              }
+              className={selectCls}
+            >
+              {(amnen.includes(redigerar.amne) ? amnen : [redigerar.amne, ...amnen]).map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+            {ämnesSyskon.length > 0 && (
+              <p id={`amne-grupp-${redigerar.id}`} className="text-xs text-slate-500">
+                Gäller även {ämnesSyskon.join(', ')} (samma kortnamn).
+              </p>
+            )}
+            {amnenFel && (
+              <p id={`amne-fel-${redigerar.id}`} className="text-xs text-red-600">
+                Kunde inte hämta ämnena. Ladda om sidan för att byta ämne.
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor={`flodenamn-${redigerar.id}`}
+              className="text-xs font-medium text-slate-500"
+            >
+              Flödesnamn
+            </label>
+            <input
+              id={`flodenamn-${redigerar.id}`}
+              type="text"
+              maxLength={40}
+              value={redigerar.valtFlodeNamn ?? ''}
+              placeholder={aktuellRedigerad?.flodeNamn}
+              onChange={(e) => setUtkast((u) => ({ ...u, valtFlodeNamn: e.target.value }))}
+              aria-describedby={`floden-hjalp-${redigerar.id}`}
+              className={inputCls}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor={`flodeexempel-${redigerar.id}`}
+              className="text-xs font-medium text-slate-500"
+            >
+              Exempeltext
+            </label>
+            <input
+              id={`flodeexempel-${redigerar.id}`}
+              type="text"
+              maxLength={120}
+              value={redigerar.flodeExempel ?? ''}
+              placeholder="T.ex. en riktig rubrik från flödet"
+              onChange={(e) => setUtkast((u) => ({ ...u, flodeExempel: e.target.value }))}
+              aria-describedby={`floden-hjalp-${redigerar.id}`}
+              className={inputCls}
+            />
+          </div>
+          <p
+            id={`floden-hjalp-${redigerar.id}`}
+            className="sm:col-span-3 -mt-2 text-xs text-slate-500"
+          >
+            Visas när användaren väljer flöden i en källa med flera flöden. Tomt flödesnamn = det
+            som står i rutan.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 mt-3">
+          <button
+            onClick={() => setUtkast((u) => ({ ...u, publicerad: !redigerar.publicerad }))}
+            className={`w-10 h-5 rounded-full relative transition-colors shrink-0 ${redigerar.publicerad ? 'bg-green-500' : 'bg-slate-200'}`}
+          >
+            <span
+              className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${redigerar.publicerad ? 'left-5' : 'left-0.5'}`}
+            />
+          </button>
+          <span className="text-xs text-slate-500">
+            {redigerar.publicerad ? (
+              <span className="text-green-600 font-medium">Publicerad — synlig för besökare</span>
+            ) : (
+              <span className="text-amber-600 font-medium">Opublicerad — osynlig (testläge)</span>
+            )}
+          </span>
+        </div>
+        <MutationFel
+          fel={updateMutation.error}
+          reserv="Ändringen kunde inte sparas. Din inmatning finns kvar — försök igen."
+          className="mt-3"
+        />
+        <div className="flex gap-3 mt-4">
+          <button
+            onClick={sparaRedigering}
+            disabled={updateMutation.isPending}
+            className="bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-sm font-medium px-4 py-2 rounded-xl transition-colors"
+          >
+            {updateMutation.isPending ? 'Sparar...' : 'Spara'}
+          </button>
+          <button
+            onClick={() => öppnaRedigering(null)}
+            className="text-sm text-slate-400 hover:text-slate-600 transition-colors"
+          >
+            Avbryt
+          </button>
+        </div>
+      </>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-5">
       {attTaBort && (
@@ -617,7 +811,7 @@ export default function Kallhantering() {
       )}
 
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
             Källhantering
@@ -638,7 +832,7 @@ export default function Kallhantering() {
             setVisaForm(true)
             öppnaRedigering(null)
           }}
-          className="bg-violet-600 hover:bg-violet-500 text-white text-sm font-medium px-4 py-2 rounded-xl transition-colors"
+          className="bg-violet-600 hover:bg-violet-500 text-white text-sm font-medium px-4 py-2 rounded-xl transition-colors whitespace-nowrap"
         >
           + Lägg till källa
         </button>
@@ -773,7 +967,7 @@ export default function Kallhantering() {
           value={sök}
           onChange={(e) => setSök(e.target.value)}
           placeholder="Sök källa eller URL..."
-          className="bg-white text-slate-900 text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-1 focus:ring-violet-400 w-64"
+          className="bg-white text-slate-900 text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-1 focus:ring-violet-400 w-full sm:w-64"
         />
         <select
           value={filterKat}
@@ -789,329 +983,257 @@ export default function Kallhantering() {
         </select>
       </div>
 
-      {/* Tabell */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <table className="w-full text-sm table-fixed">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200 text-left">
-              <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide w-[40%]">
-                Källa
-              </th>
-              <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide w-28">
-                Kategori
-              </th>
-              <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide text-right w-24">
-                Händelser
-              </th>
-              <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide text-center w-20">
-                Aktiv
-              </th>
-              <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide text-center w-24">
-                Publicerad
-              </th>
-              <th className="px-5 py-3 w-44" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {isLoading ? (
-              <tr>
-                <td colSpan={6} className="px-5 py-12 text-center text-sm text-slate-400">
-                  Laddar källor...
-                </td>
-              </tr>
-            ) : (
-              filtrerade.map((k) => (
-                <>
-                  <tr key={k.id} className="hover:bg-slate-50 transition-colors group">
-                    <td className="px-5 py-4 min-w-0">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${STATUS_DOT[k.status]}`} />
-                        <div className="min-w-0">
-                          <p className="font-medium text-slate-800 truncate">{k.namn}</p>
-                          <p
-                            className="text-xs text-slate-400 mt-0.5 font-mono truncate"
-                            title={k.url}
-                          >
-                            {k.url}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <span className="text-xs font-medium bg-slate-100 text-slate-600 px-3 py-1 rounded-full">
-                        {k.kategori}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4 text-sm text-slate-700 text-right font-medium tabular-nums">
-                      {k.händelser.toLocaleString('sv-SE')}
-                    </td>
-                    <td className="px-5 py-4 text-center">
-                      <button
-                        onClick={() => toggleAktiv(k)}
-                        className={`w-10 h-5 rounded-full relative transition-colors ${k.aktiv ? 'bg-violet-600' : 'bg-slate-200'}`}
-                      >
-                        <span
-                          className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${k.aktiv ? 'left-5' : 'left-0.5'}`}
-                        />
-                      </button>
-                    </td>
-                    <td className="px-5 py-4 text-center">
-                      <button
-                        onClick={() => togglePublicerad(k)}
-                        title={
-                          k.publicerad
-                            ? 'Publicerad — synlig för besökare'
-                            : 'Opublicerad — osynlig för besökare'
-                        }
-                        className={`w-10 h-5 rounded-full relative transition-colors ${k.publicerad ? 'bg-green-500' : 'bg-slate-200'}`}
-                      >
-                        <span
-                          className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${k.publicerad ? 'left-5' : 'left-0.5'}`}
-                        />
-                      </button>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3 justify-end">
-                        {sparad === k.id && (
-                          <span className="text-xs text-green-500 font-medium">✓</span>
-                        )}
-                        <span className="text-xs text-slate-400 tabular-nums">
-                          {k.senastKontroll}
-                        </span>
-                        <button
-                          onClick={() => resyncMutation.mutate(k.id)}
-                          disabled={resyncMutation.isPending && resyncMutation.variables === k.id}
-                          title="Hämta om och skriv över redan sparade händelser med senaste ingestor-logiken"
-                          className="text-xs text-sky-600 hover:text-sky-800 font-medium [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all disabled:opacity-50"
-                        >
-                          {resyncMutation.isPending && resyncMutation.variables === k.id
-                            ? 'Synkar...'
-                            : 'Synka om'}
-                        </button>
-                        <button
-                          onClick={() => öppnaRedigering(redigerarId === k.id ? null : k.id)}
-                          className="text-xs text-violet-600 hover:text-violet-800 font-medium [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all"
-                        >
-                          Redigera
-                        </button>
-                        <button
-                          onClick={() => begärTaBort(k)}
-                          className="text-xs text-red-400 hover:text-red-600 font-medium [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all"
-                        >
-                          Ta bort
-                        </button>
-                      </div>
-                      {resyncResultat?.id === k.id && (
-                        <p
-                          className={`text-xs text-right mt-1 font-medium ${resyncResultat.text.startsWith('✗') ? 'text-red-500' : 'text-green-600'}`}
-                        >
-                          {resyncResultat.text}
-                        </p>
-                      )}
-                      {k.fetchError && (
-                        <p
-                          className="text-xs text-red-500 mt-1 text-right truncate max-w-[16rem] ml-auto"
-                          title={k.fetchError}
-                        >
-                          {k.fetchError}
-                        </p>
-                      )}
-                    </td>
-                  </tr>
-
-                  {/* Inline redigering */}
+      {/* Kort på mobil (under 640 px): tabellen får inte plats, och namnet och
+          brytarna klipptes bort. Källor med hämtningsfel visas först. Bara en
+          av vyerna renderas, så att varje knapp finns en gång. */}
+      {ärMobil ? (
+        <div className="flex flex-col gap-3">
+          {isLoading ? (
+            <p className="py-8 text-center text-sm text-slate-400">Laddar källor...</p>
+          ) : (
+            [...filtrerade]
+              .sort((a, b) => Number(!!b.fetchError) - Number(!!a.fetchError))
+              .map((k) => (
+                <div
+                  key={k.id}
+                  className={`bg-white rounded-2xl border shadow-sm p-4 ${k.fetchError ? 'border-red-300' : 'border-slate-200'}`}
+                >
+                  <div className="flex items-start gap-2">
+                    <span
+                      className={`w-2 h-2 mt-1.5 rounded-full shrink-0 ${STATUS_DOT[k.status]}`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-slate-800 break-words">{k.namn}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {k.amne} · {k.händelser.toLocaleString('sv-SE')} händelser
+                        {k.senastKontroll ? ` · ${k.senastKontroll}` : ''}
+                      </p>
+                    </div>
+                    {sparad === k.id && (
+                      <span className="text-xs text-green-500 font-medium">✓</span>
+                    )}
+                  </div>
+                  {k.fetchError && (
+                    <p className="text-xs text-red-600 mt-2 break-words">Fel: {k.fetchError}</p>
+                  )}
+                  {resyncResultat?.id === k.id && (
+                    <p
+                      className={`text-xs mt-2 font-medium ${resyncResultat.text.startsWith('✗') ? 'text-red-500' : 'text-green-600'}`}
+                    >
+                      {resyncResultat.text}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-x-6 gap-y-2 mt-3">
+                    <Brytare
+                      etikett="Aktiv"
+                      på={k.aktiv}
+                      färg="bg-violet-600"
+                      onClick={() => toggleAktiv(k)}
+                    />
+                    <Brytare
+                      etikett="Publicerad"
+                      på={k.publicerad}
+                      färg="bg-green-500"
+                      onClick={() => togglePublicerad(k)}
+                    />
+                  </div>
+                  <div className="flex gap-1 mt-2 -mx-2">
+                    <button
+                      onClick={() => öppnaRedigering(redigerarId === k.id ? null : k.id)}
+                      className="min-h-11 px-2 text-sm text-violet-600 font-medium"
+                    >
+                      {redigerarId === k.id ? 'Stäng' : 'Redigera'}
+                    </button>
+                    <button
+                      onClick={() => resyncMutation.mutate(k.id)}
+                      disabled={resyncMutation.isPending && resyncMutation.variables === k.id}
+                      className="min-h-11 px-2 text-sm text-sky-600 font-medium disabled:opacity-50"
+                    >
+                      {resyncMutation.isPending && resyncMutation.variables === k.id
+                        ? 'Synkar...'
+                        : 'Synka om'}
+                    </button>
+                    <button
+                      onClick={() => begärTaBort(k)}
+                      className="min-h-11 px-2 ml-auto text-sm text-red-500 font-medium"
+                    >
+                      Ta bort
+                    </button>
+                  </div>
                   {redigerar?.id === k.id && (
-                    <tr key={`edit-${k.id}`}>
-                      <td
-                        colSpan={6}
-                        className="bg-violet-50 border-t border-b border-violet-100 px-5 py-4"
-                      >
-                        <div className="grid grid-cols-3 gap-4">
-                          <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-medium text-slate-500">Namn</label>
-                            <input
-                              type="text"
-                              value={redigerar.namn}
-                              onChange={(e) => setUtkast((u) => ({ ...u, namn: e.target.value }))}
-                              className={inputCls}
-                            />
-                          </div>
-                          <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-medium text-slate-500">URL</label>
-                            <input
-                              type="url"
-                              value={redigerar.url}
-                              onChange={(e) => setUtkast((u) => ({ ...u, url: e.target.value }))}
-                              className={inputCls}
-                            />
-                          </div>
-                          <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-medium text-slate-500">Kategori</label>
-                            <select
-                              value={redigerar.kategori}
-                              onChange={(e) =>
-                                setUtkast((u) => ({ ...u, kategori: e.target.value as Kategori }))
-                              }
-                              className={selectCls}
+                    <div className="mt-2 -mx-4 -mb-4 px-4 py-4 bg-violet-50 border-t border-violet-100 rounded-b-2xl">
+                      {renderaRedigering()}
+                    </div>
+                  )}
+                </div>
+              ))
+          )}
+          {!isLoading && !isError && filtrerade.length === 0 && (
+            <p className="py-8 text-center text-sm text-slate-400">Inga källor matchar filtret.</p>
+          )}
+        </div>
+      ) : (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <table className="w-full text-sm table-fixed">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-left">
+                <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide w-[40%]">
+                  Källa
+                </th>
+                <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide w-28">
+                  Kategori
+                </th>
+                <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide text-right w-24">
+                  Händelser
+                </th>
+                <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide text-center w-20">
+                  Aktiv
+                </th>
+                <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide text-center w-24">
+                  Publicerad
+                </th>
+                <th className="px-5 py-3 w-44" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-12 text-center text-sm text-slate-400">
+                    Laddar källor...
+                  </td>
+                </tr>
+              ) : (
+                filtrerade.map((k) => (
+                  <>
+                    <tr key={k.id} className="hover:bg-slate-50 transition-colors group">
+                      <td className="px-5 py-4 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${STATUS_DOT[k.status]}`}
+                          />
+                          <div className="min-w-0">
+                            <p className="font-medium text-slate-800 truncate">{k.namn}</p>
+                            <p
+                              className="text-xs text-slate-400 mt-0.5 font-mono truncate"
+                              title={k.url}
                             >
-                              {KATEGORIER.map((kat) => (
-                                <option key={kat} value={kat}>
-                                  {kat}
-                                </option>
-                              ))}
-                            </select>
+                              {k.url}
+                            </p>
                           </div>
-                          <div className="flex flex-col gap-1.5">
-                            <label
-                              htmlFor={`amne-${redigerar.id}`}
-                              className="text-xs font-medium text-slate-500"
-                            >
-                              Ämne
-                            </label>
-                            <select
-                              id={`amne-${redigerar.id}`}
-                              value={redigerar.amne}
-                              onChange={(e) => setUtkast((u) => ({ ...u, amne: e.target.value }))}
-                              disabled={amnenLaddar || amnenFel}
-                              aria-describedby={
-                                [
-                                  amnenFel ? `amne-fel-${redigerar.id}` : '',
-                                  ämnesSyskon.length > 0 ? `amne-grupp-${redigerar.id}` : '',
-                                ]
-                                  .filter(Boolean)
-                                  .join(' ') || undefined
-                              }
-                              className={selectCls}
-                            >
-                              {(amnen.includes(redigerar.amne)
-                                ? amnen
-                                : [redigerar.amne, ...amnen]
-                              ).map((a) => (
-                                <option key={a} value={a}>
-                                  {a}
-                                </option>
-                              ))}
-                            </select>
-                            {ämnesSyskon.length > 0 && (
-                              <p
-                                id={`amne-grupp-${redigerar.id}`}
-                                className="text-xs text-slate-500"
-                              >
-                                Gäller även {ämnesSyskon.join(', ')} (samma kortnamn).
-                              </p>
-                            )}
-                            {amnenFel && (
-                              <p id={`amne-fel-${redigerar.id}`} className="text-xs text-red-600">
-                                Kunde inte hämta ämnena. Ladda om sidan för att byta ämne.
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex flex-col gap-1.5">
-                            <label
-                              htmlFor={`flodenamn-${redigerar.id}`}
-                              className="text-xs font-medium text-slate-500"
-                            >
-                              Flödesnamn
-                            </label>
-                            <input
-                              id={`flodenamn-${redigerar.id}`}
-                              type="text"
-                              maxLength={40}
-                              value={redigerar.valtFlodeNamn ?? ''}
-                              placeholder={aktuellRedigerad?.flodeNamn}
-                              onChange={(e) =>
-                                setUtkast((u) => ({ ...u, valtFlodeNamn: e.target.value }))
-                              }
-                              aria-describedby={`floden-hjalp-${redigerar.id}`}
-                              className={inputCls}
-                            />
-                          </div>
-                          <div className="flex flex-col gap-1.5">
-                            <label
-                              htmlFor={`flodeexempel-${redigerar.id}`}
-                              className="text-xs font-medium text-slate-500"
-                            >
-                              Exempeltext
-                            </label>
-                            <input
-                              id={`flodeexempel-${redigerar.id}`}
-                              type="text"
-                              maxLength={120}
-                              value={redigerar.flodeExempel ?? ''}
-                              placeholder="T.ex. en riktig rubrik från flödet"
-                              onChange={(e) =>
-                                setUtkast((u) => ({ ...u, flodeExempel: e.target.value }))
-                              }
-                              aria-describedby={`floden-hjalp-${redigerar.id}`}
-                              className={inputCls}
-                            />
-                          </div>
-                          <p
-                            id={`floden-hjalp-${redigerar.id}`}
-                            className="col-span-3 -mt-2 text-xs text-slate-500"
-                          >
-                            Visas när användaren väljer flöden i en källa med flera flöden. Tomt
-                            flödesnamn = det som står i rutan.
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 mt-3">
-                          <button
-                            onClick={() =>
-                              setUtkast((u) => ({ ...u, publicerad: !redigerar.publicerad }))
-                            }
-                            className={`w-10 h-5 rounded-full relative transition-colors shrink-0 ${redigerar.publicerad ? 'bg-green-500' : 'bg-slate-200'}`}
-                          >
-                            <span
-                              className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${redigerar.publicerad ? 'left-5' : 'left-0.5'}`}
-                            />
-                          </button>
-                          <span className="text-xs text-slate-500">
-                            {redigerar.publicerad ? (
-                              <span className="text-green-600 font-medium">
-                                Publicerad — synlig för besökare
-                              </span>
-                            ) : (
-                              <span className="text-amber-600 font-medium">
-                                Opublicerad — osynlig (testläge)
-                              </span>
-                            )}
-                          </span>
-                        </div>
-                        <MutationFel
-                          fel={updateMutation.error}
-                          reserv="Ändringen kunde inte sparas. Din inmatning finns kvar — försök igen."
-                          className="mt-3"
-                        />
-                        <div className="flex gap-3 mt-4">
-                          <button
-                            onClick={sparaRedigering}
-                            disabled={updateMutation.isPending}
-                            className="bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-sm font-medium px-4 py-2 rounded-xl transition-colors"
-                          >
-                            {updateMutation.isPending ? 'Sparar...' : 'Spara'}
-                          </button>
-                          <button
-                            onClick={() => öppnaRedigering(null)}
-                            className="text-sm text-slate-400 hover:text-slate-600 transition-colors"
-                          >
-                            Avbryt
-                          </button>
                         </div>
                       </td>
+                      <td className="px-5 py-4">
+                        <span className="text-xs font-medium bg-slate-100 text-slate-600 px-3 py-1 rounded-full">
+                          {k.kategori}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 text-sm text-slate-700 text-right font-medium tabular-nums">
+                        {k.händelser.toLocaleString('sv-SE')}
+                      </td>
+                      <td className="px-5 py-4 text-center">
+                        <button
+                          onClick={() => toggleAktiv(k)}
+                          role="switch"
+                          aria-checked={k.aktiv}
+                          aria-label={`Aktiv: ${k.namn}`}
+                          className={`w-10 h-5 rounded-full relative transition-colors ${k.aktiv ? 'bg-violet-600' : 'bg-slate-200'}`}
+                        >
+                          <span
+                            className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${k.aktiv ? 'left-5' : 'left-0.5'}`}
+                          />
+                        </button>
+                      </td>
+                      <td className="px-5 py-4 text-center">
+                        <button
+                          onClick={() => togglePublicerad(k)}
+                          role="switch"
+                          aria-checked={k.publicerad}
+                          aria-label={`Publicerad: ${k.namn}`}
+                          title={
+                            k.publicerad
+                              ? 'Publicerad — synlig för besökare'
+                              : 'Opublicerad — osynlig för besökare'
+                          }
+                          className={`w-10 h-5 rounded-full relative transition-colors ${k.publicerad ? 'bg-green-500' : 'bg-slate-200'}`}
+                        >
+                          <span
+                            className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-all ${k.publicerad ? 'left-5' : 'left-0.5'}`}
+                          />
+                        </button>
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-3 justify-end">
+                          {sparad === k.id && (
+                            <span className="text-xs text-green-500 font-medium">✓</span>
+                          )}
+                          <span className="text-xs text-slate-400 tabular-nums">
+                            {k.senastKontroll}
+                          </span>
+                          <button
+                            onClick={() => resyncMutation.mutate(k.id)}
+                            disabled={resyncMutation.isPending && resyncMutation.variables === k.id}
+                            title="Hämta om och skriv över redan sparade händelser med senaste ingestor-logiken"
+                            className="text-xs text-sky-600 hover:text-sky-800 font-medium [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all disabled:opacity-50"
+                          >
+                            {resyncMutation.isPending && resyncMutation.variables === k.id
+                              ? 'Synkar...'
+                              : 'Synka om'}
+                          </button>
+                          <button
+                            onClick={() => öppnaRedigering(redigerarId === k.id ? null : k.id)}
+                            className="text-xs text-violet-600 hover:text-violet-800 font-medium [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all"
+                          >
+                            Redigera
+                          </button>
+                          <button
+                            onClick={() => begärTaBort(k)}
+                            className="text-xs text-red-400 hover:text-red-600 font-medium [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all"
+                          >
+                            Ta bort
+                          </button>
+                        </div>
+                        {resyncResultat?.id === k.id && (
+                          <p
+                            className={`text-xs text-right mt-1 font-medium ${resyncResultat.text.startsWith('✗') ? 'text-red-500' : 'text-green-600'}`}
+                          >
+                            {resyncResultat.text}
+                          </p>
+                        )}
+                        {k.fetchError && (
+                          <p
+                            className="text-xs text-red-500 mt-1 text-right truncate max-w-[16rem] ml-auto"
+                            title={k.fetchError}
+                          >
+                            {k.fetchError}
+                          </p>
+                        )}
+                      </td>
                     </tr>
-                  )}
-                </>
-              ))
-            )}
-          </tbody>
-        </table>
 
-        {!isLoading && !isError && filtrerade.length === 0 && (
-          <div className="px-5 py-12 text-center text-sm text-slate-400">
-            Inga källor matchar filtret.
-          </div>
-        )}
-      </div>
+                    {/* Inline redigering */}
+                    {redigerar?.id === k.id && (
+                      <tr key={`edit-${k.id}`}>
+                        <td
+                          colSpan={6}
+                          className="bg-violet-50 border-t border-b border-violet-100 px-5 py-4"
+                        >
+                          {renderaRedigering()}
+                        </td>
+                      </tr>
+                    )}
+                  </>
+                ))
+              )}
+            </tbody>
+          </table>
+
+          {!isLoading && !isError && filtrerade.length === 0 && (
+            <div className="px-5 py-12 text-center text-sm text-slate-400">
+              Inga källor matchar filtret.
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Schemalagda ändringar */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">

@@ -494,7 +494,7 @@ export default function MaintenanceBannerAdmin() {
         />
       )}
 
-      <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+      <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
             Driftmeddelanden
@@ -509,7 +509,7 @@ export default function MaintenanceBannerAdmin() {
         </div>
         <button
           onClick={öppnaSkapa}
-          className="text-sm font-semibold px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white transition-colors shrink-0"
+          className="text-sm font-semibold px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white transition-colors shrink-0 whitespace-nowrap"
         >
           + Nytt meddelande
         </button>
@@ -536,9 +536,12 @@ export default function MaintenanceBannerAdmin() {
           {sorterade.map((b) => {
             const s = status(b)
             return (
-              <div key={b.id} className="flex items-center justify-between gap-4 px-6 py-4">
+              <div
+                key={b.id}
+                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 px-4 sm:px-6 py-4"
+              >
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm text-slate-800 truncate">
+                  <p className="text-sm text-slate-800 break-words sm:truncate">
                     {b.rubrik && <span className="text-slate-500">{b.rubrik}: </span>}
                     {b.message}
                   </p>
@@ -548,29 +551,33 @@ export default function MaintenanceBannerAdmin() {
                     {b.lankUrl && <> · Läs mer → {b.lankUrl}</>}
                   </p>
                 </div>
-                <span
-                  className={`text-xs font-semibold px-2.5 py-1 rounded-full border shrink-0 ${(STIL_INFO[b.stil] ?? STIL_INFO.Drift).pill}`}
-                >
-                  {b.stil}
-                </span>
-                <span
-                  className={`text-xs font-semibold px-2.5 py-1 rounded-full border shrink-0 ${s.färg}`}
-                >
-                  {s.text}
-                </span>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    onClick={() => öppnaRedigera(b)}
-                    className="text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 transition-colors"
+                {/* Mobil: etiketter och knappar på en egen rad som får radbrytas,
+                    så att inget hamnar utanför skärmen. */}
+                <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                  <span
+                    className={`text-xs font-semibold px-2.5 py-1 rounded-full border shrink-0 ${(STIL_INFO[b.stil] ?? STIL_INFO.Drift).pill}`}
                   >
-                    Redigera
-                  </button>
-                  <button
-                    onClick={() => setTaBort(b)}
-                    className="text-xs font-medium px-2.5 py-1 rounded-lg border border-red-200 text-red-500 hover:bg-red-50 transition-colors"
+                    {b.stil}
+                  </span>
+                  <span
+                    className={`text-xs font-semibold px-2.5 py-1 rounded-full border shrink-0 ${s.färg}`}
                   >
-                    Ta bort
-                  </button>
+                    {s.text}
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0 ml-auto sm:ml-0">
+                    <button
+                      onClick={() => öppnaRedigera(b)}
+                      className="text-xs font-medium px-3 min-h-9 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 transition-colors"
+                    >
+                      Redigera
+                    </button>
+                    <button
+                      onClick={() => setTaBort(b)}
+                      className="text-xs font-medium px-3 min-h-9 rounded-lg border border-red-200 text-red-500 hover:bg-red-50 transition-colors"
+                    >
+                      Ta bort
+                    </button>
+                  </div>
                 </div>
               </div>
             )

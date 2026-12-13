@@ -159,11 +159,7 @@ describe('Snabbknappar skickar bara sitt eget fält (V3-21)', () => {
   it('Publicera-växeln i raden skickar bara isPublished', async () => {
     renderaMedQuery()
     const rad = (await screen.findByTitle('https://kalla.example/rss')).closest('tr')!
-    const knappar = within(rad).getAllByRole('button')
-    // Raden har två växlar (Publicerad, Aktiv) före Synka om/Redigera/Ta bort.
-    const publicera = knappar.find((b) => b.getAttribute('title')?.match(/publicer/i))
-    expect(publicera).toBeTruthy()
-    await userEvent.click(publicera!)
+    await userEvent.click(within(rad).getByRole('switch', { name: /^Publicerad:/ }))
 
     await waitFor(() => expect(updateAdminSource).toHaveBeenCalledTimes(1))
     expect(updateAdminSource).toHaveBeenCalledWith(7, { isPublished: true })
@@ -176,8 +172,7 @@ describe('Aktiv-växeln (V3-21)', () => {
     vi.mocked(updateAdminSource).mockReset().mockResolvedValue(KÄLLA)
     renderaMedQuery()
     const rad = (await screen.findByTitle('https://kalla.example/rss')).closest('tr')!
-    // Första knappen i raden är Aktiv-växeln (saknar titel/etikett).
-    await userEvent.click(within(rad).getAllByRole('button')[0])
+    await userEvent.click(within(rad).getByRole('switch', { name: /^Aktiv:/ }))
 
     await waitFor(() => expect(updateAdminSource).toHaveBeenCalledTimes(1))
     expect(updateAdminSource).toHaveBeenCalledWith(7, { isActive: false })
