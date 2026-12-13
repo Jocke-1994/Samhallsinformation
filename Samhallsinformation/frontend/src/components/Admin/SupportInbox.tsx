@@ -21,6 +21,7 @@ import {
 import { createFeatureIdea } from '../../api/featureIdeas'
 import type { PendingNotis } from '../../types/adminNotis'
 import { HamtningsFel, MutationFel } from '../common/HamtningsStatus'
+import { useArMobil } from '../../hooks/useArMobil'
 import { visaFel } from '../../lib/felmeddelande'
 
 // ---------------------------------------------------------------------------
@@ -427,17 +428,14 @@ function ArendeModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/40"
+      className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center sm:p-6 bg-black/40"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col overflow-hidden"
-        style={{ maxHeight: '90vh' }}
-      >
+      <div className="bg-white sm:rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col overflow-hidden h-[100dvh] sm:h-auto sm:max-h-[90vh]">
         {/* Header */}
-        <div className="px-7 py-5 border-b border-slate-200 flex items-start justify-between gap-4 shrink-0">
+        <div className="px-4 sm:px-7 py-4 sm:py-5 border-b border-slate-200 flex items-start justify-between gap-4 shrink-0">
           <div className="flex flex-col gap-1.5 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-mono text-xs text-slate-400">{ticketNr(ticket)}</span>
@@ -452,7 +450,8 @@ function ArendeModal({
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 text-xl shrink-0 mt-0.5"
+            aria-label="Stäng ärendet"
+            className="text-slate-400 hover:text-slate-600 text-xl shrink-0 -mr-2 -mt-1 w-10 h-10 flex items-center justify-center"
           >
             ✕
           </button>
@@ -462,7 +461,7 @@ function ArendeModal({
         <div className="flex flex-col md:flex-row flex-1 overflow-y-auto md:overflow-hidden">
           {/* Vänster: konversation + svar */}
           <div className="flex-1 flex flex-col md:overflow-hidden border-b md:border-b-0 md:border-r border-slate-100">
-            <div className="flex-1 md:overflow-y-auto px-7 py-5 flex flex-col gap-3">
+            <div className="flex-1 md:overflow-y-auto px-4 sm:px-7 py-5 flex flex-col gap-3">
               {messages.map((m) => {
                 if (m.isInternal)
                   return (
@@ -1066,11 +1065,13 @@ function SortIcon({ active, dir }: { active: boolean; dir: SortDir }) {
 // value === null: antalet är okänt (hämtningen misslyckades) — visas som "—", aldrig som 0.
 function StatChip({ label, value, color }: { label: string; value: number | null; color: string }) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-5 text-center">
-      <p className={`text-3xl font-bold ${value === null ? 'text-slate-300' : color}`}>
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-2 py-2.5 sm:px-5 sm:py-5 text-center">
+      <p className={`text-xl sm:text-3xl font-bold ${value === null ? 'text-slate-300' : color}`}>
         {value ?? '—'}
       </p>
-      <p className="text-xs text-slate-400 mt-1 uppercase tracking-wide font-medium">{label}</p>
+      <p className="text-[10px] sm:text-xs text-slate-400 sm:mt-1 uppercase tracking-wide font-medium">
+        {label}
+      </p>
     </div>
   )
 }
@@ -1172,34 +1173,37 @@ export default function SupportInbox({
     })
 
   const thCls = 'py-3 text-xs font-medium text-slate-500 uppercase tracking-wide select-none'
+  const ärMobil = useArMobil()
+  const harPåminnelse = (a: AdminTicketListItemDto) =>
+    notiser.some((n) => n.ticketId === a.id && n.typ === 'påminnelse')
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-2 md:grid-cols-4 sm:gap-4">
         <StatChip
-          label="Totalt antal ärenden"
+          label={ärMobil ? 'Totalt' : 'Totalt antal ärenden'}
           value={ärendenOkända ? null : totalt}
           color="text-slate-800"
         />
         <StatChip
-          label="Öppna ärenden"
+          label={ärMobil ? 'Öppna' : 'Öppna ärenden'}
           value={ärendenOkända ? null : öppna}
           color="text-blue-600"
         />
         <StatChip
-          label="Under behandling"
+          label={ärMobil ? 'Pågår' : 'Under behandling'}
           value={ärendenOkända ? null : pågående}
           color="text-amber-600"
         />
         <StatChip
-          label="Hanterade ärenden"
+          label={ärMobil ? 'Klara' : 'Hanterade ärenden'}
           value={ärendenOkända ? null : hanterade}
           color="text-green-600"
         />
       </div>
 
       {/* Kanal-flikar */}
-      <div className="flex gap-1 bg-slate-100 rounded-lg p-1 w-fit">
+      <div className="flex gap-1 bg-slate-100 rounded-lg p-1 w-full sm:w-fit">
         {(
           [
             ['', 'Alla', 0],
@@ -1211,7 +1215,8 @@ export default function SupportInbox({
           <button
             key={val}
             onClick={() => setFlik(val)}
-            className={`flex items-center gap-1.5 text-xs px-4 py-1.5 rounded-md font-medium transition-colors ${flik === val ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+            aria-pressed={flik === val}
+            className={`flex flex-1 sm:flex-none justify-center items-center gap-1.5 text-xs px-2 sm:px-4 py-2 sm:py-1.5 rounded-md font-medium transition-colors ${flik === val ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
           >
             {label}
             {olästa > 0 && (
@@ -1224,11 +1229,11 @@ export default function SupportInbox({
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-6 py-3 border-b border-slate-200 flex items-center gap-3 flex-wrap">
+        <div className="px-3 sm:px-6 py-3 border-b border-slate-200 grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-3 sm:flex-wrap">
           <select
             value={statusFilter}
             onChange={(e) => setStatus(e.target.value as ArendeStatus | '')}
-            className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 focus:outline-none focus:border-violet-400 bg-white"
+            className="min-w-0 text-sm border border-slate-200 rounded-lg px-3 py-2 sm:py-1.5 text-slate-700 focus:outline-none focus:border-violet-400 bg-white"
           >
             <option value="">Alla statusar</option>
             {STATUS_ORDER.map((s) => (
@@ -1240,7 +1245,7 @@ export default function SupportInbox({
           <select
             value={kategoriFilter}
             onChange={(e) => setKategori(e.target.value)}
-            className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 focus:outline-none focus:border-violet-400 bg-white"
+            className="min-w-0 text-sm border border-slate-200 rounded-lg px-3 py-2 sm:py-1.5 text-slate-700 focus:outline-none focus:border-violet-400 bg-white"
           >
             <option value="">Alla kategorier</option>
             {ALLA_KATEGORIER.map((k) => (
@@ -1252,7 +1257,7 @@ export default function SupportInbox({
           <select
             value={tilldeladFilter}
             onChange={(e) => setTilldelad(e.target.value)}
-            className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 focus:outline-none focus:border-violet-400 bg-white"
+            className="min-w-0 text-sm border border-slate-200 rounded-lg px-3 py-2 sm:py-1.5 text-slate-700 focus:outline-none focus:border-violet-400 bg-white"
           >
             <option value="">Alla agenter</option>
             {agents.map((a) => (
@@ -1265,155 +1270,245 @@ export default function SupportInbox({
             value={sök}
             onChange={(e) => setSök(e.target.value)}
             placeholder="Sök ärende, användare..."
-            className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 focus:outline-none focus:border-violet-400 bg-white w-52 placeholder-slate-400"
+            className="text-sm border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 focus:outline-none focus:border-violet-400 bg-white col-span-2 sm:w-52 placeholder-slate-400"
           />
-          <span className="ml-auto text-xs text-slate-400">{filtrerade.length} ärenden</span>
+          <span className="col-span-2 sm:ml-auto text-xs text-slate-400">
+            {filtrerade.length} ärenden
+          </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-left">
-                <th className={`pl-5 pr-3 w-28 ${thCls}`}>Ärende-ID</th>
-                <th className={`px-4 ${thCls}`}>Ämne</th>
-                <th className={`px-4 w-44 ${thCls}`}>Användare</th>
-                <th className={`px-4 w-36 ${thCls}`}>Tilldelad</th>
-                <th className={`px-4 w-16 ${thCls}`}>⏰</th>
-                <th
-                  className={`px-4 w-44 cursor-pointer hover:text-slate-700 ${thCls}`}
-                  onClick={() => toggleSort('status')}
-                >
-                  Status <SortIcon active={sortField === 'status'} dir={sortDir} />
-                </th>
-                <th
-                  className={`px-4 w-24 cursor-pointer hover:text-slate-700 ${thCls}`}
-                  onClick={() => toggleSort('skapat')}
-                >
-                  Skapat <SortIcon active={sortField === 'skapat'} dir={sortDir} />
-                </th>
-                <th
-                  className={`pl-4 pr-5 w-28 cursor-pointer hover:text-slate-700 ${thCls}`}
-                  onClick={() => toggleSort('uppdaterat')}
-                >
-                  Uppdaterat <SortIcon active={sortField === 'uppdaterat'} dir={sortDir} />
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filtrerade.map((a) => {
-                const harSchema = false // syns bara i detaljvyn nu, listan har inte schemalagda åtgärder
-                const ärOläst = oläst(a)
-                return (
-                  <tr
-                    key={a.id}
+        {ärMobil ? (
+          <ul className="divide-y divide-slate-100">
+            {filtrerade.map((a) => {
+              const ärOläst = oläst(a)
+              const pågår = a.status === 'Öppet' || a.status === 'Under behandling'
+              return (
+                <li key={a.id}>
+                  <button
+                    type="button"
                     onClick={() => setÖppetId(a.id)}
-                    className={`cursor-pointer transition-colors ${ärOläst ? 'bg-violet-50/60 hover:bg-violet-100/60' : 'hover:bg-slate-50'}`}
+                    className={`w-full text-left px-4 py-3 flex flex-col gap-1.5 ${ärOläst ? 'bg-violet-50/60' : ''}`}
                   >
-                    <td className="pl-5 pr-3 py-4 font-mono text-xs text-slate-400">
-                      <span className="flex items-center gap-1.5">
-                        {ärOläst && (
-                          <span
-                            className="w-2 h-2 rounded-full bg-violet-500 shrink-0"
-                            title="Oläst"
-                          />
-                        )}
-                        {ticketNr(a)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4">
-                      <div className="flex items-center gap-1.5 mb-1">
-                        <span className="text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full inline-block">
-                          {a.category}
-                        </span>
-                        <span className="text-[10px] text-violet-500 bg-violet-50 px-2 py-0.5 rounded-full inline-block">
-                          {KANAL_LABELS[a.channel] ?? a.channel}
-                        </span>
-                      </div>
-                      <p
-                        className={`text-sm leading-snug ${ärOläst ? 'text-slate-900 font-bold' : 'text-slate-700 font-medium'}`}
-                      >
-                        {a.subject}
-                      </p>
-                    </td>
-                    <td className="px-4 py-4">
-                      <p className="text-sm text-slate-700">{a.contactName ?? '—'}</p>
-                      <p className="text-xs text-slate-400">{a.contactEmail ?? '—'}</p>
-                    </td>
-                    <td className="px-4 py-4">
-                      {a.assignedToName ? (
-                        <span className="text-xs text-slate-600 bg-slate-100 px-2 py-1 rounded-full">
-                          {a.assignedToName}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-slate-300">—</span>
+                    <span className="flex items-center gap-1.5 flex-wrap">
+                      {ärOläst && (
+                        <span
+                          className="w-2 h-2 rounded-full bg-violet-500 shrink-0"
+                          title="Oläst"
+                        />
                       )}
-                    </td>
-                    <td className="px-4 py-4 text-center text-base">
-                      {notiser.some((n) => n.ticketId === a.id && n.typ === 'påminnelse') ? (
-                        <span title="Förfallen påminnelse">🔴</span>
-                      ) : harSchema ? (
-                        <span title="Schemalagd åtgärd">⏳</span>
-                      ) : null}
-                    </td>
-                    <td className="px-4 py-4">
+                      <span className="font-mono text-xs text-slate-400">{ticketNr(a)}</span>
+                      <span className="text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
+                        {a.category}
+                      </span>
+                      <span className="text-[10px] text-violet-500 bg-violet-50 px-2 py-0.5 rounded-full">
+                        {KANAL_LABELS[a.channel] ?? a.channel}
+                      </span>
+                      {harPåminnelse(a) && <span title="Förfallen påminnelse">🔴</span>}
+                    </span>
+                    <span
+                      className={`text-sm leading-snug break-words ${ärOläst ? 'text-slate-900 font-bold' : 'text-slate-700 font-medium'}`}
+                    >
+                      {a.subject}
+                    </span>
+                    <span className="flex items-center gap-2 text-xs text-slate-500">
                       <span
-                        className={`text-xs font-medium px-3 py-1.5 rounded-full whitespace-nowrap ${STATUS_CLS[a.status as ArendeStatus]}`}
+                        className={`font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${STATUS_CLS[a.status as ArendeStatus]}`}
                       >
                         {a.status}
                       </span>
-                    </td>
-                    <td className="px-4 py-4">
-                      <p className="text-xs text-slate-400">{formatDate(a.createdAt)}</p>
-                      {(a.status === 'Öppet' || a.status === 'Under behandling') &&
-                        (() => {
-                          const d = dagarSedan(a.createdAt)
-                          return (
-                            <span className={`text-[11px] font-medium ${slaFärg(d)}`}>{d} d</span>
-                          )
-                        })()}
-                    </td>
-                    <td className="pl-4 pr-5 py-4 text-slate-400 text-xs">
-                      {formatDate(a.updatedAt)}
+                      <span className="min-w-0 truncate">
+                        {a.contactName ?? a.contactEmail ?? '—'}
+                      </span>
+                      <span className="ml-auto whitespace-nowrap">
+                        {formatDate(a.createdAt)}
+                        {pågår && (
+                          <span
+                            className={`ml-1.5 font-medium ${slaFärg(dagarSedan(a.createdAt))}`}
+                          >
+                            {dagarSedan(a.createdAt)} d
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    {a.assignedToName && (
+                      <span className="text-xs text-slate-400">Tilldelad: {a.assignedToName}</span>
+                    )}
+                  </button>
+                </li>
+              )
+            })}
+            {ärendenFråga.isLoading && (
+              <li className="py-12 text-center text-sm text-slate-400">Laddar ärenden...</li>
+            )}
+            {ärendenFråga.isError && (
+              <li>
+                <HamtningsFel
+                  fel={ärendenFråga.error}
+                  reserv={
+                    ärendenOkända
+                      ? 'Kunde inte hämta ärendena. Det här är inte samma sak som att inga ärenden finns.'
+                      : 'Kunde inte uppdatera ärendelistan. Listan kan vara inaktuell.'
+                  }
+                  onForsokIgen={() => {
+                    void ärendenFråga.refetch()
+                  }}
+                  arIgang={ärendenFråga.isFetching}
+                  className="py-10"
+                />
+              </li>
+            )}
+            {!ärendenFråga.isLoading && !ärendenOkända && filtrerade.length === 0 && (
+              <li className="py-12 text-center text-sm text-slate-400">
+                Inga ärenden matchar filtret.
+              </li>
+            )}
+          </ul>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-left">
+                  <th className={`pl-5 pr-3 w-28 ${thCls}`}>Ärende-ID</th>
+                  <th className={`px-4 ${thCls}`}>Ämne</th>
+                  <th className={`px-4 w-44 ${thCls}`}>Användare</th>
+                  <th className={`px-4 w-36 ${thCls}`}>Tilldelad</th>
+                  <th className={`px-4 w-16 ${thCls}`}>⏰</th>
+                  <th
+                    className={`px-4 w-44 cursor-pointer hover:text-slate-700 ${thCls}`}
+                    onClick={() => toggleSort('status')}
+                  >
+                    Status <SortIcon active={sortField === 'status'} dir={sortDir} />
+                  </th>
+                  <th
+                    className={`px-4 w-24 cursor-pointer hover:text-slate-700 ${thCls}`}
+                    onClick={() => toggleSort('skapat')}
+                  >
+                    Skapat <SortIcon active={sortField === 'skapat'} dir={sortDir} />
+                  </th>
+                  <th
+                    className={`pl-4 pr-5 w-28 cursor-pointer hover:text-slate-700 ${thCls}`}
+                    onClick={() => toggleSort('uppdaterat')}
+                  >
+                    Uppdaterat <SortIcon active={sortField === 'uppdaterat'} dir={sortDir} />
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtrerade.map((a) => {
+                  const harSchema = false // syns bara i detaljvyn nu, listan har inte schemalagda åtgärder
+                  const ärOläst = oläst(a)
+                  return (
+                    <tr
+                      key={a.id}
+                      onClick={() => setÖppetId(a.id)}
+                      className={`cursor-pointer transition-colors ${ärOläst ? 'bg-violet-50/60 hover:bg-violet-100/60' : 'hover:bg-slate-50'}`}
+                    >
+                      <td className="pl-5 pr-3 py-4 font-mono text-xs text-slate-400">
+                        <span className="flex items-center gap-1.5">
+                          {ärOläst && (
+                            <span
+                              className="w-2 h-2 rounded-full bg-violet-500 shrink-0"
+                              title="Oläst"
+                            />
+                          )}
+                          {ticketNr(a)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <span className="text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full inline-block">
+                            {a.category}
+                          </span>
+                          <span className="text-[10px] text-violet-500 bg-violet-50 px-2 py-0.5 rounded-full inline-block">
+                            {KANAL_LABELS[a.channel] ?? a.channel}
+                          </span>
+                        </div>
+                        <p
+                          className={`text-sm leading-snug ${ärOläst ? 'text-slate-900 font-bold' : 'text-slate-700 font-medium'}`}
+                        >
+                          {a.subject}
+                        </p>
+                      </td>
+                      <td className="px-4 py-4">
+                        <p className="text-sm text-slate-700">{a.contactName ?? '—'}</p>
+                        <p className="text-xs text-slate-400">{a.contactEmail ?? '—'}</p>
+                      </td>
+                      <td className="px-4 py-4">
+                        {a.assignedToName ? (
+                          <span className="text-xs text-slate-600 bg-slate-100 px-2 py-1 rounded-full">
+                            {a.assignedToName}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-300">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-4 text-center text-base">
+                        {harPåminnelse(a) ? (
+                          <span title="Förfallen påminnelse">🔴</span>
+                        ) : harSchema ? (
+                          <span title="Schemalagd åtgärd">⏳</span>
+                        ) : null}
+                      </td>
+                      <td className="px-4 py-4">
+                        <span
+                          className={`text-xs font-medium px-3 py-1.5 rounded-full whitespace-nowrap ${STATUS_CLS[a.status as ArendeStatus]}`}
+                        >
+                          {a.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4">
+                        <p className="text-xs text-slate-400">{formatDate(a.createdAt)}</p>
+                        {(a.status === 'Öppet' || a.status === 'Under behandling') &&
+                          (() => {
+                            const d = dagarSedan(a.createdAt)
+                            return (
+                              <span className={`text-[11px] font-medium ${slaFärg(d)}`}>{d} d</span>
+                            )
+                          })()}
+                      </td>
+                      <td className="pl-4 pr-5 py-4 text-slate-400 text-xs">
+                        {formatDate(a.updatedAt)}
+                      </td>
+                    </tr>
+                  )
+                })}
+                {ärendenFråga.isLoading && (
+                  <tr>
+                    <td colSpan={8} className="py-16 text-center text-sm text-slate-400">
+                      Laddar ärenden...
                     </td>
                   </tr>
-                )
-              })}
-              {ärendenFråga.isLoading && (
-                <tr>
-                  <td colSpan={8} className="py-16 text-center text-sm text-slate-400">
-                    Laddar ärenden...
-                  </td>
-                </tr>
-              )}
-              {ärendenFråga.isError && (
-                <tr>
-                  <td colSpan={8} className="p-0">
-                    <HamtningsFel
-                      fel={ärendenFråga.error}
-                      reserv={
-                        ärendenOkända
-                          ? 'Kunde inte hämta ärendena. Det här är inte samma sak som att inga ärenden finns.'
-                          : 'Kunde inte uppdatera ärendelistan. Listan kan vara inaktuell.'
-                      }
-                      onForsokIgen={() => {
-                        void ärendenFråga.refetch()
-                      }}
-                      arIgang={ärendenFråga.isFetching}
-                      className="py-10"
-                    />
-                  </td>
-                </tr>
-              )}
-              {!ärendenFråga.isLoading && !ärendenOkända && filtrerade.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="py-16 text-center text-sm text-slate-400">
-                    Inga ärenden matchar filtret.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                )}
+                {ärendenFråga.isError && (
+                  <tr>
+                    <td colSpan={8} className="p-0">
+                      <HamtningsFel
+                        fel={ärendenFråga.error}
+                        reserv={
+                          ärendenOkända
+                            ? 'Kunde inte hämta ärendena. Det här är inte samma sak som att inga ärenden finns.'
+                            : 'Kunde inte uppdatera ärendelistan. Listan kan vara inaktuell.'
+                        }
+                        onForsokIgen={() => {
+                          void ärendenFråga.refetch()
+                        }}
+                        arIgang={ärendenFråga.isFetching}
+                        className="py-10"
+                      />
+                    </td>
+                  </tr>
+                )}
+                {!ärendenFråga.isLoading && !ärendenOkända && filtrerade.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="py-16 text-center text-sm text-slate-400">
+                      Inga ärenden matchar filtret.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {öppetId && (
