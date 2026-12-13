@@ -299,29 +299,33 @@ export default function Aktivitetslogg({ onÖppnaÄrende }: Props = {}) {
       </div>
 
       {/* Sammanfattning */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-2 lg:grid-cols-4 sm:gap-4">
         {[
           // "—" (okänt) i stället för 0 när loggen inte hämtats — 0 fel får aldrig betyda "vet ej".
           {
             label: 'Ingestor-körningar',
+            kort: 'Ingestor',
             value: data ? data.sammanfattning.ingestor : '—',
             color: 'text-sky-600',
             ikon: '⚙️',
           },
           {
             label: 'Skickade notiser (ej kopplat)',
+            kort: 'Notiser',
             value: '—',
             color: 'text-slate-300',
             ikon: '🔔',
           },
           {
             label: 'Fel',
+            kort: 'Fel',
             value: data ? data.sammanfattning.fel : '—',
             color: 'text-red-500',
             ikon: '❌',
           },
           {
             label: 'Varningar',
+            kort: 'Varningar',
             value: data ? data.sammanfattning.varningar : '—',
             color: 'text-amber-500',
             ikon: '⚠️',
@@ -329,11 +333,14 @@ export default function Aktivitetslogg({ onÖppnaÄrende }: Props = {}) {
         ].map((k) => (
           <div
             key={k.label}
-            className="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-5 flex flex-col gap-1 items-center text-center"
+            className="bg-white rounded-2xl border border-slate-200 shadow-sm px-1 py-2.5 sm:px-5 sm:py-5 flex flex-col gap-1 items-center text-center min-w-0"
           >
-            <span className="text-xl">{k.ikon}</span>
-            <p className={`text-3xl font-bold ${k.color}`}>{k.value}</p>
-            <p className="text-xs text-slate-400 font-medium">{k.label}</p>
+            <span className="hidden sm:inline text-xl">{k.ikon}</span>
+            <p className={`text-xl sm:text-3xl font-bold ${k.color}`}>{k.value}</p>
+            <p className="text-[10px] sm:text-xs text-slate-400 font-medium truncate max-w-full">
+              <span className="sm:hidden">{k.kort}</span>
+              <span className="hidden sm:inline">{k.label}</span>
+            </p>
           </div>
         ))}
       </div>
@@ -475,7 +482,7 @@ export default function Aktivitetslogg({ onÖppnaÄrende }: Props = {}) {
                       setExpandadId(expandadId === rad.id ? null : rad.id)
                       setVäntarÅngra(null)
                     }}
-                    className="w-full flex items-center gap-4 px-6 py-3.5 hover:bg-slate-50 transition-colors text-left"
+                    className="w-full flex flex-wrap sm:flex-nowrap items-center gap-x-3 sm:gap-x-4 gap-y-1 px-4 sm:px-6 py-3 sm:py-3.5 hover:bg-slate-50 transition-colors text-left"
                   >
                     <span className={`w-2 h-2 rounded-full shrink-0 ${STATUS_PRICK[rad.status]}`} />
                     <span className="text-xs text-slate-400 font-mono w-12 shrink-0">
@@ -489,7 +496,9 @@ export default function Aktivitetslogg({ onÖppnaÄrende }: Props = {}) {
                     >
                       {TYP_IKON[rad.typ]} {rad.typ}
                     </span>
-                    <p className="text-sm text-slate-700 flex-1 truncate">{rad.rubrik}</p>
+                    <p className="text-sm text-slate-700 sm:flex-1 sm:truncate basis-full sm:basis-auto order-last sm:order-none pl-5 sm:pl-0 line-clamp-2 sm:line-clamp-none break-words">
+                      {rad.rubrik}
+                    </p>
                     {rad.ångraData
                       ? rad.ångrad && (
                           <span className="text-xs font-medium px-2 py-0.5 rounded-full shrink-0 bg-slate-100 text-slate-500">
@@ -503,13 +512,13 @@ export default function Aktivitetslogg({ onÖppnaÄrende }: Props = {}) {
                             {rad.status}
                           </span>
                         )}
-                    <span className="text-slate-300 text-xs shrink-0">
+                    <span className="ml-auto sm:ml-0 text-slate-300 text-xs shrink-0">
                       {expandadId === rad.id ? '▲' : '▼'}
                     </span>
                   </button>
 
                   {expandadId === rad.id && (
-                    <div className="px-6 pb-4 pt-2 bg-slate-50 border-t border-slate-100">
+                    <div className="px-4 sm:px-6 pb-4 pt-2 bg-slate-50 border-t border-slate-100">
                       <p className="text-xs text-slate-600 leading-relaxed">{rad.detalj}</p>
                       <p className="text-xs text-slate-400 mt-1.5 font-mono">
                         {rad.datum} {rad.tid}

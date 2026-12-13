@@ -8,6 +8,7 @@ import {
   type FeatureIdeaListItemDto,
 } from '../../api/featureIdeas'
 import IdeDetaljModal from './IdeDetaljModal'
+import { useArMobil } from '../../hooks/useArMobil'
 import { HamtningsFel, MutationFel } from '../common/HamtningsStatus'
 import {
   DndContext,
@@ -222,7 +223,9 @@ export default function FunktionsIdePipeline({ onÖppnaÄrende }: Props) {
     reorderMutation.mutate(nyOrdning)
   }
 
-  const sorteraAktiv = flik === 'alla'
+  const ärMobil = useArMobil()
+  // Prioritering med drag görs på dator; på mobil är listan bara kort.
+  const sorteraAktiv = flik === 'alla' && !ärMobil
   const idéById = new Map(idéer.map((i) => [i.id, i]))
   const filtrerade = sorteraAktiv
     ? ordning.map((id) => idéById.get(id)).filter((i): i is FeatureIdeaListItemDto => !!i)
@@ -310,94 +313,156 @@ export default function FunktionsIdePipeline({ onÖppnaÄrende }: Props) {
       )}
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          {/* DndContext måste ligga UTANFÖR <table> — dess dolda a11y-div (för
+        {ärMobil ? (
+          <ul className="divide-y divide-slate-100">
+            {filtrerade.map((i) => (
+              <li key={i.id}>
+                <button
+                  type="button"
+                  onClick={() => setÖppenId(i.id)}
+                  className="w-full text-left px-4 py-3 flex flex-col gap-2"
+                >
+                  <span className="flex items-baseline gap-2">
+                    <span className="font-mono text-xs text-slate-400 shrink-0">
+                      #{i.ideaNumber}
+                    </span>
+                    <span className="text-sm font-medium text-slate-800 break-words">
+                      {i.title}
+                    </span>
+                  </span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`text-xs font-medium px-2.5 py-1 rounded-full whitespace-nowrap ${STAGE_PILL[i.stage]}`}
+                    >
+                      {STAGE_LABELS[i.stage]}
+                    </span>
+                    <span className="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                      {i.källaTyp === 'feedback' ? 'Feedback' : 'Admin'}
+                    </span>
+                    <span className="ml-auto text-xs text-slate-400">
+                      {formatDate(i.updatedAt)}
+                    </span>
+                  </span>
+                  <ProcentKlart stage={i.stage} />
+                </button>
+              </li>
+            ))}
+            {idéFråga.isLoading && (
+              <li className="py-12 text-center text-sm text-slate-400">Laddar idéer...</li>
+            )}
+            {idéFråga.isError && (
+              <li>
+                <HamtningsFel
+                  fel={idéFråga.error}
+                  reserv={
+                    idéerOkända
+                      ? 'Kunde inte hämta idéerna. Det här är inte samma sak som att inga idéer finns.'
+                      : 'Kunde inte uppdatera listan. Den kan vara inaktuell.'
+                  }
+                  onForsokIgen={() => {
+                    void idéFråga.refetch()
+                  }}
+                  arIgang={idéFråga.isFetching}
+                  className="py-12"
+                />
+              </li>
+            )}
+            {!idéFråga.isLoading && !idéerOkända && filtrerade.length === 0 && (
+              <li className="py-12 text-center text-sm text-slate-400">
+                Inga idéer i det här läget.
+              </li>
+            )}
+          </ul>
+        ) : (
+          <div className="overflow-x-auto">
+            {/* DndContext måste ligga UTANFÖR <table> — dess dolda a11y-div (för
               skärmläsar-instruktioner) renderas annars som ett ogiltigt direkt
               barn till <table>, vilket får webbläsaren att trasa sönder DOM-
               trädet (flaggat av React som en hydration-/nästlingsvarning,
               hittat vid visuell Playwright-verifiering 2026-10-19).
               SortableContext självt renderar ingen DOM, så den kan fortsatt
               ligga precis runt <tbody>. */}
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestCenter}
-            onDragEnd={handleDragEnd}
-          >
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-left">
-                  <th className="pl-5 pr-2 py-3 w-8" aria-hidden="true" />
-                  <th className="pr-3 py-3 w-16 text-xs font-medium text-slate-500 uppercase tracking-wide">
-                    Idé
-                  </th>
-                  <th className="px-4 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide">
-                    Titel
-                  </th>
-                  <th className="px-4 py-3 w-40 text-xs font-medium text-slate-500 uppercase tracking-wide">
-                    Stadie
-                  </th>
-                  <th className="px-4 py-3 w-32 text-xs font-medium text-slate-500 uppercase tracking-wide">
-                    % klart
-                  </th>
-                  <th className="px-4 py-3 w-28 text-xs font-medium text-slate-500 uppercase tracking-wide">
-                    Källa
-                  </th>
-                  <th className="pl-4 pr-5 py-3 w-28 text-xs font-medium text-slate-500 uppercase tracking-wide">
-                    Uppdaterad
-                  </th>
-                </tr>
-              </thead>
-              <SortableContext
-                items={sorteraAktiv ? ordning : []}
-                strategy={verticalListSortingStrategy}
-              >
-                <tbody className="divide-y divide-slate-100">
-                  {filtrerade.map((i) => (
-                    <IdéRad
-                      key={i.id}
-                      idé={i}
-                      sorteraAktiv={sorteraAktiv}
-                      onClick={() => setÖppenId(i.id)}
-                    />
-                  ))}
-                  {idéFråga.isLoading && (
-                    <tr>
-                      <td colSpan={7} className="py-16 text-center text-sm text-slate-400">
-                        Laddar idéer...
-                      </td>
-                    </tr>
-                  )}
-                  {idéFråga.isError && (
-                    <tr>
-                      <td colSpan={7} className="p-0">
-                        <HamtningsFel
-                          fel={idéFråga.error}
-                          reserv={
-                            idéerOkända
-                              ? 'Kunde inte hämta idéerna. Det här är inte samma sak som att inga idéer finns.'
-                              : 'Kunde inte uppdatera listan. Den kan vara inaktuell.'
-                          }
-                          onForsokIgen={() => {
-                            void idéFråga.refetch()
-                          }}
-                          arIgang={idéFråga.isFetching}
-                          className="py-12"
-                        />
-                      </td>
-                    </tr>
-                  )}
-                  {!idéFråga.isLoading && !idéerOkända && filtrerade.length === 0 && (
-                    <tr>
-                      <td colSpan={7} className="py-16 text-center text-sm text-slate-400">
-                        Inga idéer i det här läget.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </SortableContext>
-            </table>
-          </DndContext>
-        </div>
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleDragEnd}
+            >
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-left">
+                    <th className="pl-5 pr-2 py-3 w-8" aria-hidden="true" />
+                    <th className="pr-3 py-3 w-16 text-xs font-medium text-slate-500 uppercase tracking-wide">
+                      Idé
+                    </th>
+                    <th className="px-4 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide">
+                      Titel
+                    </th>
+                    <th className="px-4 py-3 w-40 text-xs font-medium text-slate-500 uppercase tracking-wide">
+                      Stadie
+                    </th>
+                    <th className="px-4 py-3 w-32 text-xs font-medium text-slate-500 uppercase tracking-wide">
+                      % klart
+                    </th>
+                    <th className="px-4 py-3 w-28 text-xs font-medium text-slate-500 uppercase tracking-wide">
+                      Källa
+                    </th>
+                    <th className="pl-4 pr-5 py-3 w-28 text-xs font-medium text-slate-500 uppercase tracking-wide">
+                      Uppdaterad
+                    </th>
+                  </tr>
+                </thead>
+                <SortableContext
+                  items={sorteraAktiv ? ordning : []}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <tbody className="divide-y divide-slate-100">
+                    {filtrerade.map((i) => (
+                      <IdéRad
+                        key={i.id}
+                        idé={i}
+                        sorteraAktiv={sorteraAktiv}
+                        onClick={() => setÖppenId(i.id)}
+                      />
+                    ))}
+                    {idéFråga.isLoading && (
+                      <tr>
+                        <td colSpan={7} className="py-16 text-center text-sm text-slate-400">
+                          Laddar idéer...
+                        </td>
+                      </tr>
+                    )}
+                    {idéFråga.isError && (
+                      <tr>
+                        <td colSpan={7} className="p-0">
+                          <HamtningsFel
+                            fel={idéFråga.error}
+                            reserv={
+                              idéerOkända
+                                ? 'Kunde inte hämta idéerna. Det här är inte samma sak som att inga idéer finns.'
+                                : 'Kunde inte uppdatera listan. Den kan vara inaktuell.'
+                            }
+                            onForsokIgen={() => {
+                              void idéFråga.refetch()
+                            }}
+                            arIgang={idéFråga.isFetching}
+                            className="py-12"
+                          />
+                        </td>
+                      </tr>
+                    )}
+                    {!idéFråga.isLoading && !idéerOkända && filtrerade.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className="py-16 text-center text-sm text-slate-400">
+                          Inga idéer i det här läget.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </SortableContext>
+              </table>
+            </DndContext>
+          </div>
+        )}
       </div>
 
       {öppenId && (

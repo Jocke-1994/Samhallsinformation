@@ -234,17 +234,14 @@ export default function IdeDetaljModal({ ideaId, onClose, onÖppnaÄrende }: Pro
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[8500] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
+      className="fixed inset-0 z-[8500] flex items-stretch sm:items-center justify-center sm:p-4 bg-black/40 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col overflow-hidden"
-        style={{ maxHeight: '90vh' }}
-      >
+      <div className="bg-white sm:rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col overflow-hidden h-[100dvh] sm:h-auto sm:max-h-[90vh]">
         {/* Header */}
-        <div className="px-6 py-5 border-b border-slate-200 flex items-start justify-between gap-4 shrink-0">
+        <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-200 flex items-start justify-between gap-4 shrink-0">
           <div className="flex flex-col gap-1 min-w-0">
             <span className="font-mono text-xs text-slate-400">#{idea.ideaNumber}</span>
             {redigerar ? (
