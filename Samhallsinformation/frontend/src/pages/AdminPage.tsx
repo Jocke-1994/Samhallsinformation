@@ -38,6 +38,7 @@ import { fetchPushSettings, savePushSettings } from '../api/push'
 import { fetchAdminTickets } from '../api/support'
 import { fetchAdminSources } from '../api/sources'
 import { fetchAdminAlerts } from '../api/alerts'
+import { källorMedFel, okvitteradeLarm, olästaÄrenden } from '../lib/adminMarken'
 
 const SECTION_LABELS: Record<AdminSection, string> = {
   oversikt: 'Översikt',
@@ -125,12 +126,7 @@ export default function AdminPage() {
   })
   // Oläst = aldrig öppnat, eller ett medborgar-svar kom in efter senaste
   // öppningen — matchar samma logik som SupportInbox.tsx.
-  const olästaTotalt = ärendenFörBadge.filter(
-    (a) =>
-      !a.isArchived &&
-      !!a.lastUserMessageAt &&
-      (!a.lastViewedAt || new Date(a.lastUserMessageAt) > new Date(a.lastViewedAt)),
-  ).length
+  const olästaTotalt = olästaÄrenden(ärendenFörBadge).length
 
   // Röda siffror i menyerna: aktiva källor med hämtningsfel och okvitterade
   // larm. Samma queryKey som Källhantering och LarmKort, så ingen extra
@@ -151,9 +147,9 @@ export default function AdminPage() {
   const märken: Partial<Record<AdminSection, number>> = {
     'support-inbox': olästaTotalt,
     ...(ärAdminVy && {
-      kallor: källorFörMärke.filter((k) => k.isActive && !!k.lastFetchError).length,
-      // Larmen visas i Felsökning (LarmKort) tills Översikt får "Kräver åtgärd".
-      felsökning: (larmFörMärke?.open ?? []).filter((a) => !a.acknowledgedAt).length,
+      kallor: källorMedFel(källorFörMärke).length,
+      // Larmen kvitteras i "Kräver åtgärd" överst på Översikt.
+      oversikt: okvitteradeLarm(larmFörMärke?.open ?? []).length,
     }),
   }
 

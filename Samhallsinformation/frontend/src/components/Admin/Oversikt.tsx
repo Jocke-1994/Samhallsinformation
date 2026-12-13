@@ -9,6 +9,7 @@ import { fetchAdminActivityLog } from '../../api/activityLog'
 import { deriveStatus, STATUS_DOT } from './Kallhantering'
 import { TYP_MÄRKE, TYP_IKON, STATUS_PRICK } from './Aktivitetslogg'
 import HamtningsStatus, { HamtningsFel } from '../common/HamtningsStatus'
+import KraverAtgard from './KraverAtgard'
 
 interface StatKort {
   label: string
@@ -157,11 +158,13 @@ export default function Oversikt({ onNavigate, onÖppnaÄrende }: Props) {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Välkommen */}
-      <div>
+      {/* Välkommen (dold på mobil, där rubrikraden redan säger Översikt) */}
+      <div className="hidden sm:block">
         <h2 className="text-2xl font-bold text-slate-900">Välkommen, Admin</h2>
         <p className="text-sm text-slate-500 mt-0.5">Här är en överblick av systemet just nu.</p>
       </div>
+
+      <KraverAtgard onNavigate={onNavigate} />
 
       {/* Stat-kort */}
       {misslyckade.length > 0 && (
@@ -177,20 +180,22 @@ export default function Oversikt({ onNavigate, onÖppnaÄrende }: Props) {
           className="bg-red-50 border border-red-200 rounded-2xl px-6 py-4"
         />
       )}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
         {STAT_KORT.map((k) => (
           <button
             key={k.label}
             onClick={() => k.sektion && onNavigate(k.sektion)}
-            className="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-6 flex flex-col gap-2 items-center text-center hover:shadow-md hover:border-slate-300 transition-all"
+            className="bg-white rounded-2xl border border-slate-200 shadow-sm px-3 py-3 sm:px-5 sm:py-6 flex flex-col gap-0.5 sm:gap-2 items-center text-center hover:shadow-md hover:border-slate-300 transition-all"
           >
             <div className="flex items-center gap-2">
-              <span className="text-2xl">{k.ikon}</span>
+              <span className="hidden sm:inline text-2xl">{k.ikon}</span>
               <span className="text-xs text-slate-400 font-medium uppercase tracking-wide">
                 {k.label}
               </span>
             </div>
-            <p className={`text-4xl font-bold ${k.fel ? 'text-slate-300' : k.color}`}>{k.value}</p>
+            <p className={`text-2xl sm:text-4xl font-bold ${k.fel ? 'text-slate-300' : k.color}`}>
+              {k.value}
+            </p>
             {k.sub && (
               <p className={`text-xs text-center ${k.fel ? 'text-red-600' : 'text-slate-400'}`}>
                 {k.sub}
