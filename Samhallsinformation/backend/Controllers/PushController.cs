@@ -233,10 +233,25 @@ public class PushController : ControllerBase
     {
         var frontendUrl = _config["FRONTEND_URL"] ?? "https://samhallsinformation.se";
         var sent = await PushDispatcher.DispatchNewVersionAsync(_db, _push, frontendUrl, req.Version, req.Message);
+        // Uppdateringens titel i detaljen, som det automatiska utskicket redan gör,
+        // så att adminpanelen kan visa "push skickad" på rätt uppdatering.
+        var detalj = string.IsNullOrWhiteSpace(req.UppdateringTitel)
+            ? $"{sent} mottagare"
+            : $"{sent} mottagare ({req.UppdateringTitel.Trim()})";
         await _aktivitetslogg.LogAsync(
             AktörTyper.Admin, LoggTyper.Push,
-            $"Push skickad — Ny version {req.Version}", $"{sent} mottagare");
+            $"Push skickad — Ny version {req.Version}", detalj);
         return Ok(new { sent });
+    }
+
+    // Hur många enheter en "Ny version"-push skulle nå just nu — visas i
+    // bekräftelsen ("Skicka till N") innan något skickas. Bara läsning.
+    [HttpGet("new-version/mottagare")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> CountNewVersionRecipients(CancellationToken ct)
+    {
+        var enheter = await PushDispatcher.CountNewVersionDevicesAsync(_db, ct);
+        return Ok(new { enheter });
     }
 }
 
@@ -244,5 +259,5 @@ public record SubscribeRequest(string Endpoint, SubscribeKeys Keys, string? Devi
 public record SubscribeKeys(string P256dh, string Auth);
 public record UnsubscribeRequest(string Endpoint);
 public record PushSettingsRequest(bool? PushEnabled, bool? PushNyaHandelser, bool? PushNyVersion);
-public record NewVersionRequest(string Version, string Message);
+public record NewVersionRequest(string Version, string Message, string? UppdateringTitel = null);
 public record ClaimRequest(Guid ClaimId, Guid DeviceId);

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { sendNewVersionNotice } from '../../api/push'
+import { fetchAdminActivityLog } from '../../api/activityLog'
 import {
   fetchAdminUppdateringar,
   createUppdatering,
@@ -18,11 +18,14 @@ import { fetchAdminFeatureFlags } from '../../api/featureFlags'
 import { ADMIN_FLAGG_QUERY_KEY, invalideraFlaggor } from '../../lib/flaggCache'
 import { fetchAdminFaq } from '../../api/faq'
 import { isoTillDatetimeLocal } from '../../lib/tid'
-import ConfirmDialog from '../common/ConfirmDialog'
 import { HamtningsFel, MutationFel } from '../common/HamtningsStatus'
-import { visaFel } from '../../lib/felmeddelande'
 import { getTypConfig, PUNKT_TYPER } from '../../lib/uppdateringTyp'
 import UppdateringarKalender from './UppdateringarKalender'
+import UppdateringarMobilLista from './UppdateringarMobilLista'
+import UppdateringDetalj from './UppdateringDetalj'
+import UppdateringPush from './UppdateringPush'
+import { useArMobil } from '../../hooks/useArMobil'
+import { PUSH_LOGG_NYCKEL, senastePushFör } from '../../lib/uppdateringStatus'
 import UppdateringForhandsvisning from './UppdateringForhandsvisning'
 import { FLAG_DEFINITIONER } from '../../lib/featureFlags'
 import { PROVA_SJALV, PROVA_SJALV_MÅL } from '../../lib/provaSjalv'
@@ -54,107 +57,6 @@ function typSummary(punkter: { typ: PunktTyp }[]) {
   const seen = new Map<PunktTyp, number>()
   for (const p of punkter) seen.set(p.typ, (seen.get(p.typ) ?? 0) + 1)
   return Array.from(seen.entries()).map(([typ, antal]) => ({ typ, antal }))
-}
-
-// ---------------------------------------------------------------------------
-// Skicka "Ny version"-notis — riktig, fristående funktion (kopplad mot
-// PushDispatcher.DispatchNewVersionAsync). Fristående från listan nedan.
-// ---------------------------------------------------------------------------
-
-function SkickaNyVersionKort() {
-  const [version, setVersion] = useState('')
-  const [meddelande, setMeddelande] = useState('')
-  const [skickar, setSkickar] = useState(false)
-  const [resultat, setResultat] = useState<string | null>(null)
-  const [fel, setFel] = useState('')
-  const [bekräfta, setBekräfta] = useState(false)
-
-  const kanSkicka = version.trim() !== '' && meddelande.trim() !== '' && !skickar
-
-  async function skicka() {
-    setBekräfta(false)
-    setSkickar(true)
-    setFel('')
-    setResultat(null)
-    try {
-      const { sent } = await sendNewVersionNotice(version.trim(), meddelande.trim())
-      setResultat(
-        sent === 0
-          ? 'Skickat — men ingen hade opt:at in på "Ny version" än.'
-          : `Skickat till ${sent} enhet${sent === 1 ? '' : 'er'}.`,
-      )
-      setVersion('')
-      setMeddelande('')
-    } catch (err) {
-      setFel(visaFel(err, 'Notisen kunde inte skickas. Försök igen.'))
-    } finally {
-      setSkickar(false)
-    }
-  }
-
-  return (
-    <div className="bg-white rounded-2xl border border-violet-200 shadow-sm overflow-hidden">
-      <div className="px-6 py-4 border-b border-violet-100 bg-violet-50">
-        <h2 className="text-sm font-bold text-violet-800">Skicka "Ny version"-notis</h2>
-        <p className="text-xs text-violet-500 mt-0.5">
-          Riktig push till alla som slagit på kategorin Ny version under Konto — fristående från
-          listan nedan.
-        </p>
-      </div>
-      <div className="px-6 py-5 flex flex-col gap-3">
-        <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-3">
-          <input
-            type="text"
-            value={version}
-            onChange={(e) => setVersion(e.target.value)}
-            placeholder="T.ex. 0.6.0"
-            className="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
-          />
-          <input
-            type="text"
-            value={meddelande}
-            onChange={(e) => setMeddelande(e.target.value)}
-            placeholder="T.ex. 'Nya källor och en snabbare sidomeny'"
-            className="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
-          />
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setBekräfta(true)}
-            disabled={!kanSkicka}
-            className="px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-40 text-white text-sm font-semibold rounded-xl transition-colors shrink-0"
-          >
-            {skickar ? 'Skickar…' : 'Skicka nu'}
-          </button>
-          {resultat && <p className="text-sm text-green-600">{resultat}</p>}
-          {fel && (
-            <p role="alert" className="text-sm text-red-500">
-              {fel}
-            </p>
-          )}
-        </div>
-      </div>
-      {bekräfta && (
-        <ConfirmDialog
-          rubrik={'Skicka "Ny version"-notis till alla?'}
-          bekräftaText="Skicka till alla"
-          onBekräfta={skicka}
-          onAvbryt={() => setBekräfta(false)}
-        >
-          <p>
-            Det här är en <strong>riktig push-notis</strong> som skickas direkt till alla
-            prenumeranter som slagit på kategorin Ny version. Den kan inte återkallas.
-          </p>
-          <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
-            <p className="text-xs text-slate-500">Version</p>
-            <p className="text-sm text-slate-800 break-words">{version.trim()}</p>
-            <p className="text-xs text-slate-500 mt-2">Meddelande</p>
-            <p className="text-sm text-slate-800 break-words">{meddelande.trim()}</p>
-          </div>
-        </ConfirmDialog>
-      )}
-    </div>
-  )
 }
 
 // ---------------------------------------------------------------------------
@@ -1130,6 +1032,20 @@ export default function AdminUppdateringar() {
   const [panelÖppen, setPanelÖppen] = useState(false)
   const [redigerar, setRedigerar] = useState<Uppdatering | null>(null)
   const [taBort, setTaBort] = useState<Uppdatering | null>(null)
+  const [valdId, setValdId] = useState<string | null>(null)
+  // undefined = stängt, null = push utan uppdatering
+  const [pushFör, setPushFör] = useState<Uppdatering | null | undefined>(undefined)
+  const ärMobil = useArMobil()
+
+  // "Push skickad" läses ur Aktivitetsloggen: både admins utskick och det
+  // automatiska vid lansering skriver uppdateringens titel där.
+  const pushLogg = useQuery({
+    queryKey: PUSH_LOGG_NYCKEL,
+    queryFn: () => fetchAdminActivityLog({ typ: 'Push', gräns: 200 }),
+  })
+  const pushRader = pushLogg.data?.rader ?? []
+  const pushSkickadFör = (u: Uppdatering) => senastePushFör(u, pushRader)
+  const vald = valdId ? (uppdateringar.find((u) => u.id === valdId) ?? null) : null
 
   function invalidera() {
     queryClient.invalidateQueries({ queryKey: ['admin-uppdateringar'] })
@@ -1262,31 +1178,59 @@ export default function AdminUppdateringar() {
         />
       )}
 
-      <SkickaNyVersionKort />
+      {vald && (
+        <UppdateringDetalj
+          uppdatering={vald}
+          pushSkickad={pushSkickadFör(vald)}
+          pushOkänd={pushLogg.isError}
+          onStäng={() => setValdId(null)}
+          onRedigera={() => {
+            setValdId(null)
+            öppnaRedigera(vald)
+          }}
+          onTogglePublicerad={() => togglePublicerad(vald)}
+          onPush={() => {
+            setValdId(null)
+            setPushFör(vald)
+          }}
+          onTaBort={() => {
+            setValdId(null)
+            setTaBort(vald)
+          }}
+        />
+      )}
 
-      {/* Stat-kort */}
-      <div className="grid grid-cols-3 gap-4">
-        {[
-          { label: 'Totalt', värde: antal.totalt, färg: 'text-slate-800' },
-          { label: 'Publicerade', värde: antal.publicerade, färg: 'text-green-600' },
-          { label: 'Utkast', värde: antal.utkast, färg: 'text-slate-400' },
-        ].map((s) => (
-          <div
-            key={s.label}
-            className="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-5 text-center"
-          >
-            <p className={`text-3xl font-bold ${uppdOkända ? 'text-slate-300' : s.färg}`}>
-              {uppdOkända ? '—' : s.värde}
-            </p>
-            <p className="text-xs text-slate-400 mt-1 uppercase tracking-wide font-medium">
-              {s.label}
-            </p>
-          </div>
-        ))}
-      </div>
+      {pushFör !== undefined && (
+        <UppdateringPush uppdatering={pushFör} onStäng={() => setPushFör(undefined)} />
+      )}
+
+      {/* Stat-kort (dator; på mobil blir antalen filterknappar) */}
+      {!ärMobil && (
+        <div className="grid grid-cols-3 gap-4">
+          {[
+            { label: 'Totalt', värde: antal.totalt, färg: 'text-slate-800' },
+            { label: 'Publicerade', värde: antal.publicerade, färg: 'text-green-600' },
+            { label: 'Utkast', värde: antal.utkast, färg: 'text-slate-400' },
+          ].map((s) => (
+            <div
+              key={s.label}
+              className="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-5 text-center"
+            >
+              <p className={`text-3xl font-bold ${uppdOkända ? 'text-slate-300' : s.färg}`}>
+                {uppdOkända ? '—' : s.värde}
+              </p>
+              <p className="text-xs text-slate-400 mt-1 uppercase tracking-wide font-medium">
+                {s.label}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Lista/Kalender-växling */}
-      <div className="inline-flex gap-1 bg-slate-100 rounded-xl p-1 w-fit">
+      <div
+        className={`gap-1 bg-slate-100 rounded-xl p-1 ${ärMobil ? 'grid grid-cols-2' : 'inline-flex w-fit'}`}
+      >
         {(
           [
             ['lista', '📋 Lista'],
@@ -1296,7 +1240,8 @@ export default function AdminUppdateringar() {
           <button
             key={v}
             onClick={() => setVy(v)}
-            className={`text-xs font-bold px-4 py-2 rounded-lg transition-colors ${
+            aria-pressed={vy === v}
+            className={`text-xs font-bold px-4 py-2 min-h-9 rounded-lg transition-colors ${
               vy === v ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'
             }`}
           >
@@ -1313,8 +1258,40 @@ export default function AdminUppdateringar() {
         />
       )}
 
-      {/* Lista */}
-      {vy === 'lista' && (
+      {vy === 'lista' && ärMobil && (
+        <>
+          {uppdFråga.isLoading && (
+            <p className="py-10 text-center text-sm text-slate-400">Laddar uppdateringar...</p>
+          )}
+          {uppdFråga.isError && (
+            <HamtningsFel
+              fel={uppdFråga.error}
+              reserv={
+                uppdOkända
+                  ? 'Kunde inte hämta uppdateringarna. Det här är inte samma sak som att inga finns.'
+                  : 'Kunde inte uppdatera listan. Den kan vara inaktuell.'
+              }
+              onForsokIgen={() => {
+                void uppdFråga.refetch()
+              }}
+              arIgang={uppdFråga.isFetching}
+              className="py-10"
+            />
+          )}
+          {!uppdOkända && (
+            <UppdateringarMobilLista
+              uppdateringar={uppdateringar}
+              pushFör={pushSkickadFör}
+              onVälj={(u) => setValdId(u.id)}
+              onNy={öppnaSkapa}
+              onPushUtanUppdatering={() => setPushFör(null)}
+            />
+          )}
+        </>
+      )}
+
+      {/* Lista (dator) */}
+      {vy === 'lista' && !ärMobil && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           {/* Verktygsfält */}
           <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-3 flex-wrap">
@@ -1351,8 +1328,14 @@ export default function AdminUppdateringar() {
               ))}
             </div>
             <button
+              onClick={() => setPushFör(null)}
+              className="ml-auto text-sm font-medium px-3 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors shrink-0"
+            >
+              Push utan uppdatering…
+            </button>
+            <button
               onClick={öppnaSkapa}
-              className="ml-auto text-sm font-semibold px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white transition-colors shrink-0"
+              className="text-sm font-semibold px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white transition-colors shrink-0"
             >
               + Ny uppdatering
             </button>
@@ -1375,7 +1358,13 @@ export default function AdminUppdateringar() {
                 return (
                   <tr key={u.id} className="hover:bg-slate-50 transition-colors">
                     <td className="px-6 py-3">
-                      <p className="font-medium text-slate-800">{u.titel}</p>
+                      <button
+                        type="button"
+                        onClick={() => setValdId(u.id)}
+                        className="font-medium text-slate-800 text-left hover:text-violet-700 hover:underline"
+                      >
+                        {u.titel}
+                      </button>
                       <p className="text-xs text-slate-400 mt-0.5">
                         {u.punkter.length} {u.punkter.length === 1 ? 'rad' : 'rader'}
                       </p>

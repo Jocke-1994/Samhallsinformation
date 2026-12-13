@@ -249,16 +249,7 @@ public static class PushDispatcher
         AppDbContext db, IPushNotificationService push, string frontendUrl,
         string version, string message, CancellationToken ct = default, string? customTitle = null)
     {
-        var recipientIds = await PushEligibleUsers(db)
-            .Where(u => u.PushNyVersion)
-            .Select(u => u.Id)
-            .ToListAsync(ct);
-
-        if (recipientIds.Count == 0) return 0;
-
-        var devices = await db.UserDevices
-            .Where(d => recipientIds.Contains(d.UserId))
-            .ToListAsync(ct);
+        var devices = await NewVersionDevices(db).ToListAsync(ct);
 
         if (devices.Count == 0) return 0;
 
@@ -271,6 +262,19 @@ public static class PushDispatcher
         await SendToDevicesAsync(db, push, devices, title, message, url, sourceId: null, ct);
         return devices.Count;
     }
+
+    // Enheterna som får en "Ny version"-push — samma urval för utskicket och för
+    // räkningen före utskick (CountNewVersionDevicesAsync), så siffran admin ser
+    // i bekräftelsen är den som faktiskt skickas till.
+    private static IQueryable<UserDevice> NewVersionDevices(AppDbContext db)
+    {
+        var mottagare = PushEligibleUsers(db).Where(u => u.PushNyVersion).Select(u => u.Id);
+        return db.UserDevices.Where(d => mottagare.Contains(d.UserId));
+    }
+
+    // Antal enheter en "Ny version"-push skulle nå just nu. Bara läsning.
+    public static Task<int> CountNewVersionDevicesAsync(AppDbContext db, CancellationToken ct = default) =>
+        NewVersionDevices(db).CountAsync(ct);
 
     private static async Task SendToDevicesAsync(
         AppDbContext db, IPushNotificationService push, List<UserDevice> devices,

@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { useArMobil } from '../../hooks/useArMobil'
+import Blad from '../common/Blad'
 import type { Uppdatering } from '../../api/uppdateringar'
 import type { FaqItem } from '../../api/faq'
 import {
@@ -349,6 +351,134 @@ function Månadsvy({
   )
 }
 
+// Månaden på mobil: sju smala kolumner med prickar i stället för text, och
+// dagen öppnas i ett blad underifrån i stället för en panel långt ned.
+function MånadsvyMobil({
+  entries,
+  faqItems,
+  onRedigera,
+}: {
+  entries: KalenderEntry[]
+  faqItems: FaqItem[]
+  onRedigera: (u: Uppdatering) => void
+}) {
+  const nu = new Date()
+  const [vyÅr, setVyÅr] = useState(nu.getFullYear())
+  const [vyMånad, setVyMånad] = useState(nu.getMonth())
+  const [valdDatum, setValdDatum] = useState<Date | null>(null)
+  const celler = useMemo(() => byggMånadsCeller(vyÅr, vyMånad), [vyÅr, vyMånad])
+  const entriesPerDag = useMemo(() => {
+    const map = new Map<string, KalenderEntry[]>()
+    for (const e of entries) {
+      const nyckel = e.datum.toDateString()
+      map.set(nyckel, [...(map.get(nyckel) ?? []), e])
+    }
+    return map
+  }, [entries])
+  function byt(delta: number) {
+    const d = new Date(vyÅr, vyMånad + delta, 1)
+    setVyÅr(d.getFullYear())
+    setVyMånad(d.getMonth())
+  }
+  const valda = valdDatum ? (entriesPerDag.get(valdDatum.toDateString()) ?? []) : []
+  const månadsnamn = new Date(vyÅr, vyMånad, 1).toLocaleDateString('sv-SE', {
+    month: 'long',
+    year: 'numeric',
+  })
+
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3">
+      <div className="flex items-center justify-between mb-2">
+        <button
+          type="button"
+          onClick={() => byt(-1)}
+          aria-label="Föregående månad"
+          className="w-10 h-10 rounded-lg text-slate-600 hover:bg-slate-100"
+        >
+          ←
+        </button>
+        <strong className="text-sm text-slate-800">{månadsnamn}</strong>
+        <button
+          type="button"
+          onClick={() => byt(1)}
+          aria-label="Nästa månad"
+          className="w-10 h-10 rounded-lg text-slate-600 hover:bg-slate-100"
+        >
+          →
+        </button>
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {['M', 'T', 'O', 'T', 'F', 'L', 'S'].map((d, i) => (
+          <div key={i} className="text-center text-[11px] font-bold text-slate-400 pb-1">
+            {d}
+          </div>
+        ))}
+        {celler.map((c) => {
+          const dag = entriesPerDag.get(c.datum.toDateString()) ?? []
+          const etikett = c.datum.toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
+          return (
+            <button
+              key={c.datum.toISOString()}
+              type="button"
+              onClick={() => setValdDatum(c.datum)}
+              aria-label={
+                dag.length
+                  ? `${etikett}, ${dag.length} händelse${dag.length === 1 ? '' : 'r'}`
+                  : etikett
+              }
+              className={`min-h-11 rounded-lg flex flex-col items-center justify-center gap-0.5 border ${
+                c.idag ? 'border-violet-400' : 'border-transparent'
+              } ${c.iAktuellMånad ? 'bg-slate-50' : ''}`}
+            >
+              <span
+                className={`text-xs ${!c.iAktuellMånad ? 'text-slate-300' : c.idag ? 'text-violet-700 font-extrabold' : 'text-slate-700 font-semibold'}`}
+              >
+                {c.datum.getDate()}
+              </span>
+              <span className="flex gap-0.5 h-1.5" aria-hidden="true">
+                {dag.slice(0, 3).map((e) => (
+                  <span
+                    key={e.id}
+                    className={`w-1.5 h-1.5 rounded-full ${KALENDER_STIL[e.kind].dot}`}
+                  />
+                ))}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <p className="text-xs text-slate-400 mt-3">
+        Tryck på en dag med en prick för att se vad som händer då.
+      </p>
+
+      {valdDatum && (
+        <Blad
+          onStäng={() => setValdDatum(null)}
+          rubrik={
+            <h2 className="text-base font-bold text-slate-800">
+              {valdDatum.toLocaleDateString('sv-SE', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+              })}
+            </h2>
+          }
+        >
+          {valda.length > 0 ? (
+            <div className="flex flex-col gap-5">
+              {valda.map((e) => (
+                <DetaljPanel key={e.id} entry={e} faqItems={faqItems} onRedigera={onRedigera} />
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-slate-500">Inget planerat den här dagen.</p>
+          )}
+        </Blad>
+      )}
+    </div>
+  )
+}
+
 // ---------------------------------------------------------------------------
 // Agenda
 // ---------------------------------------------------------------------------
@@ -389,7 +519,7 @@ function AgendaRad({
         </div>
       </button>
       {öppen && (
-        <div className="px-5 pb-4 pl-[88px] border-b border-slate-50">
+        <div className="px-5 pb-4 sm:pl-[88px] border-b border-slate-50">
           <DetaljPanel entry={entry} faqItems={faqItems} onRedigera={onRedigera} />
         </div>
       )}
@@ -477,11 +607,14 @@ export default function UppdateringarKalender({
 }) {
   const [delvy, setDelvy] = useState<'manad' | 'agenda'>('manad')
   const entries = useMemo(() => byggKalenderEntries(uppdateringar), [uppdateringar])
+  const ärMobil = useArMobil()
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div className="inline-flex gap-1 bg-slate-50 border border-slate-200 rounded-lg p-1">
+        <div
+          className={`gap-1 bg-slate-50 border border-slate-200 rounded-lg p-1 ${ärMobil ? 'grid grid-cols-2 w-full' : 'inline-flex'}`}
+        >
           {(
             [
               ['manad', 'Månadsvy'],
@@ -508,7 +641,9 @@ export default function UppdateringarKalender({
         Listan.
       </p>
 
-      {delvy === 'manad' ? (
+      {delvy === 'manad' && ärMobil ? (
+        <MånadsvyMobil entries={entries} faqItems={faqItems} onRedigera={onRedigera} />
+      ) : delvy === 'manad' ? (
         <Månadsvy entries={entries} faqItems={faqItems} onRedigera={onRedigera} />
       ) : (
         <Agenda entries={entries} faqItems={faqItems} onRedigera={onRedigera} />
