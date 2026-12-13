@@ -13,6 +13,7 @@ export default function AdminSidebar({
   isOpen,
   onClose,
   badges,
+  onAnpassaMeny,
 }: {
   active: AdminSection
   onSelect: (s: AdminSection) => void
@@ -20,6 +21,8 @@ export default function AdminSidebar({
   isOpen: boolean
   onClose: () => void
   badges?: Partial<Record<AdminSection, number>>
+  /** Bara på mobil, där bottenmenyn finns. */
+  onAnpassaMeny?: () => void
 }) {
   const navigate = useNavigate()
   const synliga = ADMIN_NAV.filter((item) => item.roller.includes(roll))
@@ -82,7 +85,19 @@ export default function AdminSidebar({
         </nav>
 
         {/* Footer */}
-        <div className="px-3 py-4 border-t border-slate-700">
+        <div className="px-3 py-4 border-t border-slate-700 flex flex-col gap-0.5">
+          {onAnpassaMeny && (
+            <button
+              onClick={() => {
+                onAnpassaMeny()
+                onClose()
+              }}
+              className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white transition-colors w-full"
+            >
+              <span aria-hidden="true">⚙</span>
+              Anpassa menyn
+            </button>
+          )}
           <button
             onClick={() => navigate('/')}
             className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white transition-colors w-full"

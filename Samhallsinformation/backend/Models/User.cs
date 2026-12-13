@@ -24,4 +24,5 @@ public class User
     public bool EmailVerified { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public Guid? VadArNyttSettId { get; set; } // Senaste Uppdatering användaren stängt Vad är nytt-rutan för — på kontot, inte i webbläsaren, så rutan inte dyker upp igen på en annan enhet
+    public string? AdminBottenmeny { get; set; } // Sidorna i adminpanelens bottenmeny på mobil, kommaseparerade nycklar i ordning. null = standardmenyn för rollen. På kontot så att menyn följer med till andra enheter.
 }

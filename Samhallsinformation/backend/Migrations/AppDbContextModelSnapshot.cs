@@ -1086,6 +1086,9 @@ namespace Samhallsinformation.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("AdminBottenmeny")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("AuthProvider")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
