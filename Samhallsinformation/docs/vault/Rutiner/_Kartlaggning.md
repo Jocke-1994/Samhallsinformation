@@ -17,6 +17,34 @@ skriva ut dem på riktigt med `_Mall.md` som mall.
 · ❌ känt scenario, ingen rutin alls · 🔧 kodfel som blockerar att en
 rutin ens går att skriva förrän det är lagat.
 
+## Hur märks det, och vem gör vad? (sedan 2026-12-13)
+
+Varje rutin börjar med fyra rader: **Hur märks det**, **Vem åtgärdar**,
+**Åtgärd** och **Rapport**. Tabellen samlar driftfallen. Kontoärendena
+märks alltid genom att användaren hör av sig.
+
+**Vem:** *du* = en brytare i admin · *Claude* = kod eller konfiguration, med
+ditt ok · *ingen* = felet ligger externt, vi väntar ut det och rapporterar.
+
+| Scenario | Hur märks det | Vem åtgärdar | Rutin |
+|---|---|---|---|
+| Ny funktion trasig efter lansering | ⚠️ Inget larm. Du, en användare eller Claude i en session. | du (flagga av) → Claude (lagar) | ✅ [[1. Rutiner för admin/Rulla tillbaka en trasig funktion\|Rulla tillbaka]] |
+| Publicerad källa slutar hämta | ✅ Mejl till admins: 3 fel i rad, eller ingen hämtning på 30 min (Kritisk) | ingen om felet är hos källan, annars Claude | ❌ |
+| Källa levererar trasig data | ⚠️ Inget larm. Syns i flödet. | du (Publicerad av) → Claude | ✅ [[1. Rutiner för admin/Lägga till en ny källa\|Ny källa]], "Om det går fel" |
+| Push misslyckas | ✅ Mejl: över 50 % fel av minst 10 utskick på 6 h | Claude | ❌ |
+| Deploy trasig (svarar inte efter deploy) | ✅ "Efter deploy" blir röd i GitHub → GitHubs mejl | Claude (rollback i Vercel/Railway, med ditt ok) | ❌ |
+| **Hela backend nere** | ❌ **Inget.** Larmen körs i backend själv. | Claude | ❌ Förslag: kontroll från GitHub var 10:e min mot `/api/health` |
+| Inloggningsspärren slutar fungera | ✅ Nattligt test i GitHub blir rött → mejl | Claude | ❌ |
+| Något blockeras av CSP | ✅ Mejl (Varning) | Claude | ❌ |
+
+**Rapport efter varje fall** (Claude, i sessionsloggen): vad hände, orsak,
+åtgärd, och vad som förebygger att det händer igen. Ligger felet externt
+skrivs det, och att inget mer behövs.
+
+Claude läser inte larmen själv i dag: Claude kör bara i en öppen session,
+och larmlistan kräver admininloggning. Att Claude läser, åtgärdar och
+rapporterar på egen hand hör till skiva 0 (grindar och rollback).
+
 ## Konto
 Rutiner finns redan för:
 - ✅ [[Konto/Kan-inte-logga-in|Kan inte logga in]]
@@ -33,9 +61,9 @@ Gap:
 
 ## Admin — lansering & drift av funktioner
 - ✅ [[1. Rutiner för admin/Lansera en ny funktion|Lansera en ny funktion]]
-- ❌ Rulla tillbaka/avpublicera en funktion som visar sig trasig EFTER
-  lansering (lanseringsnoten täcker bara "stäng av flaggan", inget om
-  Uppdateringar-texten, banderoller eller kommunikation ut)
+- ✅ [[1. Rutiner för admin/Rulla tillbaka en trasig funktion|Rulla tillbaka en trasig funktion]]
+  (skriven 2026-12-13: flaggan, uppdateringen, banderollen, driftmeddelandet
+  och rapporten)
 - ❌ En schemalagd lansering som inte slår in som planerat (flagg-tid
   missad, push gick inte ut)
 
