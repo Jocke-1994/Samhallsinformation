@@ -9,6 +9,22 @@ inte historik. Sessioner 1–28 arkiverades hit redan 2026-09-12, sessioner
 
 ---
 
+### Session 70 — 2026-12-14
+**What was done:**
+- **Beslut om landningssidan:** bottenflikar för alla roller (besökare får "Logga in" i stället för Konto), inloggade startar i Mitt flöde, och nivåflikarna avgörs i skissen. Användare ska senare kunna anpassa sina flikar på samma sätt som admins meny (inget sparat val = standard), byggt som ett eget steg efter grunddesignen.
+- **Ny design skissad** på en skisstavla (Claude-artefakt) med tre sidor: tre stilriktningar (Tidning, Aluminium, Natt), fem mobilvyer i dagens färger byggda för cirka 400 källor där platsen styr flödet, och fler alternativ (M1–M4 på mobil, D1–D3 på dator). Ägaren vill behålla dagens färger och går igenom skisserna med en kompis.
+- **Inspektionslistan** för admin på mobil är gjord som en Claude-artefakt (19 vyer, 9 ej granskade). Ägaren går igenom den senare.
+- **Kommunkällor:** SI har inga än. En automatisk genomgång av alla 290 kommuner visar att 132 har fungerande nyhets-RSS, och 206 använder Sitevision. Kungälv, Stockholm och Uppsala (Optimizely) saknar RSS. Rapporten ligger i Obsidian: `1. Översikt/Rapporter/SI/Kommuner – RSS och plattform.md`.
+- Frågor inför kompissamtalet: `1. Översikt/Rapporter/SI/Design – att kika på med kompisen.md`.
+
+**Next session:**
+- Ägaren återkommer med vad hen och kompisen gillar. Välj upplägg först (flöde, rader per ämne, tidslinje eller läget först), utseendet sedan.
+- Att följa flera platser (Hemma/Jobbet) kräver troligen backend-ändringar, så det ska utredas innan något byggs.
+- Kommunkällor är ett eget spår efter designen. Börja med de 132 som har RSS, eftersom de inte kräver ny kod.
+- Inspektionslistan för admin på mobil väntar fortfarande.
+
+---
+
 ### Session 69 — 2026-12-12–14
 **What was done:**
 - **Admin på mobil är klar.** Alla sju stegen är mergade: Källhantering (PR #807), bottenmeny (PR #808), Översikt (PR #809), avdelare i mörkt läge (PR #810), Uppdateringar (PR #811), Support och Användare (PR #812), FAQ, Rapporter och Felsökning (PR #813), Aktivitetslogg och Funktionsidéer (PR #814), ett kortare uppdateringsformulär med förhandsvisning av pushnotisen (PR #815) och en bottenmeny som går att anpassa (PR #816).
