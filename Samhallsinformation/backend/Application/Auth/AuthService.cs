@@ -11,6 +11,10 @@ using Samhallsinformation.Services;
 public class AuthService : IAuthService
 {
     private static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(30);
+
+    // Så länge efter en rotation räknas en återanvänd refresh-token som en krock mellan
+    // flikar (utan Web Locks) och inte som en kopierad token, se RefreshAsync.
+    private static readonly TimeSpan RotationGracePeriod = TimeSpan.FromSeconds(10);
     private const int MaxEmailLength = 254; // RFC 5321-gränsen för en adress
 
     private readonly ILogger<AuthService>? _logger;
@@ -255,44 +259,127 @@ public class AuthService : IAuthService
     public async Task<AuthResult> RefreshAsync(string refreshToken)
     {
         var hash = _tokens.HashToken(refreshToken);
+        // AsNoTracking: raden ändras med en villkorad UPDATE nedan, förbi change trackern.
         var existing = await _db.RefreshTokens
+            .AsNoTracking()
             .Include(t => t.User)
             .FirstOrDefaultAsync(t => t.TokenHash == hash);
 
-        if (existing == null || existing.RevokedAt != null || existing.ExpiresAt < DateTime.UtcNow)
-            return AuthResult.Fail(401, "Ogiltig eller utgången refresh-token");
+        var now = DateTime.UtcNow;
+        if (existing == null)
+            return InvalidRefreshToken();
+
+        // En token som redan bytts mot en ny ska aldrig komma tillbaka. Gör den det finns
+        // två innehavare, och det går inte att veta vem som är den rätta: stäng sessionen.
+        // Inom fristen nekas bara anropet, så att en flik som hann före behåller sin nya
+        // token (klienten tar över den ur localStorage). Kontrolleras före utgångsdatumet:
+        // kedjan kan leva vidare långt efter att den första token gått ut.
+        if (existing.ReplacedByTokenHash != null && now - existing.RevokedAt > RotationGracePeriod
+            && await RevokeSessionAsync(existing))
+            _logger?.LogWarning("En redan roterad refresh-token återanvändes, sessionen stängdes för {UserId}", existing.UserId);
+
+        if (existing.RevokedAt != null || existing.ExpiresAt < now)
+            return InvalidRefreshToken();
 
         if (!existing.User.IsActive)
             return AuthResult.Fail(403, "Kontot är avstängt. Kontakta support om du tror det här är ett misstag.");
 
         var (rawToken, newHash) = _tokens.GenerateRefreshToken();
 
-        existing.RevokedAt = DateTime.UtcNow;
-        existing.ReplacedByTokenHash = newHash;
-
-        _db.RefreshTokens.Add(new RefreshToken
+        // Villkorad UPDATE (... AND RevokedAt IS NULL): databasen serialiserar samtidiga
+        // anrop med samma token, så exakt ett får radantal 1. Transaktionen gör att den
+        // gamla token inte förbrukas om den nya inte kan sparas.
+        await using (var tx = await _db.Database.BeginTransactionAsync())
         {
-            UserId = existing.UserId,
-            TokenHash = newHash,
-            ExpiresAt = DateTime.UtcNow.Add(RefreshTokenLifetime),
-        });
+            var rotated = await _db.RefreshTokens
+                .Where(t => t.Id == existing.Id && t.RevokedAt == null)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(t => t.RevokedAt, now)
+                    .SetProperty(t => t.ReplacedByTokenHash, newHash));
+            if (rotated == 0)
+                return InvalidRefreshToken();
 
-        await _db.SaveChangesAsync();
+            _db.RefreshTokens.Add(new RefreshToken
+            {
+                UserId = existing.UserId,
+                TokenHash = newHash,
+                ExpiresAt = now.Add(RefreshTokenLifetime),
+            });
+            await _db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
 
         var accessToken = _tokens.GenerateAccessToken(existing.User);
         return AuthResult.Ok(new AuthTokens(accessToken, rawToken, existing.User.Name, existing.User.Role));
     }
 
+    private static AuthResult InvalidRefreshToken() =>
+        AuthResult.Fail(401, "Ogiltig eller utgången refresh-token");
+
+    // Återkallar sessionen som token hör till: den token som i dag är sist i kedjan. Bara
+    // den sessionen: en app som stängs mitt i en förnyelse kan skicka en gammal token långt
+    // senare, och det får inte logga ut användarens övriga enheter.
+    private async Task<bool> RevokeSessionAsync(RefreshToken token)
+    {
+        var current = token.TokenHash;
+        var seen = new HashSet<string>();
+
+        // Kedjan kan vara tusentals led lång (ett var 13:e minut): hoppa till slutet i minnet.
+        if (token.ReplacedByTokenHash != null)
+        {
+            var replacedBy = await _db.RefreshTokens
+                .Where(t => t.UserId == token.UserId && t.ReplacedByTokenHash != null)
+                .Select(t => new { t.TokenHash, t.ReplacedByTokenHash })
+                .ToDictionaryAsync(t => t.TokenHash, t => t.ReplacedByTokenHash!);
+            while (replacedBy.TryGetValue(current, out var next) && seen.Add(current)) current = next;
+        }
+
+        // Roteras den sista medan vi arbetar ger UPDATE 0 rader: följ då med till efterföljaren.
+        while (seen.Add(current))
+        {
+            var revoked = await _db.RefreshTokens
+                .Where(t => t.TokenHash == current && t.RevokedAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, DateTime.UtcNow));
+            if (revoked > 0) return true;
+
+            var next = await _db.RefreshTokens
+                .Where(t => t.TokenHash == current)
+                .Select(t => t.ReplacedByTokenHash)
+                .FirstOrDefaultAsync();
+            if (next == null) return false;
+            current = next;
+        }
+        return false;
+    }
+
+    // Markerar användarens öppna återställningslänkar som använda. Anroparen sparar.
+    private async Task ClosePasswordResetLinksAsync(Guid userId)
+    {
+        var open = await _db.PasswordResetTokens
+            .Where(t => t.UserId == userId && t.UsedAt == null)
+            .ToListAsync();
+        foreach (var t in open) t.UsedAt = DateTime.UtcNow;
+    }
+
+    // Vid lösenordsbyte stängs även påbörjade e-postbyten: den som kunde det gamla
+    // lösenordet kan ha startat ett, och skulle annars kunna ta över kontot med länken.
+    private async Task CloseLinksAfterPasswordChangeAsync(Guid userId)
+    {
+        await ClosePasswordResetLinksAsync(userId);
+        var emailChanges = await _db.EmailChangeTokens
+            .Where(t => t.UserId == userId && t.UsedAt == null)
+            .ToListAsync();
+        foreach (var t in emailChanges) t.UsedAt = DateTime.UtcNow;
+    }
+
     public async Task<AuthResult> LogoutAsync(string refreshToken)
     {
         var hash = _tokens.HashToken(refreshToken);
-        var existing = await _db.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == hash);
+        var existing = await _db.RefreshTokens.AsNoTracking().FirstOrDefaultAsync(t => t.TokenHash == hash);
 
-        if (existing != null && existing.RevokedAt == null)
-        {
-            existing.RevokedAt = DateTime.UtcNow;
-            await _db.SaveChangesAsync();
-        }
+        // Följer kedjan: token kan ha hunnit roteras av en förnyelse som pågick vid utloggningen.
+        if (existing != null)
+            await RevokeSessionAsync(existing);
 
         return AuthResult.Ok("Utloggad");
     }
@@ -329,7 +416,8 @@ public class AuthService : IAuthService
             return AuthResult.Fail(400, policyFel);
 
         resetToken.User.PasswordHash = _hasher.HashPassword(resetToken.User, newPassword);
-        resetToken.UsedAt = DateTime.UtcNow;
+
+        await CloseLinksAfterPasswordChangeAsync(resetToken.UserId); // även den använda länken
 
         _db.UserSettingAuditLogs.Add(new UserSettingAuditLog
         {
@@ -373,6 +461,7 @@ public class AuthService : IAuthService
             return AuthResult.Fail(400, policyFel);
 
         user.PasswordHash = _hasher.HashPassword(user, newPassword);
+        await CloseLinksAfterPasswordChangeAsync(userId);
 
         _db.UserSettingAuditLogs.Add(new UserSettingAuditLog { UserId = userId, Setting = "password", OldValue = null, NewValue = null, ChangedBy = "user" });
 
@@ -495,6 +584,8 @@ public class AuthService : IAuthService
         // beviset på ägarskap är detsamma som e-postverifiering vid registrering.
         changeToken.User.EmailVerified = true;
         changeToken.UsedAt = DateTime.UtcNow;
+        // Öppna återställningslänkar gick till den gamla adressen.
+        await ClosePasswordResetLinksAsync(changeToken.UserId);
 
         _db.UserSettingAuditLogs.Add(new UserSettingAuditLog
         {
