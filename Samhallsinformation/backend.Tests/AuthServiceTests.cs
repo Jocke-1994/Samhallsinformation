@@ -603,7 +603,7 @@ public class AuthServiceTests
     [Fact]
     public async Task RefreshAsync_ValidToken_RotatesAndReturnsNewPair()
     {
-        using var db = NewDb();
+        using var db = TestDb.Create();
         var user = new User { Name = "Ada", Email = "ada@example.com", PasswordHash = "hashed" };
         db.Users.Add(user);
         db.RefreshTokens.Add(new RefreshToken
@@ -627,6 +627,7 @@ public class AuthServiceTests
         Assert.Equal("new-access", result.Tokens!.AccessToken);
         Assert.Equal("new-raw", result.Tokens.RefreshToken);
 
+        db.ChangeTracker.Clear(); // rotationen går förbi trackern
         var oldToken = await db.RefreshTokens.FirstAsync(t => t.TokenHash == "old-hash");
         Assert.NotNull(oldToken.RevokedAt);
         Assert.Equal("new-hash", oldToken.ReplacedByTokenHash);
