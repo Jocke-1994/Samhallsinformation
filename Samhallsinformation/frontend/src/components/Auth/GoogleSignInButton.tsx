@@ -2,6 +2,7 @@ import { GoogleLogin, type CredentialResponse } from '@react-oauth/google'
 import { Link } from 'react-router'
 import { useAuth } from '../../context/AuthContext'
 import { GOOGLE_CLIENT_ID } from '../../lib/googleAuth'
+import { lasJwt } from '../../lib/jwt'
 
 export interface GoogleProfile {
   email: string
@@ -20,15 +21,11 @@ interface Props {
 // säkerhetskontroll. Backend validerar samma token på riktigt mot Googles
 // JWKS innan kontot skapas/loggas in.
 function decodeGoogleProfile(idToken: string): GoogleProfile | null {
-  try {
-    const payload = JSON.parse(atob(idToken.split('.')[1]))
-    if (typeof payload.email !== 'string') return null
-    return {
-      email: payload.email,
-      name: typeof payload.name === 'string' ? payload.name : payload.email,
-    }
-  } catch {
-    return null
+  const payload = lasJwt(idToken)
+  if (typeof payload?.email !== 'string') return null
+  return {
+    email: payload.email,
+    name: typeof payload.name === 'string' ? payload.name : payload.email,
   }
 }
 

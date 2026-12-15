@@ -1,11 +1,11 @@
 import { useState, useEffect, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../context/AuthContext'
 import { fetchSources } from '../api/sources'
 import { saveUserSources, type SourcePrefUpdate } from '../api/userSources'
 import AllaKallorKort from '../components/Profile/MinaKallor/AllaKallorKort'
-import GoogleSignInButton from '../components/Auth/GoogleSignInButton'
+import GoogleSignInButton, { type GoogleProfile } from '../components/Auth/GoogleSignInButton'
 import type { Source } from '../types'
 import { visaFel } from '../lib/felmeddelande'
 
@@ -19,12 +19,26 @@ export default function OnboardingPage() {
   const [params] = useSearchParams()
   const redirect = params.get('redirect') ?? '/'
 
-  const [steg, setSteg] = useState<Steg>('konto')
+  // Satt när ett nytt konto just skapats med Google-knappen på /login. Gäller bara
+  // inloggad: adressen kan ligga kvar i webbläsarens historik efter en utloggning.
+  const location = useLocation()
+  const [nyttGoogleKonto] = useState<GoogleProfile | null>(() =>
+    isLoggedIn
+      ? ((location.state as { nyttGoogleKonto?: GoogleProfile } | null)?.nyttGoogleKonto ?? null)
+      : null,
+  )
+  // Engångsuppgift: ligger den kvar i historiken öppnar bakåtknappen guiden igen, även
+  // för någon annan som loggat in sedan dess.
+  useEffect(() => {
+    if (location.state) navigate(location.pathname + location.search, { replace: true })
+  }, [location, navigate])
+
+  const [steg, setSteg] = useState<Steg>(nyttGoogleKonto ? 'kallor' : 'konto')
   // Google-inloggning loggar in direkt vid klick i steg 1, och lösenordsvägen
   // loggar in så fort register() lyckas i steg 3 — i båda fallen finns ett
   // konto innan sidan är klar med sin egen guide, så redirect-bevakningen
   // nedan ska inte kicka ut användaren mitt i flödet.
-  const [kontoSkapat, setKontoSkapat] = useState(false)
+  const [kontoSkapat, setKontoSkapat] = useState(nyttGoogleKonto !== null)
 
   // Sidan är till för utloggade besökare som ska skapa konto — inget
   // konto finns förrän sista steget, så en redan inloggad användare har
@@ -34,8 +48,8 @@ export default function OnboardingPage() {
   }, [isLoggedIn, kontoSkapat, navigate, redirect])
 
   // Steg 1
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
+  const [name, setName] = useState(nyttGoogleKonto?.name ?? '')
+  const [email, setEmail] = useState(nyttGoogleKonto?.email ?? '')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [acceptedTerms, setAcceptedTerms] = useState(false)
@@ -368,7 +382,9 @@ export default function OnboardingPage() {
               <div className="w-14 h-14 rounded-2xl bg-violet-100 flex items-center justify-center text-2xl">
                 👋
               </div>
-              <h1 className="text-xl font-bold text-slate-900">Redo att skapa ditt konto?</h1>
+              <h1 className="text-xl font-bold text-slate-900">
+                {kontoSkapat ? 'Ditt konto är klart' : 'Redo att skapa ditt konto?'}
+              </h1>
               <div className="text-sm text-slate-600 bg-slate-50 rounded-xl px-5 py-4 w-full text-left flex flex-col gap-1.5">
                 <p>
                   <span className="font-medium">Namn:</span> {name}
@@ -401,7 +417,7 @@ export default function OnboardingPage() {
                   disabled={skapar}
                   className="w-full sm:w-auto px-6 py-2.5 bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors"
                 >
-                  {skapar ? 'Skapar konto…' : 'Gå till mitt flöde'}
+                  {!skapar ? 'Gå till mitt flöde' : kontoSkapat ? 'Sparar…' : 'Skapar konto…'}
                 </button>
               </div>
             </div>
