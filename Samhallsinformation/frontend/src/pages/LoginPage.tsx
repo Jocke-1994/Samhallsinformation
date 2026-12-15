@@ -99,7 +99,16 @@ export default function LoginPage() {
                 setError(message)
                 setLoading(false)
               }}
-              onSuccess={() => {
+              onSuccess={(profile, isNewUser) => {
+                if (isNewUser) {
+                  // Det fanns inget konto, så ett nytt skapades: visa samma guide som efter
+                  // Google-knappen på /register, från Källor-steget.
+                  navigate(`/register?redirect=${encodeURIComponent(redirect)}`, {
+                    replace: true,
+                    state: { nyttGoogleKonto: profile },
+                  })
+                  return
+                }
                 navigate(redirect, { replace: true })
               }}
             />

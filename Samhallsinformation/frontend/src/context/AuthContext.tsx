@@ -13,6 +13,7 @@ import { fetchMedTimeout } from '../api/hamta'
 import { rensaAnvandardata } from '../lib/queryRensning'
 import { avregistreraPushEnhet } from '../lib/pushAvregistrering'
 import { valjAktivVy } from '../lib/aktivVy'
+import { lasJwt } from '../lib/jwt'
 import {
   MAX_REFRESH_FORSOK,
   beraknaRefreshFordrojning,
@@ -56,44 +57,36 @@ const API_BASE = import.meta.env.VITE_API_URL ?? ''
 // localStorage-nycklar som bär sessionen och som andra flikar kan ändra.
 const SESSIONSNYCKLAR = ['si_token', 'si_refresh_token', 'si_logged_in']
 
-function decodePayload(token: string): Record<string, unknown> | null {
-  try {
-    return JSON.parse(atob(token.split('.')[1]))
-  } catch {
-    return null
-  }
-}
-
 function parseRole(token: string): SystemRoll {
-  const role = decodePayload(token)?.['role']
+  const role = lasJwt(token)?.['role']
   if (role === 'Admin') return 'Admin'
   if (role === 'Support') return 'Support'
   return 'Användare'
 }
 
 function decodeExp(token: string): number | null {
-  const exp = decodePayload(token)?.['exp']
+  const exp = lasJwt(token)?.['exp']
   return typeof exp === 'number' ? exp * 1000 : null
 }
 
 function decodeIat(token: string): number | null {
-  const iat = decodePayload(token)?.['iat']
+  const iat = lasJwt(token)?.['iat']
   return typeof iat === 'number' ? iat * 1000 : null
 }
 
 function parseEmail(token: string): string | null {
   const email =
-    decodePayload(token)?.['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress']
+    lasJwt(token)?.['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress']
   return typeof email === 'string' ? email : null
 }
 
 function parseName(token: string): string | null {
-  const name = decodePayload(token)?.['name']
+  const name = lasJwt(token)?.['name']
   return typeof name === 'string' ? name : null
 }
 
 function parseEmailVerified(token: string): boolean {
-  return decodePayload(token)?.['emailVerified'] === 'true'
+  return lasJwt(token)?.['emailVerified'] === 'true'
 }
 
 async function authRequest(
@@ -374,7 +367,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!token) return
     const exp = decodeExp(token)
-    if (exp === null) return
+    if (exp === null) {
+      // Oläsbar token i lagringen: utan utgångstid schemaläggs ingen förnyelse, och kontot
+      // ser inloggat ut utan att fungera. Hämta en ny direkt (saknas refresh-token loggas
+      // man ut). Bara för en token från lagringen, så att en oläsbar token från servern
+      // inte ger en loop.
+      if (tokenErhallenRef.current === null) void doRefresh()
+      return
+    }
     const nu = Date.now()
     const msSedan = tokenErhallenRef.current === null ? null : nu - tokenErhallenRef.current
     const delay = beraknaRefreshFordrojning(exp, nu, decodeIat(token), msSedan)
