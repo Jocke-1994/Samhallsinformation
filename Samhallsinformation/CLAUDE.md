@@ -11,6 +11,24 @@ Dessa principer utgör systemets kärna och bryts aldrig:
 * **Källkrav:** Ingen information visas utan en verifierad primär källa.
 * **Transparens:** Systemet är tydligt med varför en notifiering skickas eller uteblir.
 
+## Var dokumenten ligger (sedan 2026-12-15)
+
+Det här repot är **publikt**. Anteckningar, idéer, beslut, rutiner,
+kodgranskningar och sessionsloggar ligger i det **privata** repot
+`Jocke-1994/dokument`, i mappen `2. Projekt/SamhällsInformation/`. Nedan
+kallas den **`DOK/`**. På ägarens dator är det
+`../2. Projekt/SamhällsInformation/` räknat från SI-repots rot.
+
+* **Skriv aldrig nya anteckningar i det här repot.** Det gäller även
+  commit-meddelanden och PR-texter: beskriv koden och vad den gör, inte
+  interna planer, öppna svagheter eller resonemang från `DOK/`.
+* Dokument i `DOK/` committas och pushas direkt i det privata repot, utan
+  gren och PR. Hämta senaste versionen (`git pull`) innan du skriver.
+* Kommer du inte åt `DOK/` (t.ex. i en molnsession utan det privata repot):
+  säg till, och skapa ingen ersättare här.
+* Äldre kodkommentarer och anteckningar hänvisar till `docs/...` och
+  `docs/vault/...`. Samma fil finns under `DOK/` utan `docs/` och `vault/`.
+
 ## Vid sessionsstart (sedan 2026-11-07)
 
 Körs varje gång en ny session startar, innan första uppgiften — som en
@@ -21,8 +39,8 @@ hoppa över punkter där inget finns).
    parallella sessionen) och om `main` ligger efter `origin/main`.
 2. **Öppna PR:ar och Dependabot-larm** (`gh pr list`, säkerhetslarm) — väntar
    något på merge eller beslut?
-3. **Senaste posten i `docs/SESSIONSLOGG.md`** ("Next session"-punkterna) +
-   `docs/vault/1. Öppna_tankar/Öppna frågor.md`.
+3. **Senaste posten i `DOK/SESSIONSLOGG.md`** ("Next session"-punkterna) +
+   `DOK/1. Öppna_tankar/Öppna frågor.md`.
 4. **Var ~5:e session — Claude Code-nyheter:** kolla changelogen för Claude
    Code sedan förra kollen och föreslå **en** konkret sak vi borde börja
    använda (eller säg att inget var relevant). Notera datum för kollen i
@@ -53,9 +71,9 @@ själv rakt av, du håller koll på helheten och avgör vem som gör vad.
   Vitest + React Testing Library) innan ett test-ansvar är meningsfullt.
 
 **Innan en ny uppgift:**
-1. Läs det här dokumentet + relevant not i Obsidian-valvet (`docs/vault/`).
-   När åtgärdsplanen (`docs/code-review/FIXPLAN.md`) tas upp: läs även
-   Obsidian-beslutet `docs/vault/Beslut/Väntar på beslut/Beslut - Alt C
+1. Läs det här dokumentet + relevant not i Obsidian-valvet (`DOK/`).
+   När åtgärdsplanen (`DOK/code-review/FIXPLAN.md`) tas upp: läs även
+   Obsidian-beslutet `DOK/Beslut/Väntar på beslut/Beslut - Alt C
    refresh-token i cookie.md` (bevakning av alt C — refresh-token i
    httpOnly-cookie) och stäm av villkoren
 2. Bryt ner i atomära delar — en atomär del är **inte** bokstavligen "en fil",
@@ -92,19 +110,19 @@ löst.)
 
 **Nytt arbete (sedan 2026-09-12):** skapa inte nya GitHub-issues för framtida
 idéer/uppgifter — skriv dem direkt som en `Ideer/`-not i Obsidian-valvet
-(`docs/vault/Ideer/`) istället. GitHub-issues krävde disciplin att hålla
+(`DOK/Ideer/`) istället. GitHub-issues krävde disciplin att hålla
 synkade (stänga i rätt ögonblick, uppdatera när scope glider) som visade sig
 kosta mer än det gav — 20 av 60 öppna issues visade sig redan vara klara vid
 2026-09-11-genomgången. Befintliga öppna issues stängs fortfarande löpande när
 de är klara (se regeln ovan), men inga nya skapas. Se
-`docs/vault/Verktyg/Claudes-tankar.md` i valvet för resonemanget.
+`DOK/Verktyg/Claudes-tankar.md` i valvet för resonemanget.
 
 **Övriga regler:**
 - Aldrig påbörja nästa sprint/FAS utan uttryckligt godkännande från användaren
 - Vid visuella/UI-ändringar: vänta på godkännande innan nästa uppgift
 - Vid oklarhet i vad som ska byggas: fråga användaren, anta aldrig
 - Ingen separat spec- eller datamodell-fil — idénoten i Obsidian-valvet
-  (`docs/vault/Ideer/`, `docs/vault/Funktioner/`) är spec, koden i
+  (`DOK/Ideer/`, `DOK/Funktioner/`) är spec, koden i
   `Models/` är sanningen för datamodeller. Två parallella dokument som kan
   glida isär från koden är värre än inga alls.
 - **Periodisk liveverifiering** (sedan 2026-09-12): ungefär var 5-10:e session,
@@ -116,12 +134,12 @@ de är klara (se regeln ovan), men inga nya skapas. Se
   produktionens nätverkstopologi.
 - **CLAUDE.md innehåller bara regler, aldrig historik** (sedan 2026-11-07):
   filen läses in i varje session, så allt som står här kostar utrymme varje
-  gång. Sessionsloggen flyttades därför ut helt till `docs/SESSIONSLOGG.md`
+  gång. Sessionsloggen flyttades därför ut helt till `DOK/SESSIONSLOGG.md`
   (CLAUDE.md gick från 843 → ~200 rader). Projektstatus hör hemma i
-  Obsidian-valvet, sessionshistorik i `docs/SESSIONSLOGG.md`. Ser du en regel
+  Obsidian-valvet, sessionshistorik i `DOK/SESSIONSLOGG.md`. Ser du en regel
   här som inte längre stämmer med hur vi faktiskt jobbar — föreslå att den
   stryks eller skrivs om.
-- **Håll `docs/vault/1. Öppna_tankar/Öppna frågor.md` i synk** (sedan
+- **Håll `DOK/1. Öppna_tankar/Öppna frågor.md` i synk** (sedan
   2026-09-12): varje gång en `## Öppna frågor`-sektion läggs till i en
   vault-not, lägg samtidigt till en rad i den filen. När användaren
   besvarar en fråga i notens egen fil, ta bort raden härifrån. Grundorsaken:
@@ -163,7 +181,7 @@ Systemet hanterar information baserat på tillgänglig metadata:
 
 ## Sessionslogg
 
-Ligger i `docs/SESSIONSLOGG.md` (nyast först) sedan 2026-11-07 — inte här.
+Ligger i `DOK/SESSIONSLOGG.md` (nyast först), inte här.
 Läs den senaste posten vid sessionsstart, skriv ny post högst upp i den filen
 när användaren signalerar att sessionen är klar.
 
@@ -176,11 +194,11 @@ labels används inte längre sedan issues ersattes av Obsidian-valvet).
 
 * **Ny gren för allt nytt arbete.** Aldrig committa direkt på `main`.
 * **Kod kräver alltid godkännande innan push/merge** — förklara ändringen,
-  vänta på ett uttryckligt ok. **Ren dokumentation** (`docs/vault/*`,
-  `CLAUDE.md`, inga backend-/frontend-filer i samma commit) är undantaget:
-  behöver inget ok. Den går ändå via egen branch och PR, och PR:en öppnas
-  med auto-merge (`gh pr merge --auto --squash`), så den mergas själv när
-  CI är grön.
+  vänta på ett uttryckligt ok. **Ren dokumentation i det här
+  repot** (t.ex. `README.md`, `docs/kallor/`) är undantagen och behöver
+  inget ok. Den går via egen branch och PR med auto-merge
+  (`gh pr merge --auto --squash`). Undantaget gäller inte `CLAUDE.md` och
+  `.claude/`. Dokument i `DOK/` behöver varken gren eller PR.
 * **`main` skyddas av rulesetet "Skydda main"** (sedan 2026-11-30). Det
   krävs PR, force-push och radering är blockerade, och checkarna
   `Backend klar`, `Frontend klar`, `E2E klar` och `Migrationsspärr klar`

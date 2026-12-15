@@ -42,17 +42,10 @@ motiverat, fråga användaren först.
   explicit och kasta ett beskrivande fel (Content-Type + URL), krascha inte
   tyst eller returnera tomt
 
-## Säkerhetsläge just nu (2026-07-25) — känt gap, inte att upprepa
+## Säkerhetsläge
 
-Genomgången av auth-flödet visade två saknade grundskydd:
-- **Ingen rate limiting** på `/api/auth/*` — stod redan med i ursprungsplanen
-  (#295) men är inte byggt. Ny kod på de här endpointarna ska inte anta att
-  skyddet finns.
-- **Ingen e-postverifiering** vid registrering — vem som helst kan registrera
-  ett konto med en e-postadress de inte äger.
-
-Bägge är blockerare innan registrering öppnas för allmänheten — se
-`docs/FORKLARINGAR.md`.
+Aktuellt läge och kända punkter finns i `DOK/` (se `CLAUDE.md`). Skriv dem
+aldrig i det här repot, som är publikt.
 
 ## Teknik
 
