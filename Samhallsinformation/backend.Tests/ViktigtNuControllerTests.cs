@@ -283,7 +283,7 @@ public class ViktigtNuControllerTests
     public async Task Create_TidUtanZon_BlirUtc()
     {
         using var db = NewDb();
-        var fran = DateTime.SpecifyKind(new DateTime(2026, 12, 11, 7, 0, 0), DateTimeKind.Unspecified);
+        var fran = DateTime.SpecifyKind(DateTime.UtcNow.AddDays(1), DateTimeKind.Unspecified);
 
         await NewController(db).Create(Giltig(fran: fran, till: fran.AddDays(3)));
 
