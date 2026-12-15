@@ -68,8 +68,7 @@ These are never broken:
 Samhallsinformation/
 ├── backend/         ASP.NET Core Web API: controllers, application, infrastructure, ingestors, models, data
 ├── backend.Tests/   xUnit tests for the backend
-├── frontend/        React, TypeScript and Vite app
-└── docs/            source overview, roadmap and more
+└── frontend/        React, TypeScript and Vite app
 ```
 
 ## Run locally
@@ -122,7 +121,4 @@ npm run lint
 
 - [`PROJEKT.md`](PROJEKT.md): project overview, vision and the application's layers
 - [`Samhallsinformation/CLAUDE.md`](Samhallsinformation/CLAUDE.md): ways of working and conventions
-- [`Samhallsinformation/docs/SESSIONSLOGG.md`](Samhallsinformation/docs/SESSIONSLOGG.md): history of every development session
-- [`Samhallsinformation/docs/kallor/`](Samhallsinformation/docs/kallor/): source overview and roadmap towards more authorities and municipalities
-- [`TERMINOLOGI.md`](TERMINOLOGI.md): terms used in the project
-- [`ER-Diagram.txt`](ER-Diagram.txt): data model
+- [`docs/kallor/`](docs/kallor/): source overview and roadmap towards more authorities and municipalities
