@@ -53,6 +53,7 @@ export default function KontoInfo({
               type="text"
               value={namn.value}
               onChange={(e) => onUpdateNamn(e.target.value)}
+              maxLength={100}
               placeholder="Förnamn Efternamn"
               className={inputClass}
             />

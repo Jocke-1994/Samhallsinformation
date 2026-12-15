@@ -14,7 +14,7 @@ using Samhallsinformation.Services;
 
 [ApiController]
 [Route("api/auth")]
-[EnableRateLimiting("auth")]
+[EnableRateLimiting(AuthRateLimits.Anonymous)]
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _auth;
@@ -47,10 +47,12 @@ public class AuthController : ControllerBase
         ToActionResult(await _auth.GoogleLoginAsync(req.IdToken, req.AcceptedTerms));
 
     [HttpPost("refresh")]
+    [EnableRateLimiting(AuthRateLimits.Session)]
     public async Task<IActionResult> Refresh([FromBody] RefreshRequest req) =>
         ToActionResult(await _auth.RefreshAsync(req.RefreshToken));
 
     [HttpPost("logout")]
+    [EnableRateLimiting(AuthRateLimits.Session)]
     public async Task<IActionResult> Logout([FromBody] RefreshRequest req) =>
         ToActionResult(await _auth.LogoutAsync(req.RefreshToken));
 
@@ -67,6 +69,7 @@ public class AuthController : ControllerBase
         ToActionResult(await _auth.VerifyEmailAsync(req.Token));
 
     [HttpPost("resend-verification")]
+    [EnableRateLimiting(AuthRateLimits.SensitiveAccount)]
     [Authorize]
     public async Task<IActionResult> ResendVerification()
     {
@@ -75,6 +78,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpGet("me")]
+    [EnableRateLimiting(AuthRateLimits.Account)]
     [Authorize]
     public async Task<IActionResult> Me()
     {
@@ -95,6 +99,7 @@ public class AuthController : ControllerBase
     // DEN NYA adressen — kontots e-post ändras inte här, bara vid ConfirmEmailChange.
     // Kräver också nuvarande lösenord (lösenordskonton) — se AuthService.RequestEmailChangeAsync.
     [HttpPost("me/email-change")]
+    [EnableRateLimiting(AuthRateLimits.SensitiveAccount)]
     [Authorize]
     public async Task<IActionResult> RequestEmailChange([FromBody] RequestEmailChangeRequest req)
     {
@@ -103,6 +108,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpDelete("me/email-change")]
+    [EnableRateLimiting(AuthRateLimits.Account)]
     [Authorize]
     public async Task<IActionResult> CancelEmailChange()
     {
@@ -115,6 +121,7 @@ public class AuthController : ControllerBase
         ToActionResult(await _auth.ConfirmEmailChangeAsync(req.Token));
 
     [HttpPut("me")]
+    [EnableRateLimiting(AuthRateLimits.Account)]
     [Authorize]
     public async Task<IActionResult> UpdateMe([FromBody] UpdateMeRequest req)
     {
@@ -128,10 +135,13 @@ public class AuthController : ControllerBase
         if (req.DisplayName != null && user.Role != "Admin" && user.Role != "Support")
             return StatusCode(403, new { error = "Bara admin eller support kan sätta ett visningsnamn." });
 
+        if ((NamePolicy.Validate(req.Name) ?? NamePolicy.Validate(req.DisplayName)) is { } nameError)
+            return BadRequest(new { error = nameError });
+
         var oldName = user.Name;
         var oldDisplayName = user.DisplayName;
 
-        if (!string.IsNullOrWhiteSpace(req.Name)) user.Name = req.Name;
+        if (!string.IsNullOrWhiteSpace(req.Name)) user.Name = req.Name.Trim();
         // E-postbyte går via POST /api/auth/me/email-change (bekräftelselänk
         // till den nya adressen) — den här endpointen rör aldrig user.Email.
         // Explicit null = rör inte fältet, tom sträng = nollställ tillbaka till "Support".
@@ -150,6 +160,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPut("me/password")]
+    [EnableRateLimiting(AuthRateLimits.SensitiveAccount)]
     [Authorize]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest req)
     {
@@ -162,6 +173,7 @@ public class AuthController : ControllerBase
     // "(mock) Polisen"-källor. Interna supportanteckningar (IsInternal)
     // exkluderas medvetet, de är aldrig menade att synas för användaren.
     [HttpGet("me/export")]
+    [EnableRateLimiting(AuthRateLimits.SensitiveAccount)]
     [Authorize]
     public async Task<IActionResult> ExportMe()
     {
@@ -291,6 +303,7 @@ public class AuthController : ControllerBase
     // ångra-länk via mejl (DeletionCancelToken, se CancelDeletion nedan) som
     // inte kräver inloggning, länken ÄR beviset på identitet.
     [HttpDelete("me")]
+    [EnableRateLimiting(AuthRateLimits.SensitiveAccount)]
     [Authorize]
     public async Task<IActionResult> DeleteMe()
     {

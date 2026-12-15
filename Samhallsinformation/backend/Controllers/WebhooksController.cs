@@ -75,7 +75,11 @@ public class WebhooksController : ControllerBase
         _logger = logger;
     }
 
+    // Bara metadata skickas hit (några kB). Gränsen gäller innan signaturen är kontrollerad.
+    private const int MaxRequestBytes = 1024 * 1024;
+
     [HttpPost("resend-inbound")]
+    [RequestSizeLimit(MaxRequestBytes)]
     public async Task<IActionResult> ResendInbound()
     {
         Request.EnableBuffering();

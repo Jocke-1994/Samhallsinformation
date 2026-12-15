@@ -60,6 +60,9 @@ public class AuthService : IAuthService
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
             return AuthResult.Fail(400, "Namn, e-post och lösenord krävs");
 
+        if (NamePolicy.Validate(name) is { } nameError)
+            return AuthResult.Fail(400, nameError);
+
         if (!acceptedTerms)
             return AuthResult.Fail(400, "Du måste godkänna användarvillkoren");
 
@@ -73,7 +76,7 @@ public class AuthService : IAuthService
         if (await _db.Users.AnyAsync(u => u.Email.ToLower() == email))
             return AuthResult.Fail(409, "E-postadressen används redan");
 
-        var user = new User { Name = name, Email = email, TermsAcceptedAt = DateTime.UtcNow };
+        var user = new User { Name = name.Trim(), Email = email, TermsAcceptedAt = DateTime.UtcNow };
         user.PasswordHash = _hasher.HashPassword(user, password);
         _db.Users.Add(user);
 
@@ -81,7 +84,12 @@ public class AuthService : IAuthService
         // källor. Annars riskerar en användare som hoppar över källval att
         // drunkna i notiser från allt, istället för att aktivt välja vad de
         // vill följa (session 24, #298).
-        await _db.SaveChangesAsync();
+        //
+        // Sessionen sparas tillsammans med kontot och inte sist i metoden: tar adressens ägare över
+        // kontot via Google medan vi skickar notiser nedan, ska den återkallas med de andra.
+        var rawRefresh = AddRefreshToken(user);
+        if (!await TrySaveWithUniqueEmailAsync(user.Id, email))
+            return AuthResult.Fail(409, "E-postadressen används redan");
 
         _ = _email.SendWelcomeAsync(user.Email, user.Name);
         await NotifyStaffNewUserAsync(user);
@@ -94,7 +102,24 @@ public class AuthService : IAuthService
         var verifyLink = $"{_frontendUrl}/verify-email?token={Uri.EscapeDataString(verificationToken.Token)}";
         _ = _email.SendEmailVerificationAsync(user.Email, user.Name, verifyLink);
 
-        return await IssueTokensAsync(user, isNewUser: true);
+        return AuthResult.Ok(new AuthTokens(_tokens.GenerateAccessToken(user), rawRefresh, user.Name, user.Role, IsNewUser: true));
+    }
+
+    // Adressen kan ha hunnit tas mellan kontrollen och sparandet, till exempel vid dubbelklick.
+    // Det unika indexet stoppar den andra; då returneras false. Andra databasfel kastas vidare.
+    private async Task<bool> TrySaveWithUniqueEmailAsync(Guid ownId, string email)
+    {
+        try
+        {
+            await _db.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            _db.ChangeTracker.Clear();
+            if (await _db.Users.AnyAsync(u => u.Email == email && u.Id != ownId)) return false;
+            throw;
+        }
     }
 
     // Push till personalen är en sidoeffekt EFTER att kontot är sparat: ett fel eller
@@ -147,7 +172,16 @@ public class AuthService : IAuthService
 
     public async Task<AuthResult> GoogleLoginAsync(string idToken, bool acceptedTerms)
     {
-        var payload = await _google.ValidateAsync(idToken);
+        GooglePayload? payload;
+        try
+        {
+            payload = await _google.ValidateAsync(idToken);
+        }
+        catch (GoogleUnavailableException ex)
+        {
+            _logger?.LogWarning(ex, "Google gick inte att nå för att kontrollera en inloggning");
+            return AuthResult.Fail(503, "Google-inloggningen går inte att nå just nu. Försök igen om en liten stund.");
+        }
         if (payload == null)
             return AuthResult.Fail(401, "Ogiltig Google-inloggning");
 
@@ -175,7 +209,7 @@ public class AuthService : IAuthService
 
             user = new User
             {
-                Name = payload.Name,
+                Name = NamePolicy.Shorten(payload.Name),
                 Email = googleEmail,
                 AuthProvider = "google",
                 TermsAcceptedAt = DateTime.UtcNow,
@@ -185,7 +219,10 @@ public class AuthService : IAuthService
                 EmailVerified = true,
             };
             _db.Users.Add(user);
-            await _db.SaveChangesAsync();
+            // En annan begäran skapade kontot samtidigt, oftast ett dubbelklick. Inget automatiskt
+            // omförsök: det skulle svara isNewUser=false och avbryta guiden som den första startade.
+            if (!await TrySaveWithUniqueEmailAsync(user.Id, googleEmail))
+                return AuthResult.Fail(409, "Kontot håller redan på att skapas. Försök igen om en liten stund.");
 
             _ = _email.SendWelcomeAsync(user.Email, user.Name);
             await NotifyStaffNewUserAsync(user);
@@ -603,7 +640,8 @@ public class AuthService : IAuthService
             .ToListAsync();
         foreach (var rt in aktivaRefreshTokens) rt.RevokedAt = DateTime.UtcNow;
 
-        await _db.SaveChangesAsync();
+        if (!await TrySaveWithUniqueEmailAsync(changeToken.UserId, newEmail))
+            return AuthResult.Fail(409, "E-postadressen används redan");
         return AuthResult.Ok("E-postadressen är uppdaterad");
     }
 
@@ -649,18 +687,22 @@ public class AuthService : IAuthService
 
     private async Task<AuthResult> IssueTokensAsync(User user, bool isNewUser = false)
     {
-        var accessToken = _tokens.GenerateAccessToken(user);
-        var (rawRefresh, hash) = _tokens.GenerateRefreshToken();
+        var rawRefresh = AddRefreshToken(user);
+        await _db.SaveChangesAsync();
 
+        return AuthResult.Ok(new AuthTokens(_tokens.GenerateAccessToken(user), rawRefresh, user.Name, user.Role, isNewUser));
+    }
+
+    // Lägger till en ny session för användaren. Anroparen sparar.
+    private string AddRefreshToken(User user)
+    {
+        var (raw, hash) = _tokens.GenerateRefreshToken();
         _db.RefreshTokens.Add(new RefreshToken
         {
             UserId = user.Id,
             TokenHash = hash,
             ExpiresAt = DateTime.UtcNow.Add(RefreshTokenLifetime),
         });
-
-        await _db.SaveChangesAsync();
-
-        return AuthResult.Ok(new AuthTokens(accessToken, rawRefresh, user.Name, user.Role, isNewUser));
+        return raw;
     }
 }
