@@ -382,7 +382,9 @@ export default function OnboardingPage() {
               <div className="w-14 h-14 rounded-2xl bg-violet-100 flex items-center justify-center text-2xl">
                 👋
               </div>
-              <h1 className="text-xl font-bold text-slate-900">Redo att skapa ditt konto?</h1>
+              <h1 className="text-xl font-bold text-slate-900">
+                {kontoSkapat ? 'Ditt konto är klart' : 'Redo att skapa ditt konto?'}
+              </h1>
               <div className="text-sm text-slate-600 bg-slate-50 rounded-xl px-5 py-4 w-full text-left flex flex-col gap-1.5">
                 <p>
                   <span className="font-medium">Namn:</span> {name}
@@ -415,7 +417,7 @@ export default function OnboardingPage() {
                   disabled={skapar}
                   className="w-full sm:w-auto px-6 py-2.5 bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors"
                 >
-                  {skapar ? 'Skapar konto…' : 'Gå till mitt flöde'}
+                  {!skapar ? 'Gå till mitt flöde' : kontoSkapat ? 'Sparar…' : 'Skapar konto…'}
                 </button>
               </div>
             </div>

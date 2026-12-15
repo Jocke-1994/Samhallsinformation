@@ -78,6 +78,7 @@ describe('Google-knappen på /login', () => {
 
     await user.click(screen.getByRole('button', { name: 'Nästa' }))
     expect(screen.getByText('anna@gmail.com')).toBeInTheDocument()
+    expect(screen.getByText('Ditt konto är klart')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Gå till mitt flöde' }))
     expect(await screen.findByText('Profilsidan')).toBeInTheDocument()
   })
