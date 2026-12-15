@@ -92,20 +92,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddAuthorization();
 
-// Rate limiting på /api/auth/* — 5 försök/minut per IP, stänger issue #295s
-// sista checklistepunkt (skydd mot brute force/kontokapning).
+// Rate limiting på /api/auth/* (skydd mot brute force/kontokapning), se AuthRateLimits.
 builder.Services.AddRateLimiter(options =>
 {
-    // Partitionerad per IP — utan detta delar ALLA anropare samma räknare.
-    options.AddPolicy("auth", httpContext => RateLimitPartition.GetFixedWindowLimiter(
-        // /64-prefix för IPv6 (V2-10) — annars roterar en angripare fritt inom sitt /64.
-        partitionKey: ClientIpPartition.KeyFor(httpContext.Connection.RemoteIpAddress),
-        factory: _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 5,
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0,
-        }));
+    options.AddPolicy(AuthRateLimits.Anonymous, AuthRateLimits.AnonymousPartition);
+    options.AddPolicy(AuthRateLimits.Session, AuthRateLimits.SessionPartition);
+    options.AddPolicy(AuthRateLimits.Account, AuthRateLimits.AccountPartition);
+    options.AddPolicy(AuthRateLimits.SensitiveAccount, AuthRateLimits.SensitiveAccountPartition);
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(AuthRateLimits.SensitivePerIpPartition);
 
     // /api/events/search-public — byggd för kundtjänstbotens
     // "fråga om skarpa händelser"-funktion (deras issue #237, spec i
@@ -276,6 +270,7 @@ app.UseForwardedHeaders(forwardedHeadersOptions);
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+// Efter autentiseringen: policyerna per användare i AuthRateLimits behöver veta vem som anropar.
 app.UseRateLimiter();
 
 // Schema-setup och seed

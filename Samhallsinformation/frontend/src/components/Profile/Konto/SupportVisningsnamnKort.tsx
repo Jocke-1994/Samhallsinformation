@@ -55,6 +55,7 @@ export default function SupportVisningsnamnKort() {
             type="text"
             value={värde}
             onChange={(e) => setVärde(e.target.value)}
+            maxLength={100}
             placeholder="T.ex. ditt förnamn eller ett smeknamn"
             className={inputClass}
           />

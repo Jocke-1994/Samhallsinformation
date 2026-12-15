@@ -26,8 +26,14 @@ public class GoogleTokenValidator : IGoogleTokenValidator
             var payload = await GoogleJsonWebSignature.ValidateAsync(idToken, settings);
             return new GooglePayload(payload.Email, payload.Name ?? payload.Email, payload.EmailVerified);
         }
-        catch (InvalidJwtException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
+            throw new GoogleUnavailableException(ex);
+        }
+        catch (Exception)
+        {
+            // InvalidJwtException, men även format- och JSON-fel: token kommer från klienten
+            // och kan innehålla vad som helst.
             return null;
         }
     }
