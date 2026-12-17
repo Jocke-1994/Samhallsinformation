@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Google.Apis.Auth" Version="1.79.0" />
+    <PackageReference Include="Google.Apis.Auth" Version="1.80.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.*" />
     <!-- Indirekt beroende via JwtBearer, som annars drar in 10.0.2 (CVE-2026-128145). Kan tas bort
          när JwtBearer själv kräver 10.0.16 eller senare. -->
