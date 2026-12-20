@@ -12,6 +12,7 @@ public static class FeatureFlagDefaults
 {
     public static readonly IReadOnlyDictionary<string, bool> DefaultAktiv = new Dictionary<string, bool>
     {
+        ["ny_design"] = false,
         ["flode_olasta_badge"] = false,
         ["flode_sparat"] = false,
         ["flode_dela"] = false,

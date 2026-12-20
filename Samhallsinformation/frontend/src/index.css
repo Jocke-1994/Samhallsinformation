@@ -198,18 +198,22 @@ body {
   min-height: 100vh;
 }
 
+:root {
+  --puls-färg: 139 92 246;
+}
+
 @keyframes card-highlight {
   0% {
-    box-shadow: 0 0 0 0px rgba(139, 92, 246, 0.6);
+    box-shadow: 0 0 0 0px rgb(var(--puls-färg) / 0.6);
   }
   40% {
-    box-shadow: 0 0 0 8px rgba(139, 92, 246, 0.2);
+    box-shadow: 0 0 0 8px rgb(var(--puls-färg) / 0.2);
   }
   70% {
-    box-shadow: 0 0 0 6px rgba(139, 92, 246, 0.3);
+    box-shadow: 0 0 0 6px rgb(var(--puls-färg) / 0.3);
   }
   100% {
-    box-shadow: 0 0 0 0px rgba(139, 92, 246, 0);
+    box-shadow: 0 0 0 0px rgb(var(--puls-färg) / 0);
   }
 }
 
@@ -219,13 +223,13 @@ body {
 
 @keyframes banner-pulse {
   0% {
-    box-shadow: 0 0 0 0px rgba(167, 139, 250, 0.7);
+    box-shadow: 0 0 0 0px rgb(var(--puls-färg) / 0.7);
   }
   70% {
-    box-shadow: 0 0 0 10px rgba(167, 139, 250, 0);
+    box-shadow: 0 0 0 10px rgb(var(--puls-färg) / 0);
   }
   100% {
-    box-shadow: 0 0 0 0px rgba(167, 139, 250, 0);
+    box-shadow: 0 0 0 0px rgb(var(--puls-färg) / 0);
   }
 }
 
@@ -245,4 +249,167 @@ body {
   .group:hover .hover-reveal {
     opacity: 1;
   }
+}
+
+/* ── Ny design (flaggan ny_design) ───────────────────────────
+   Komponenterna använder Tailwinds violet och indigo som accentfärg. Här byts
+   själva färgerna mot mörkblått, så att ingen komponent behöver ändras och
+   flaggan kan slås av igen. */
+html.ny-design {
+  --color-violet-50: #eef3f8;
+  --color-violet-100: #e1eaf3;
+  --color-violet-200: #c9d7e5;
+  --color-violet-300: #a9c1d8;
+  --color-violet-400: #7f9fbd;
+  --color-violet-500: #3f6488;
+  --color-violet-600: #274766;
+  --color-violet-700: #1a334c;
+  --color-violet-800: #162b40;
+  --color-violet-900: #112233;
+  --color-violet-950: #0b1826;
+  --color-indigo-50: #eef3f8;
+  --color-indigo-100: #e1eaf3;
+  --color-indigo-200: #c9d7e5;
+  --color-indigo-300: #a9c1d8;
+  --color-indigo-400: #7f9fbd;
+  --color-indigo-500: #3f6488;
+  --color-indigo-600: #274766;
+  --color-indigo-700: #1a334c;
+  --color-indigo-800: #162b40;
+  --color-indigo-900: #112233;
+  --color-indigo-950: #0b1826;
+  --puls-färg: 63 100 136;
+}
+html.ny-design body {
+  font-family: 'Inter Variable', system-ui, sans-serif;
+}
+
+/* Mörkt läge: låga steg är mörka bakgrunder och ramar, 300–400 är ljus text
+   och 500–700 är knappar med vit text. */
+html.ny-design.dark {
+  --color-violet-50: #14273b;
+  --color-violet-100: #1e3a55;
+  --color-violet-200: #2c4a68;
+  --color-violet-300: #c3d6e8;
+  --color-violet-400: #9dbbd8;
+  --color-violet-500: #4a77a5;
+  --color-violet-600: #3b6590;
+  --color-violet-700: #325779;
+  --color-violet-800: #274766;
+  --color-violet-900: #1e3a55;
+  --color-violet-950: #14273b;
+  --color-indigo-50: #14273b;
+  --color-indigo-100: #1e3a55;
+  --color-indigo-200: #2c4a68;
+  --color-indigo-300: #c3d6e8;
+  --color-indigo-400: #9dbbd8;
+  --color-indigo-500: #4a77a5;
+  --color-indigo-600: #3b6590;
+  --color-indigo-700: #325779;
+  --color-indigo-800: #274766;
+  --color-indigo-900: #1e3a55;
+  --color-indigo-950: #14273b;
+  --puls-färg: 157 187 216;
+}
+/* Accentfärgad text måste vara ljus mot mörk bakgrund. */
+html.ny-design.dark .text-violet-500,
+html.ny-design.dark .hover\:text-violet-500:hover,
+html.ny-design.dark .group:hover .group-hover\:text-violet-500,
+html.ny-design.dark .text-violet-600,
+html.ny-design.dark .hover\:text-violet-600:hover,
+html.ny-design.dark .group:hover .group-hover\:text-violet-600,
+html.ny-design.dark .text-indigo-500,
+html.ny-design.dark .hover\:text-indigo-500:hover,
+html.ny-design.dark .group:hover .group-hover\:text-indigo-500,
+html.ny-design.dark .text-indigo-600,
+html.ny-design.dark .hover\:text-indigo-600:hover,
+html.ny-design.dark .group:hover .group-hover\:text-indigo-600 {
+  color: #9dbbd8;
+}
+html.ny-design.dark .text-violet-700,
+html.ny-design.dark .hover\:text-violet-700:hover,
+html.ny-design.dark .group:hover .group-hover\:text-violet-700,
+html.ny-design.dark .text-violet-800,
+html.ny-design.dark .hover\:text-violet-800:hover,
+html.ny-design.dark .group:hover .group-hover\:text-violet-800,
+html.ny-design.dark .text-violet-900,
+html.ny-design.dark .hover\:text-violet-900:hover,
+html.ny-design.dark .group:hover .group-hover\:text-violet-900,
+html.ny-design.dark .text-indigo-700,
+html.ny-design.dark .hover\:text-indigo-700:hover,
+html.ny-design.dark .group:hover .group-hover\:text-indigo-700,
+html.ny-design.dark .text-indigo-800,
+html.ny-design.dark .hover\:text-indigo-800:hover,
+html.ny-design.dark .group:hover .group-hover\:text-indigo-800,
+html.ny-design.dark .text-indigo-900,
+html.ny-design.dark .hover\:text-indigo-900:hover,
+html.ny-design.dark .group:hover .group-hover\:text-indigo-900 {
+  color: #c3d6e8;
+}
+/* 100 och 200 är mörka här men används som text ovanpå färgade ytor. */
+html.ny-design.dark .text-violet-100,
+html.ny-design.dark .text-violet-200,
+html.ny-design.dark .dark\:text-violet-200,
+html.ny-design.dark .hover\:text-violet-200:hover,
+html.ny-design.dark .dark\:hover\:text-violet-200:hover {
+  color: #dbe7f2;
+}
+html.ny-design.dark .dark\:text-violet-500 {
+  color: #9dbbd8;
+}
+/* Ljusa toningar (korten på Min profil, Datahantering) blir mörka ytor,
+   annars syns inte den ljusa texten. */
+html.ny-design.dark .to-white {
+  --tw-gradient-from: #1e293b;
+  --tw-gradient-to: #1e293b;
+}
+
+/* Läsbarhet i den nya designen. Utan color-scheme och textfärg får valfält,
+   datumfält och text utan egen färg webbläsarens svarta. */
+html.ny-design.dark {
+  color-scheme: dark;
+}
+html.ny-design.dark body {
+  color: #f1f5f9;
+}
+html.ny-design.dark .dark\:text-slate-500 {
+  color: #94a3b8;
+}
+html.ny-design:not(.dark) .text-slate-400:not(.bg-slate-900 *, .bg-slate-800 *) {
+  color: #64748b;
+}
+/* Färgad text direkt på mörk yta. Text i ljusa färgrutor behåller sin färg. */
+html.ny-design.dark .text-red-400:not([class*='bg-red-'], [class*='bg-red-'] *),
+html.ny-design.dark .text-red-500:not([class*='bg-red-'], [class*='bg-red-'] *),
+html.ny-design.dark .text-red-600:not([class*='bg-red-'], [class*='bg-red-'] *),
+html.ny-design.dark .text-red-700:not([class*='bg-red-'], [class*='bg-red-'] *) {
+  color: #f87171;
+}
+html.ny-design.dark .text-blue-500:not([class*='bg-blue-'], [class*='bg-blue-'] *),
+html.ny-design.dark .text-blue-600:not([class*='bg-blue-'], [class*='bg-blue-'] *),
+html.ny-design.dark .text-blue-700:not([class*='bg-blue-'], [class*='bg-blue-'] *),
+html.ny-design.dark .text-sky-500:not([class*='bg-sky-'], [class*='bg-sky-'] *),
+html.ny-design.dark .text-sky-600:not([class*='bg-sky-'], [class*='bg-sky-'] *),
+html.ny-design.dark .text-sky-700:not([class*='bg-sky-'], [class*='bg-sky-'] *) {
+  color: #7dd3fc;
+}
+html.ny-design.dark .text-green-500:not([class*='bg-green-'], [class*='bg-green-'] *),
+html.ny-design.dark .text-green-600:not([class*='bg-green-'], [class*='bg-green-'] *),
+html.ny-design.dark .text-green-700:not([class*='bg-green-'], [class*='bg-green-'] *),
+html.ny-design.dark .text-emerald-500:not([class*='bg-emerald-'], [class*='bg-emerald-'] *),
+html.ny-design.dark .text-emerald-600:not([class*='bg-emerald-'], [class*='bg-emerald-'] *),
+html.ny-design.dark .text-emerald-700:not([class*='bg-emerald-'], [class*='bg-emerald-'] *) {
+  color: #4ade80;
+}
+html.ny-design.dark .text-amber-500:not([class*='bg-amber-'], [class*='bg-amber-'] *),
+html.ny-design.dark .text-amber-600:not([class*='bg-amber-'], [class*='bg-amber-'] *),
+html.ny-design.dark .text-amber-700:not([class*='bg-amber-'], [class*='bg-amber-'] *),
+html.ny-design.dark .text-orange-500:not([class*='bg-orange-'], [class*='bg-orange-'] *),
+html.ny-design.dark .text-orange-600:not([class*='bg-orange-'], [class*='bg-orange-'] *),
+html.ny-design.dark .text-orange-700:not([class*='bg-orange-'], [class*='bg-orange-'] *) {
+  color: #fbbf24;
+}
+/* Dolda rader i FAQ-hanteringen. */
+html.ny-design.dark .bg-slate-50\/60 {
+  background-color: #0f172a;
 }

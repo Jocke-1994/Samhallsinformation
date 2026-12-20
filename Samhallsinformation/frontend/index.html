@@ -4,9 +4,24 @@
     <meta charset="UTF-8" />
     <script>
       ;(function () {
-        var t = localStorage.getItem('theme') || 'dark'
-        document.documentElement.setAttribute('data-theme', t)
-        if (t === 'dark' || t === 'true-black') document.documentElement.classList.add('dark')
+        // Samma regler som src/lib/tema.ts, före React så att sidan inte blinkar till.
+        var html = document.documentElement
+        var t = localStorage.getItem('theme')
+        if (['true-black', 'dark', 'tan', 'light', 'system'].indexOf(t) < 0) t = null
+        if (localStorage.getItem('si_ny_design') === 'true') {
+          html.classList.add('ny-design')
+          if (!t) t = 'system'
+          if (t === 'true-black') t = 'dark'
+          if (t === 'tan') t = 'light'
+        }
+        if (!t) t = 'dark'
+        if (t === 'system')
+          t =
+            window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light'
+        html.setAttribute('data-theme', t)
+        if (t === 'dark' || t === 'true-black') html.classList.add('dark')
       })()
     </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
