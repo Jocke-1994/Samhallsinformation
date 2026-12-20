@@ -27,17 +27,7 @@ using Xunit;
 /// <see cref="Samhallsinformation.Infrastructure.StartupSchemaGuard.Decide"/>/<c>InspectAsync</c>
 /// istället (det anropar DatabaseBootstrapper.RunAsync, ingen kopia — ingen ändring krävdes här).
 ///
-/// **UPPDATERING 2026-09-27:** CI kördes — testet blev RÖTT, precis som förutsett ovan.
-/// <c>Npgsql.PostgresException 42P01: relation "Sources" does not exist</c>. Det bevisar E2#3/V3-23
-/// på riktigt. Skippat (se [Fact(Skip=...)] nedan) i väntan på V3-23 — se motiveringen där för
-/// rotorsaken.
-///
-/// **UPPDATERING (V2-1 mergad):** rotorsaken är oförändrad efter V2-1. På en genuint tom Postgres
-/// (inga tabeller alls) sätter StartupSchemaGuard.Decide korrekt Action=ResetLegacySchema (inga rader
-/// att förlora), men det ändrar bara VILKET drop/typläknings-block som körs. Sekvensblocket direkt
-/// efter ("Säkerställ att Sources.Id har en sequence...", <c>SELECT MAX("Id") FROM "Sources"</c>)
-/// körs OVILLKORLIGT i alla tre grenar och antar att "Sources" redan finns — V2-1 rör inte det
-/// blocket. Testet ska alltså fortfarande vara rött/skippat tills V3-23 är löst.
+/// Testet var rött och avstängt fram till 2026-12-20, då <c>EmptyPostgresSchema</c> löste V3-23.
 /// </summary>
 [Collection("Postgres")]
 [Trait("Category", "Postgres")]
@@ -50,16 +40,7 @@ public class StartupEmptyPostgresTests
         _fixture = fixture;
     }
 
-    // BEVISAT RÖTT i CI 2026-09-27: Npgsql.PostgresException 42P01 ("relation \"Sources\" does not
-    // exist"). Det här är INTE ett fel i testet — det ÄR E2#3/V3-23-fyndet (Start mot tom PostgreSQL)
-    // bevisat på riktigt för första gången, exakt vad testet byggdes för att avgöra. Rotorsak:
-    // uppstartens "säkerställ Sources.Id-sekvens"-block (DO-blocket med
-    // CREATE SEQUENCE "Sources_Id_seq" / SELECT MAX("Id") FROM "Sources") körs OVILLKORLIGT innan
-    // MigrateAsync() och antar att Sources-tabellen redan finns — ett antagande som bara stämmer på
-    // en databas med en tidigare SQLite→Postgres-historia, aldrig på en genuint tom Postgres. Skippat
-    // i väntan på V3-23 (som är UPPSKJUTEN i FIXPLAN.md). Det här testet ÄR facit för V3-23 — ta bort
-    // Skip så fort den fixen finns.
-    [Fact(Skip = "Bevisat rött 2026-09-27 (42P01: relation \"Sources\" does not exist) — E2#3/V3-23, inte ett testfel. Rotorsak: sekvensblocket i DatabaseBootstrapper läser Sources innan MigrateAsync(). Avskippa när V3-23 är löst.")]
+    [Fact]
     public async Task Startup_EmptyPostgres_BootstrapsAndAllDbSetsAreReadable()
     {
         var connectionString = await _fixture.CreateFreshDatabaseAsync();
@@ -99,6 +80,36 @@ public class StartupEmptyPostgresTests
             "seedning) mot en TOM Postgres-databas. Det här ÄR E2#3-fyndet om det slår till — troligen en " +
             "migrationssnapshot med fel PostgreSQL-kolumntyp (42804) eller ett steg i uppstartsordningen " +
             "som förutsätter att en tabell/rad redan finns:\n\n" + string.Join("\n", failures));
+    }
+
+    [Fact]
+    public async Task Startup_SecondStart_WorksAndNewSourceGetsFreeId()
+    {
+        var connectionString = await _fixture.CreateFreshDatabaseAsync();
+        await using (await PostgresTestApp.BuildAndBootstrapAsync(connectionString)) { }
+
+        // Andra starten går den vanliga vägen (historik finns), som i produktion efter varje deploy.
+        await using var app = await PostgresTestApp.BuildAndBootstrapAsync(connectionString);
+
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+
+        var settings = await db.SiteSettings.SingleAsync();
+        Assert.True(settings.ShowLoginButton);
+
+        var highestId = await db.Sources.MaxAsync(s => s.Id);
+        var source = new Models.Source
+        {
+            Name = "Test",
+            ShortName = "Test",
+            BaseUrl = "https://example.test",
+            Url = "https://example.test/rss",
+            Category = "Test",
+        };
+        db.Sources.Add(source);
+        await db.SaveChangesAsync();
+        Assert.True(source.Id > highestId);
     }
 
     /// <summary>

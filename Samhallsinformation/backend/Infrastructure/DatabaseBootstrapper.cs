@@ -36,6 +36,10 @@ public static class DatabaseBootstrapper
             // env-var-kollen. Redan använt mönster i EventsUniqueIndex.cs/SourceIdSequence.cs.
             if (db.Database.IsNpgsql())
             {
+                // Helt tom databas: schemat byggs från modellen, och resten går den vanliga vägen.
+                if (await EmptyPostgresSchema.CreateIfEmptyAsync(db))
+                    app.Logger.LogInformation("Tom PostgreSQL-databas: schemat skapades från modellen.");
+
                 // Beslutet ligger i StartupSchemaGuard (E2#2): aldrig DROP p.g.a. ett undantag och
                 // aldrig DROP när databasen innehåller data. En krasch vid start är bättre än dataförlust.
                 var schemaDecision = StartupSchemaGuard.Decide(await StartupSchemaGuard.InspectAsync(db));
@@ -81,14 +85,12 @@ public static class DatabaseBootstrapper
                     ");
                 }
 
-                // Säkerställ att Sources.Id har en sequence för auto-increment (saknades i SQLite-migrationen)
+                // Säkerställ att Sources.Id har en sequence för auto-increment (saknades i SQLite-migrationen).
+                // to_regclass ser även identity-sekvenser, som information_schema.sequences döljer.
                 await db.Database.ExecuteSqlRawAsync(@"
                     DO $$
                     BEGIN
-                      IF NOT EXISTS (
-                        SELECT 1 FROM information_schema.sequences
-                        WHERE sequence_name = 'Sources_Id_seq'
-                      ) THEN
+                      IF to_regclass('""Sources_Id_seq""') IS NULL THEN
                         CREATE SEQUENCE ""Sources_Id_seq"";
                         PERFORM setval('""Sources_Id_seq""', COALESCE((SELECT MAX(""Id"") FROM ""Sources""), 0) + 1, false);
                         ALTER TABLE ""Sources"" ALTER COLUMN ""Id"" SET DEFAULT nextval('""Sources_Id_seq""');
