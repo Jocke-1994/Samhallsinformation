@@ -78,7 +78,7 @@ export default function Sidebar({
   const navigate = useNavigate()
   const location = useLocation()
   const { isLoggedIn, roll, aktivVy, name, logout, byttVy } = useAuth()
-  const { theme, setTheme } = useTheme()
+  const { mörkt, setTheme } = useTheme()
   const flaggor = useFlags()
   const synligaSektioner = PROFILE_SECTIONS.filter((s) => isSektionSynlig(s.id, flaggor))
   const { showLoginButton, showRegisterButton } = useSiteSettings()
@@ -186,16 +186,12 @@ export default function Sidebar({
             Samhällsinfo
           </button>
           <button
-            onClick={() => setTheme(theme === 'light' || theme === 'tan' ? 'dark' : 'light')}
-            title={
-              theme === 'light' || theme === 'tan' ? 'Byt till mörkt läge' : 'Byt till ljust läge'
-            }
-            aria-label={
-              theme === 'light' || theme === 'tan' ? 'Byt till mörkt läge' : 'Byt till ljust läge'
-            }
+            onClick={() => setTheme(mörkt ? 'light' : 'dark')}
+            title={mörkt ? 'Byt till ljust läge' : 'Byt till mörkt läge'}
+            aria-label={mörkt ? 'Byt till ljust läge' : 'Byt till mörkt läge'}
             className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
           >
-            {theme === 'light' || theme === 'tan' ? (
+            {!mörkt ? (
               <svg
                 className="w-4 h-4"
                 fill="none"

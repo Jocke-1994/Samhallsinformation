@@ -1,4 +1,5 @@
 export type FlagKey =
+  | 'ny_design'
   | 'flode_olasta_badge'
   | 'flode_sparat'
   | 'flode_dela'
@@ -73,6 +74,22 @@ export interface FlagGrupp {
 }
 
 export const FLAG_GRUPPER: FlagGrupp[] = [
+  {
+    key: 'design',
+    label: 'Design',
+    ikon: '🎨',
+    flaggor: [
+      {
+        key: 'ny_design',
+        label: 'Ny design: färg och typsnitt',
+        beskrivning:
+          'Mörkblå färg i stället för lila, typsnittet Inter och tre teman: ljust, mörkt och följer enheten. Gäller hela sajten, även admin.',
+        defaultAktiv: false,
+        roadmap: 'Första delen av den nya designen.',
+        roadmapSedan: '2026-12-20',
+      },
+    ],
+  },
   {
     key: 'flode',
     label: 'Flöde',

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { temafärg } from '../lib/tema'
 
 interface PwaIdentitet {
   manifestHref: string
@@ -30,7 +31,9 @@ export const ADMIN_PWA_IDENTITET: PwaIdentitet = {
 function sättIdentitet(identitet: PwaIdentitet) {
   document.querySelector('link[rel="manifest"]')?.setAttribute('href', identitet.manifestHref)
   document.querySelector('link[rel="icon"]')?.setAttribute('href', identitet.faviconHref)
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', identitet.themeColor)
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', temafärg(identitet.themeColor))
   document
     .querySelector('link[rel="apple-touch-icon"]')
     ?.setAttribute('href', identitet.appleTouchIconHref)

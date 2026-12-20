@@ -36,6 +36,7 @@ const MOCK_FLAGGOR: FlagKey[] = [
 
 // Levande funktioner (riktig backend) — får aldrig märkas som mock.
 const LEVANDE_FLAGGOR: FlagKey[] = [
+  'ny_design',
   'flode_olasta_badge',
   'flode_sparat',
   'flode_dela',
