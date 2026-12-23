@@ -26,6 +26,8 @@ import EmailVerificationBanner from './components/common/EmailVerificationBanner
 import Banderoll from './components/common/Banderoll'
 import KritiskLarm from './components/ViktigtNu/KritiskLarm'
 import VadArNytt from './components/common/VadArNytt'
+import Bottenmeny from './components/common/Bottenmeny'
+import type { BottenmenyVal } from './lib/bottenmeny'
 import { fetchSources } from './api/sources'
 import { useAuth } from './context/AuthContext'
 import { fetchMaintenanceBanners } from './api/maintenanceBanners'
@@ -58,6 +60,18 @@ function HomePage() {
       (searchParams.get('vy') === 'sparat' ? 'Mitt' : 'Allt'),
   )
   const [sidebarOpen, setSidebarOpen] = useState(false)
+
+  // Bottenmenyn (ny design): Läget visar hela flödet igen, Ämnen öppnar
+  // sidomenyn. location.key gör att samma flik fungerar flera gånger i rad.
+  const bottenmenyVal = (location.state as { bottenmeny?: BottenmenyVal } | null)?.bottenmeny
+  useEffect(() => {
+    if (bottenmenyVal === 'läget') {
+      setSelectedShortName(null)
+      setViewMode('Allt')
+      setSidebarOpen(false)
+    }
+    if (bottenmenyVal === 'ämnen') setSidebarOpen(true)
+  }, [bottenmenyVal, location.key])
 
   // Allt/Mitt är bara meningsfullt i det kombinerade flödet för inloggade —
   // annars filtrerar ett kvarhängande "Mitt"-läge tyst en enskild källas vy.
@@ -187,6 +201,7 @@ export default function App() {
           </Routes>
         </ErrorBoundary>
       </div>
+      <Bottenmeny />
       <CookieConsent />
       <VadArNytt />
       <BevakningsToastHost />
