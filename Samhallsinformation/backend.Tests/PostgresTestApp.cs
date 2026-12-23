@@ -36,7 +36,11 @@ public static class PostgresTestApp
     {
         var builder = WebApplication.CreateBuilder();
 
-        builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+        // Varningen ignoreras även i Program.cs: migreringarna är skapade för SQLite.
+        builder.Services.AddDbContext<AppDbContext>(options => options
+            .UseNpgsql(connectionString)
+            .ConfigureWarnings(w => w.Ignore(
+                Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning)));
 
         // Samma fyra IIngestor-registreringar som Program.cs (rad ~148–155) — källseedningen
         // (IngestorSourceSeeder.SeedAsync) itererar över dessa för att veta vilka Source-rader
