@@ -176,14 +176,15 @@ const MAX_PA_DATOR = 3
 // "Just nu" överst i flödet: meddelanden från myndigheter (inte Kritisk,
 // som ligger i det röda fältet). Dator: listan direkt under rubriken. Mobil:
 // en rad ovanför rubriken som öppnar listan i ett ark, så flödet inte trycks
-// ner. Flödet anropar useViktigtNu en gång och skickar ner samma data till
+// ner. Kolumn: listan i mittkolumnen på dator i den nya designen, utan eget
+// fält runt. Flödet anropar useViktigtNu en gång och skickar ner samma data till
 // båda vyerna, så att dolda meddelanden stämmer i båda.
 export default function ViktigtNuSektion({
   vy,
   övriga,
   onDölj,
 }: {
-  vy: 'mobil' | 'dator'
+  vy: 'mobil' | 'dator' | 'kolumn'
   övriga: ViktigtNuMeddelande[]
   onDölj: (id: string) => void
 }) {
@@ -228,9 +229,13 @@ export default function ViktigtNuSektion({
   return (
     <section
       aria-label="Just nu"
-      className="max-md:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-10 py-4 shrink-0"
+      className={
+        vy === 'kolumn'
+          ? 'mb-5'
+          : 'max-md:hidden bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-10 py-4 shrink-0'
+      }
     >
-      <div className="max-w-3xl mx-auto flex flex-col gap-2">
+      <div className={`flex flex-col gap-2 ${vy === 'kolumn' ? '' : 'max-w-3xl mx-auto'}`}>
         <div className="flex items-center gap-2">
           <Ikon className="text-violet-700 dark:text-violet-300" />
           <h2 className="text-xs font-bold tracking-wider uppercase text-violet-700 dark:text-violet-300">

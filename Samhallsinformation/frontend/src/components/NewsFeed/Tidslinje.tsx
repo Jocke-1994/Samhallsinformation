@@ -2,14 +2,11 @@ import { useId, useState, type ReactNode } from 'react'
 import type { CanonicalEvent } from '../../types'
 import { postId, slåIhop, type Flödespost, type Händelsegrupp } from '../../lib/ihopslagning'
 import { delaIDagar, gruppText, platsnamn } from '../../lib/tidslinje'
+import { klockslag } from '../../lib/tid'
 import { useFlags } from '../../context/FeatureFlagsContext'
 
 // Tidslinjen på den nya startsidan på mobil: klockslag, prick och källans
 // rubrik. Ett tryck öppnar händelsen.
-
-function klockslag(iso: string): string {
-  return new Date(iso).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
-}
 
 const PRICK: Record<CanonicalEvent['severity'], string> = {
   Kritisk: 'w-3 h-3 bg-red-700 ring-[3px] ring-red-100 dark:ring-red-950',

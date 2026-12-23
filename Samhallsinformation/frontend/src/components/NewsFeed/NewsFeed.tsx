@@ -12,9 +12,10 @@ import { useAuth } from '../../context/AuthContext'
 import { useSavedEvents } from '../../context/SavedEventsContext'
 import MobilTopBar from '../common/MobilTopBar'
 import { ALLA_HANDELSER_LABEL, MITT_FLODE_LABEL } from '../../lib/navLabels'
-import { useMittFlode, useSparatFlode, type ServerFlode } from '../../hooks/useServerFlode'
+import { useMittFlode, useSparatFlode } from '../../hooks/useServerFlode'
 import { useFlags } from '../../context/FeatureFlagsContext'
 import Platsfilter from './Platsfilter'
+import { LaddaFler, OkantListaMeddelande } from './FlodesLage'
 import ViktigtNuSektion from '../ViktigtNu/ViktigtNuSektion'
 import { useViktigtNu } from '../ViktigtNu/useViktigtNu'
 import { useTheme } from '../../context/ThemeContext'
@@ -70,39 +71,6 @@ function formatDateLabel(iso: string): string {
   yesterday.setDate(now.getDate() - 1)
   if (date.toDateString() === yesterday.toDateString()) return `Igår ${dateStr}`
   return dateStr
-}
-
-function OkantListaMeddelande({ text, onForsokIgen }: { text: string; onForsokIgen: () => void }) {
-  return (
-    <div role="alert" className="flex flex-col items-center gap-3 py-6 px-4 text-center">
-      <p className="text-slate-600 dark:text-slate-300 text-sm">{text}</p>
-      <button
-        onClick={onForsokIgen}
-        className="px-4 py-2 bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold rounded-xl transition-colors"
-      >
-        Försök igen
-      </button>
-    </div>
-  )
-}
-
-function LaddaFler({ flode }: { flode: ServerFlode }) {
-  return (
-    <div className="flex flex-col items-center gap-2 py-4">
-      {flode.merFel && (
-        <p role="alert" className="text-slate-500 text-sm">
-          Vi kunde inte hämta fler händelser just nu.
-        </p>
-      )}
-      <button
-        onClick={flode.hamtaFler}
-        disabled={flode.hamtarFler}
-        className="px-5 py-2.5 bg-white dark:bg-slate-800 border border-violet-200 text-violet-600 hover:bg-violet-50 dark:hover:bg-slate-700 disabled:opacity-60 text-sm font-semibold rounded-xl transition-colors"
-      >
-        {flode.hamtarFler ? 'Hämtar...' : flode.merFel ? 'Försök igen' : 'Ladda fler'}
-      </button>
-    </div>
-  )
 }
 
 interface Props {

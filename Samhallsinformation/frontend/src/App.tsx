@@ -4,8 +4,10 @@ import { useQuery } from '@tanstack/react-query'
 import { useSwipeable } from 'react-swipeable'
 import Sidebar from './components/Sidebar/Sidebar'
 import NewsFeed from './components/NewsFeed/NewsFeed'
+import StartsidaDator from './components/Dator/StartsidaDator'
 import ProfilePage from './pages/ProfilePage'
 import { useNu } from './hooks/useNu'
+import { SMAL_FRAGA, useArMobil } from './hooks/useArMobil'
 import AdminPage from './pages/AdminPage'
 import LoginPage from './pages/LoginPage'
 import OnboardingPage from './pages/OnboardingPage'
@@ -30,10 +32,22 @@ import Bottenmeny from './components/common/Bottenmeny'
 import type { BottenmenyVal } from './lib/bottenmeny'
 import { fetchSources } from './api/sources'
 import { useAuth } from './context/AuthContext'
+import { useTheme } from './context/ThemeContext'
 import { fetchMaintenanceBanners } from './api/maintenanceBanners'
 import type { Source } from './types'
 
+// Ny design på dator har en egen startsida med egen meny.
+function useDatorstart(): boolean {
+  const { nyDesign } = useTheme()
+  const ärSmal = useArMobil(SMAL_FRAGA)
+  return nyDesign && !ärSmal
+}
+
 function HomePage() {
+  return useDatorstart() ? <StartsidaDator /> : <Flodessida />
+}
+
+function Flodessida() {
   const location = useLocation()
   const { isLoggedIn } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -169,11 +183,13 @@ function MaintenanceBanners() {
 // så de fyller exakt det som blir kvar under banderollerna.
 export default function App() {
   const location = useLocation()
+  const datorstart = useDatorstart() && location.pathname === '/'
 
   return (
     <div className="h-dvh flex flex-col">
       <div className="flex flex-col shrink-0">
-        <KritiskLarm />
+        {/* Startsidan på dator visar larmen i mittkolumnen. */}
+        {!datorstart && <KritiskLarm />}
         <MaintenanceBanners />
         <EmailVerificationBanner />
       </div>
