@@ -6,6 +6,7 @@ import {
   type DagensLäge,
   type Platsstatus,
 } from '../../lib/laget'
+import { klockslag } from '../../lib/tid'
 
 // Överst på startsidan på mobil i den nya designen (flaggan ny_design): datum,
 // platsknapp, en rubrik som sammanfattar dagen och korten med dagens kritiska
@@ -13,10 +14,6 @@ import {
 
 // Fler viktiga än så visas inte som kort, så att flödet syns på skärmen.
 const MAX_VIKTIGA = 3
-
-function klockslag(iso: string): string {
-  return new Date(iso).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
-}
 
 interface Props {
   läge: DagensLäge

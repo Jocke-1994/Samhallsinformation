@@ -20,9 +20,11 @@ function ärÄrvdLänsvarning(sek: PlatsSektion, event: CanonicalEvent): boolean
 
 interface Props {
   sources: Source[]
+  /** Anropas med de valda platserna, för vyer som visar dem samtidigt. */
+  onÄndrat?: (platser: string[]) => void
 }
 
-export default function Platsfilter({ sources }: Props) {
+export default function Platsfilter({ sources, onÄndrat }: Props) {
   const [valda, setValda] = useState<string[]>(läsValdaPlatser)
   const [sök, setSök] = useState('')
   const [expanderad, setExpanderad] = useState(false)
@@ -41,7 +43,8 @@ export default function Platsfilter({ sources }: Props) {
     } catch {
       /* okej att inte spara */
     }
-  }, [valda])
+    onÄndrat?.(valda)
+  }, [valda, onÄndrat])
 
   const {
     data: katalog,
