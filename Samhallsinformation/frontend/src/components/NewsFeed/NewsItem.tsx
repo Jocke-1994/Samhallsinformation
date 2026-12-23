@@ -6,7 +6,8 @@ import PrenumerationsKlocka from './PrenumerationsKlocka'
 import { useAuth } from '../../context/AuthContext'
 import { useSavedEvents } from '../../context/SavedEventsContext'
 import { useFlags } from '../../context/FeatureFlagsContext'
-import { checkEventLinkStatus, logEventShare } from '../../api/events'
+import { useHändelseÅtgärder } from '../../hooks/useHandelseAtgarder'
+import HandelseText from './HandelseText'
 
 interface Props {
   event: CanonicalEvent
@@ -47,33 +48,6 @@ function formatTime(iso: string): string {
 
 const contentP = 'text-sm text-slate-600 dark:text-slate-300 leading-relaxed'
 
-function ContentParagraph({ text }: { text: string }) {
-  const labelEnd = text.indexOf(': ')
-  if (labelEnd === -1) return <p className={contentP}>{text}</p>
-
-  return (
-    <p className={contentP}>
-      <strong className="font-semibold text-slate-900 dark:text-white">
-        {text.slice(0, labelEnd + 1)}
-      </strong>
-      {text.slice(labelEnd + 1)}
-    </p>
-  )
-}
-
-function EventContent({ content }: { content: string }) {
-  const paragraphs = content.split('\n\n')
-  if (paragraphs.length === 1) return <p className={contentP}>{content}</p>
-
-  return (
-    <div className="space-y-3">
-      {paragraphs.map((p, i) => (
-        <ContentParagraph key={i} text={p} />
-      ))}
-    </div>
-  )
-}
-
 export default function NewsItem({
   event,
   isRead,
@@ -98,8 +72,7 @@ export default function NewsItem({
     markAsRead(event.id)
     rotRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
   }, [markerad, event.id])
-  const [länkDöd, setLänkDöd] = useState(false)
-  const [delaFeedback, setDelaFeedback] = useState<string | null>(null)
+  const { länkDöd, kollaLänk, dela, delaFeedback } = useHändelseÅtgärder(event)
   const ärSparad = sparade.has(event.id)
   const cfg = SEVERITY_CONFIG[event.severity]
 
@@ -120,52 +93,6 @@ export default function NewsItem({
   function handleToggle() {
     if (!isRead) markAsRead(event.id)
     setExpanded((prev) => !prev)
-  }
-
-  // Själva länken är en vanlig <a target="_blank"> och öppnas av webbläsaren
-  // synkront i klickhändelsen — ingen await före, så iOS/PWA aldrig blockerar
-  // den som popup och en misslyckad förkoll aldrig kan hindra någon från att
-  // nå källan. Länkkollen körs i bakgrunden EFTER klicket (ingen
-  // bakgrundsbevakning av länkar, bara vid faktiskt klick) och får bara
-  // påverka UI:t vid ett entydigt 'dead' (404/410 hos källan). Allt annat —
-  // 'alive', 'unknown', nätverksfel — lämnar knappen som den är.
-  function handleLäsMer() {
-    checkEventLinkStatus(event.id)
-      .then((status) => {
-        if (status === 'dead') setLänkDöd(true)
-      })
-      .catch(() => {
-        /* kollen är bara en bonus — ett fel ska aldrig synas eller störa */
-      })
-  }
-
-  // Delar alltid källänken (inte vår egen sida) — grundprincipen om
-  // källkrav/transparens (CLAUDE.md) gäller lika mycket här. Loggas oavsett
-  // om delningen faktiskt fullföljs — ett klick på Dela är signalen vi vill
-  // mäta, inte om OS-menyn stängdes utan val. navigator.share() ger samma
-  // sorts delningsmeny som t.ex. Instagram (kontakter/appar installerade på
-  // ENHETEN, inte något vi bygger kanal för kanal) — stöds brett på mobil,
-  // inte tillförlitligt på desktop, där vi istället kopierar länken direkt.
-  async function handleDela(e: React.MouseEvent) {
-    e.stopPropagation()
-    logEventShare(event.id)
-
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: event.title, url: event.url })
-      } catch {
-        // Avbruten/nekad delning (AbortError) — inget att visa användaren för
-      }
-      return
-    }
-
-    try {
-      await navigator.clipboard.writeText(event.url)
-      setDelaFeedback('Länk kopierad!')
-      setTimeout(() => setDelaFeedback(null), 2000)
-    } catch {
-      // Urklipp kan nekas av webbläsaren — inget bra att göra åt det här
-    }
   }
 
   return (
@@ -266,7 +193,10 @@ export default function NewsItem({
 
           {flaggor.flode_dela && (
             <button
-              onClick={handleDela}
+              onClick={(e) => {
+                e.stopPropagation()
+                void dela()
+              }}
               title="Dela källänken"
               aria-label="Dela"
               className="p-1.5 -my-1.5 rounded-full shrink-0 text-slate-300 hover:text-slate-500 dark:hover:text-slate-300 transition-colors"
@@ -285,7 +215,7 @@ export default function NewsItem({
 
       {expanded && (
         <div className="px-4 pb-4 pt-3 border-t border-slate-100 dark:border-slate-700">
-          <EventContent content={event.content} />
+          <HandelseText content={event.content} klass={contentP} />
           {länkDöd && (
             <p className="mt-3 text-xs text-slate-400 dark:text-slate-500">
               ⚠️ Originalsidan finns inte längre hos {sourceName ?? 'källan'} — sammandraget ovan är
@@ -296,7 +226,7 @@ export default function NewsItem({
             href={event.url}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={handleLäsMer}
+            onClick={kollaLänk}
             className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-violet-600 hover:text-violet-500 transition-colors"
           >
             {event.url.includes('trafikinformation')

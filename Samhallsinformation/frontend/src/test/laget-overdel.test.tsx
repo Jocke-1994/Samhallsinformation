@@ -1,19 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { CanonicalEvent } from '../types'
 
 // Startsidans överdel i den nya designen: rubriken sammanfattar dagens kritiska
 // larm och viktiga händelser, korten visar dem, och en lugn dag blir bara en
 // rad text. Kritiska larm gäller alla platser.
-
-const platsSvar = vi.hoisted(() => ({
-  sektioner: [] as { plats: string; lan: null; handelser: CanonicalEvent[] }[],
-}))
-vi.mock('../api/platser', () => ({
-  fetchPlatsHandelser: vi.fn(async () => platsSvar.sektioner),
-}))
 
 const {
   dagensLäge,
@@ -47,7 +39,6 @@ const iGår = new Date(2026, 11, 22, 18, 0)
 
 beforeEach(() => {
   localStorage.clear()
-  platsSvar.sektioner = []
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NU)
 })
@@ -93,6 +84,9 @@ describe('texterna', () => {
     expect(lägesrubrik({ kritiska: [], viktiga: [] }, true)).toBe(
       'Inga viktiga händelser för dina platser i dag',
     )
+    // Inte hämtat är inte samma sak som att inget har hänt.
+    expect(lägesrubrik({ kritiska: [], viktiga: [] }, true, 'laddar')).toMatch(/^Hämtar/)
+    expect(lägesrubrik({ kritiska: [], viktiga: [] }, true, 'fel')).toMatch(/kunde inte hämta/)
   })
 
   it('platsknappen och datumet', () => {
@@ -110,23 +104,19 @@ describe('texterna', () => {
   })
 })
 
-function rendera(händelser: CanonicalEvent[], platser: string[] = []) {
+function rendera(händelser: CanonicalEvent[], platsstatus: 'klar' | 'fel' = 'klar') {
   const props = {
-    händelser,
+    läge: dagensLäge(händelser, null, NU),
+    nu: NU.getTime(),
     källnamn: { 1: 'Krisinformation' },
-    platser,
+    platser: [],
+    platsstatus,
     visaPlatsknapp: true,
     onVäljPlats: vi.fn(),
     onÖppna: vi.fn(),
-    onVisaViktiga: vi.fn(),
+    onFörsökIgen: vi.fn(),
   }
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <LagetOverdel {...props} />
-    </QueryClientProvider>,
-  )
+  render(<LagetOverdel {...props} />)
   return props
 }
 
@@ -156,24 +146,20 @@ describe('LagetOverdel', () => {
     expect(screen.queryByRole('region', { name: 'Läget' })).not.toBeInTheDocument()
   })
 
-  it('visar högst tre viktiga och en knapp för resten', async () => {
+  it('visar högst tre viktiga och fäller ut resten på plats', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    const props = rendera([1, 2, 3, 4, 5].map((h) => händelse(`v${h}`, 'Viktigt', iDag(h + 8))))
+    rendera([1, 2, 3, 4, 5].map((h) => händelse(`v${h}`, 'Viktigt', iDag(h + 8))))
     expect(screen.getAllByRole('button', { name: /^Viktigt/ })).toHaveLength(3)
     await user.click(screen.getByRole('button', { name: 'Visa alla 5 viktiga' }))
-    expect(props.onVisaViktiga).toHaveBeenCalled()
+    expect(screen.getAllByRole('button', { name: /^Viktigt/ })).toHaveLength(5)
+    await user.click(screen.getByRole('button', { name: 'Visa färre' }))
+    expect(screen.getAllByRole('button', { name: /^Viktigt/ })).toHaveLength(3)
   })
 
-  it('med valda platser räknas platsernas viktiga händelser', async () => {
-    platsSvar.sektioner = [
-      { plats: 'Kungälv', lan: null, handelser: [händelse('lokal', 'Viktigt', iDag(12))] },
-    ]
-    rendera([händelse('rikets', 'Viktigt', iDag(11))], ['Kungälv', 'Göteborg'])
-    expect(screen.getByRole('button', { name: /Plats: Kungälv \+ 1/ })).toBeInTheDocument()
-    expect(
-      await screen.findByRole('heading', { name: '1 viktig händelse i dag' }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Händelse lokal/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Händelse rikets/ })).not.toBeInTheDocument()
+  it('går det inte att hämta platserna finns en knapp för att försöka igen', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const props = rendera([], 'fel')
+    await user.click(screen.getByRole('button', { name: 'Försök igen' }))
+    expect(props.onFörsökIgen).toHaveBeenCalled()
   })
 })

@@ -100,7 +100,7 @@ export default function Bottenmeny() {
   return (
     <nav
       aria-label="Meny"
-      className="md:hidden shrink-0 flex bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 px-1 pb-[env(safe-area-inset-bottom)]"
+      className="md:hidden shrink-0 flex not-dark:bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 px-1 pb-[env(safe-area-inset-bottom)]"
     >
       <Flik
         etikett="Läget"
