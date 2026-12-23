@@ -3,21 +3,11 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchPlatskatalog, fetchPlatsHandelser } from '../../api/platser'
 import type { CanonicalEvent, PlatsKatalogPost, PlatsSektion, Source } from '../../types'
 import NewsItem from './NewsItem'
+import { VALDA_PLATSER_NYCKEL, läsValdaPlatser } from '../../lib/laget'
 
 // Senaste valet (beslut 8) — samma mönster som theme/cookie_consent: en
 // webbläsarlokal bekvämlighet för besökare utan konto, inget att synka mot
-// servern.
-const VALDA_PLATSER_NYCKEL = 'si_platsfilter_val'
-
-function läsSparatVal(): string[] {
-  try {
-    const rå = localStorage.getItem(VALDA_PLATSER_NYCKEL)
-    const parsed = rå ? JSON.parse(rå) : []
-    return Array.isArray(parsed) ? parsed.filter((p) => typeof p === 'string') : []
-  } catch {
-    return []
-  }
-}
+// servern. Nyckeln och inläsningen delas med startsidans överdel (lib/laget).
 
 // Ärvning (beslut 2+3) sker bara till en KOMMUN-sektion (sek.lan är satt bara
 // för kommuner). Där är en händelse vars geography skiljer sig från kommunen
@@ -33,7 +23,7 @@ interface Props {
 }
 
 export default function Platsfilter({ sources }: Props) {
-  const [valda, setValda] = useState<string[]>(läsSparatVal)
+  const [valda, setValda] = useState<string[]>(läsValdaPlatser)
   const [sök, setSök] = useState('')
   const [expanderad, setExpanderad] = useState(false)
   const [ärDesktop, setÄrDesktop] = useState(() => window.matchMedia('(min-width: 768px)').matches)
