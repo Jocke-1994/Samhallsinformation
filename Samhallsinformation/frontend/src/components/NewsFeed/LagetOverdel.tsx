@@ -1,9 +1,11 @@
-import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { fetchPlatsHandelser } from '../../api/platser'
-import { useNu } from '../../hooks/useNu'
-import { datumrubrik, dagensLäge, lägesrubrik, platsetikett } from '../../lib/laget'
-import type { CanonicalEvent } from '../../types'
+import { useState } from 'react'
+import {
+  datumrubrik,
+  lägesrubrik,
+  platsetikett,
+  type DagensLäge,
+  type Platsstatus,
+} from '../../lib/laget'
 
 // Överst på startsidan på mobil i den nya designen (flaggan ny_design): datum,
 // platsknapp, en rubrik som sammanfattar dagen och korten med dagens kritiska
@@ -17,51 +19,38 @@ function klockslag(iso: string): string {
 }
 
 interface Props {
-  /** Hela flödets händelser, nyast först. */
-  händelser: CanonicalEvent[]
+  läge: DagensLäge
+  nu: number
   /** Källans namn per sourceId. */
   källnamn: Record<number, string>
   /** Platserna som valts i platsfiltret. */
   platser: string[]
+  platsstatus: Platsstatus
   /** Platsknappen visas bara när platsfiltret finns (flaggan flode_platsfilter). */
   visaPlatsknapp: boolean
   onVäljPlats: () => void
   onÖppna: (id: string) => void
-  onVisaViktiga: () => void
+  onFörsökIgen: () => void
 }
 
 export default function LagetOverdel({
-  händelser,
+  läge,
+  nu,
   källnamn,
   platser,
+  platsstatus,
   visaPlatsknapp,
   onVäljPlats,
   onÖppna,
-  onVisaViktiga,
+  onFörsökIgen,
 }: Props) {
-  const nu = useNu()
-  const platserNyckel = useMemo(() => [...platser].sort().join(','), [platser])
-  // Samma nyckel som Platsfilter, så att svaret delas.
-  const { data: sektioner } = useQuery({
-    queryKey: ['platser-handelser', platserNyckel],
-    queryFn: () => fetchPlatsHandelser(platser),
-    enabled: platser.length > 0,
-  })
-
-  const läge = useMemo(() => {
-    const platsernas = platser.length > 0 ? (sektioner?.flatMap((s) => s.handelser) ?? []) : null
-    return dagensLäge(händelser, platsernas, new Date(nu))
-  }, [händelser, sektioner, platser.length, nu])
-
-  const viktiga = läge.viktiga.slice(0, MAX_VIKTIGA)
-  const fler = läge.viktiga.length - viktiga.length
+  const [visaAlla, setVisaAlla] = useState(false)
+  const viktiga = visaAlla ? läge.viktiga : läge.viktiga.slice(0, MAX_VIKTIGA)
   const harKort = läge.kritiska.length > 0 || viktiga.length > 0
 
   return (
-    <div className="md:hidden shrink-0">
-      <header
-        className={`bg-violet-600 dark:bg-violet-900 text-white px-4 pt-3.5 ${harKort ? 'pb-8' : 'pb-5'}`}
-      >
+    <div>
+      <header className="bg-violet-600 dark:bg-violet-950 text-white px-4 pt-3.5 pb-[30px]">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-semibold">{datumrubrik(new Date(nu))}</p>
           {visaPlatsknapp && (
@@ -69,21 +58,30 @@ export default function LagetOverdel({
               type="button"
               onClick={onVäljPlats}
               aria-label={`Plats: ${platsetikett(platser)}. Byt plats`}
-              className="h-11 px-3.5 rounded-full bg-violet-700 dark:bg-violet-950 text-white text-[13px] font-semibold shrink-0"
+              className="h-11 px-3.5 rounded-full bg-violet-700 dark:bg-violet-800 text-white text-[13px] font-semibold shrink-0"
             >
               {platsetikett(platser)} ▾
             </button>
           )}
         </div>
         <h1 className="text-2xl font-bold leading-tight tracking-tight mt-2">
-          {lägesrubrik(läge, platser.length > 0)}
+          {lägesrubrik(läge, platser.length > 0, platsstatus)}
         </h1>
+        {platsstatus === 'fel' && (
+          <button
+            type="button"
+            onClick={onFörsökIgen}
+            className="mt-3 h-11 px-4 rounded-full bg-white/15 text-sm font-semibold"
+          >
+            Försök igen
+          </button>
+        )}
       </header>
 
       {harKort && (
         <section
           aria-label="Läget"
-          className="relative -mt-[18px] mx-3 rounded-2xl overflow-hidden bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+          className="relative -mt-[18px] mx-3 rounded-2xl overflow-hidden not-dark:bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
         >
           {läge.kritiska.map((e) => (
             <button
@@ -118,13 +116,14 @@ export default function LagetOverdel({
               </span>
             </button>
           ))}
-          {fler > 0 && (
+          {läge.viktiga.length > MAX_VIKTIGA && (
             <button
               type="button"
-              onClick={onVisaViktiga}
+              onClick={() => setVisaAlla((v) => !v)}
+              aria-expanded={visaAlla}
               className="w-full px-3.5 py-3 text-left text-sm font-semibold text-violet-700 dark:text-violet-300"
             >
-              Visa alla {läge.viktiga.length} viktiga
+              {visaAlla ? 'Visa färre' : `Visa alla ${läge.viktiga.length} viktiga`}
             </button>
           )}
         </section>

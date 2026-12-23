@@ -18,8 +18,8 @@ import Platsfilter from './Platsfilter'
 import ViktigtNuSektion from '../ViktigtNu/ViktigtNuSektion'
 import { useViktigtNu } from '../ViktigtNu/useViktigtNu'
 import { useTheme } from '../../context/ThemeContext'
-import { läsValdaPlatser } from '../../lib/laget'
-import LagetOverdel from './LagetOverdel'
+import { SMAL_FRAGA, useArMobil } from '../../hooks/useArMobil'
+import StartsidaMobil from './StartsidaMobil'
 
 type ViewMode = 'Allt' | 'Mitt'
 type MittUnderflik = 'Flöde' | 'Sparat'
@@ -157,11 +157,14 @@ export default function NewsFeed({
   // Push-djuplänk: finns händelsen inte bland de 50 som hämtats (äldre, eller
   // flödet hann fyllas på) hämtas den separat och visas överst.
   const markeradIListan = !!markeradHandelseId && events.some((e) => e.id === markeradHandelseId)
-  const { data: markeradSeparat } = useQuery({
+  const { data: markeradSeparat, isError: markeradFel } = useQuery({
     queryKey: ['event', markeradHandelseId],
     queryFn: () => fetchEvent(markeradHandelseId!),
     enabled: !!markeradHandelseId && viewMode === 'Allt' && !!data && !markeradIListan,
   })
+
+  const { nyDesign } = useTheme()
+  const ärSmal = useArMobil(SMAL_FRAGA)
 
   const [readMap, setReadMap] = useState<Record<string, boolean>>({})
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>('Alla')
@@ -171,21 +174,6 @@ export default function NewsFeed({
   const [flodevy, setFlodevy] = useState<'handelser' | 'plats'>(
     startvy === 'plats' ? 'plats' : 'handelser',
   )
-
-  // Ny design: överdelen med dagens läge visas på startsidans hela flöde. Den
-  // räknar på platserna i platsfiltret, som läses in igen när man lämnar det.
-  const { nyDesign } = useTheme()
-  const nyStart = nyDesign && viewMode === 'Allt' && shortName === null
-  const [valdaPlatser, setValdaPlatser] = useState<string[]>(läsValdaPlatser)
-  function bytFlodevy(vy: 'handelser' | 'plats') {
-    setFlodevy(vy)
-    setValdaPlatser(läsValdaPlatser())
-  }
-  function öppnaFrånLäget(id: string) {
-    bytFlodevy('handelser')
-    setSeverityFilter('Alla')
-    navigate(`/?handelse=${encodeURIComponent(id)}`)
-  }
 
   // Nollställ bara vid ett faktiskt källbyte — inte vid start, då skulle
   // /?vy=plats direkt skrivas över. Jämför värdet i stället för "första
@@ -304,27 +292,21 @@ export default function NewsFeed({
       </div>
     )
 
+  // Ny design på mobil: hela flödet har en egen startsida.
+  if (nyDesign && ärSmal && viewMode === 'Allt' && shortName === null)
+    return (
+      <StartsidaMobil
+        händelser={sortedEvents}
+        sources={sources}
+        källnamn={sourceMap}
+        öppnadId={markeradHandelseId}
+        öppnadSeparat={{ event: markeradSeparat, fel: markeradFel }}
+      />
+    )
+
   return (
-    // I nya startsidan på mobil rullar hela sidan, så att överdelen rullar undan.
-    <div
-      className={`flex flex-col h-full bg-slate-50 dark:bg-slate-900 ${nyStart ? 'overflow-y-auto md:overflow-hidden' : ''}`}
-    >
-      {nyStart ? (
-        <LagetOverdel
-          händelser={sortedEvents}
-          källnamn={sourceMap}
-          platser={flaggor.flode_platsfilter ? valdaPlatser : []}
-          visaPlatsknapp={flaggor.flode_platsfilter}
-          onVäljPlats={() => bytFlodevy(flodevy === 'plats' ? 'handelser' : 'plats')}
-          onÖppna={öppnaFrånLäget}
-          onVisaViktiga={() => {
-            bytFlodevy('handelser')
-            setSeverityFilter('Viktigt')
-          }}
-        />
-      ) : (
-        <MobilTopBar onOpenSidebar={onOpenSidebar} />
-      )}
+    <div className="flex flex-col h-full bg-slate-50 dark:bg-slate-900">
+      <MobilTopBar onOpenSidebar={onOpenSidebar} />
       {/* Monteras bara när det finns något att visa: då nollställs arket när
           sista meddelandet döljs eller går ut, och öppnar sig inte av sig
           självt när nästa kommer. */}
@@ -333,9 +315,7 @@ export default function NewsFeed({
       )}
 
       {/* Header */}
-      <div
-        className={`${nyStart ? 'hidden md:block' : ''} bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4 md:px-10 py-5 md:py-10 shrink-0 relative`}
-      >
+      <div className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4 md:px-10 py-5 md:py-10 shrink-0 relative">
         <h1 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white text-center">
           {title}
         </h1>
@@ -393,7 +373,7 @@ export default function NewsFeed({
             ].map((f) => (
               <button
                 key={f.key}
-                onClick={() => bytFlodevy(f.key)}
+                onClick={() => setFlodevy(f.key)}
                 className={`text-xs font-semibold px-3.5 py-1.5 rounded-full transition-colors ${
                   flodevy === f.key
                     ? 'bg-violet-600 text-white'
@@ -442,9 +422,7 @@ export default function NewsFeed({
       )}
 
       {/* Händelselista */}
-      <div
-        className={`${nyStart ? 'shrink-0 md:shrink md:flex-1 md:overflow-y-auto' : 'flex-1 overflow-y-auto'} px-4 md:px-10 py-4 md:py-6`}
-      >
+      <div className="flex-1 overflow-y-auto px-4 md:px-10 py-4 md:py-6">
         {viewMode === 'Allt' && flodevy === 'plats' ? (
           <Platsfilter sources={sources} />
         ) : (

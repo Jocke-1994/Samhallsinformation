@@ -54,8 +54,17 @@ export function dagensLäge(
   return { kritiska, viktiga }
 }
 
+/** Om de valda platsernas händelser är hämtade: "laddar" och "fel" är aldrig "inget har hänt". */
+export type Platsstatus = 'klar' | 'laddar' | 'fel'
+
 /** Rubriken i headern, till exempel "1 kritiskt larm och 2 viktiga händelser i dag". */
-export function lägesrubrik({ kritiska, viktiga }: DagensLäge, harPlatser: boolean): string {
+export function lägesrubrik(
+  { kritiska, viktiga }: DagensLäge,
+  harPlatser: boolean,
+  platsstatus: Platsstatus = 'klar',
+): string {
+  if (platsstatus === 'laddar') return 'Hämtar läget för dina platser...'
+  if (platsstatus === 'fel') return 'Vi kunde inte hämta läget för dina platser'
   const k = kritiska.length
   const v = viktiga.length
   const delar: string[] = []
