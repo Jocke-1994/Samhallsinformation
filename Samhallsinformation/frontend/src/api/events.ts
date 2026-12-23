@@ -408,6 +408,31 @@ const MOCK_EVENTS: CanonicalEvent[] = [
 ]
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
+// Alla händelser av vissa nivåer sedan en tidpunkt. Flödet hämtar bara de 50
+// senaste, och med många händelser räcker det inte ens till i morse: ett larm
+// skulle försvinna ur startsidan medan det fortfarande gäller.
+const MAX_SIDOR = 5
+
+export async function fetchHändelserSedan(
+  från: string,
+  nivåer: CanonicalEvent['severity'][],
+): Promise<CanonicalEvent[]> {
+  const avNivå = (e: CanonicalEvent) => nivåer.includes(e.severity)
+  if (USE_MOCK) return MOCK_EVENTS.filter((e) => avNivå(e) && e.publishedAt >= från)
+
+  const hämtade: CanonicalEvent[] = []
+  for (let sida = 1; sida <= MAX_SIDOR; sida++) {
+    const query = new URLSearchParams({ from: från, page: String(sida), pageSize: '100' })
+    for (const nivå of nivåer) query.append('severity', nivå)
+    const res = await publikFetch(`/api/events?${query}`)
+    if (!res.ok) throw await felFranSvar(res, 'fetchHändelserSedan')
+    const svar: EventsResponse = await res.json()
+    hämtade.push(...svar.events.filter(avNivå))
+    if (sida * 100 >= svar.total) break
+  }
+  return hämtade
+}
+
 export async function fetchEvents(params: FetchEventsParams = {}): Promise<EventsResponse> {
   if (USE_MOCK) {
     return { total: MOCK_EVENTS.length, page: 1, pageSize: MOCK_EVENTS.length, events: MOCK_EVENTS }

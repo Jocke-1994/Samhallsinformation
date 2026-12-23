@@ -30,31 +30,43 @@ export interface DagensLäge {
   viktiga: CanonicalEvent[]
 }
 
+export const TRAFIKÄMNE = 'Trafik och resor'
+
 /**
- * Kritiska larm gäller alla, oavsett plats. Viktiga händelser tas från
- * platsernas händelser när platser är valda, annars från hela flödet.
+ * Ett larm visas överst för alla, oavsett plats. Trafikverket märker flera tiotal
+ * olyckor och bilhaverier om dagen som Kritisk. De behåller sitt märke men räknas
+ * till viktiga händelser, så att de följer platsen och inte tränger undan ett VMA.
+ */
+export function ärLarm(e: CanonicalEvent, trafikkällor: ReadonlySet<number>): boolean {
+  return e.severity === 'Kritisk' && !trafikkällor.has(e.sourceId)
+}
+
+/**
+ * Larm gäller alla, oavsett plats. Viktiga händelser tas från platsernas
+ * händelser när platser är valda, annars från hela flödet.
  */
 export function dagensLäge(
   alla: CanonicalEvent[],
   platsernas: CanonicalEvent[] | null,
   nu: Date,
+  trafikkällor: ReadonlySet<number> = new Set(),
 ): DagensLäge {
   const iDag = (e: CanonicalEvent) => sammaDag(new Date(e.publishedAt), nu)
   const nyastFörst = (a: CanonicalEvent, b: CanonicalEvent) =>
     new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
 
-  const kritiska = alla.filter((e) => e.severity === 'Kritisk' && iDag(e)).sort(nyastFörst)
+  const kritiska = alla.filter((e) => ärLarm(e, trafikkällor) && iDag(e)).sort(nyastFörst)
 
   const sedda = new Set<string>()
   const viktiga = (platsernas ?? alla)
-    .filter((e) => e.severity === 'Viktigt' && iDag(e))
+    .filter((e) => e.severity !== 'Bra att veta' && !ärLarm(e, trafikkällor) && iDag(e))
     .filter((e) => (sedda.has(e.id) ? false : (sedda.add(e.id), true)))
     .sort(nyastFörst)
 
   return { kritiska, viktiga }
 }
 
-/** Om de valda platsernas händelser är hämtade: "laddar" och "fel" är aldrig "inget har hänt". */
+/** Om det som läget räknas på är hämtat: "laddar" och "fel" är aldrig "inget har hänt". */
 export type Platsstatus = 'klar' | 'laddar' | 'fel'
 
 /** Rubriken i headern, till exempel "1 kritiskt larm och 2 viktiga händelser i dag". */
@@ -63,17 +75,15 @@ export function lägesrubrik(
   harPlatser: boolean,
   platsstatus: Platsstatus = 'klar',
 ): string {
-  if (platsstatus === 'laddar') return 'Hämtar läget för dina platser...'
-  if (platsstatus === 'fel') return 'Vi kunde inte hämta läget för dina platser'
+  const för = harPlatser ? ' för dina platser' : ''
+  if (platsstatus === 'laddar') return `Hämtar läget${för}...`
+  if (platsstatus === 'fel') return `Vi kunde inte hämta läget${för}`
   const k = kritiska.length
   const v = viktiga.length
   const delar: string[] = []
   if (k > 0) delar.push(k === 1 ? '1 kritiskt larm' : `${k} kritiska larm`)
   if (v > 0) delar.push(v === 1 ? '1 viktig händelse' : `${v} viktiga händelser`)
-  if (delar.length === 0)
-    return harPlatser
-      ? 'Inga viktiga händelser för dina platser i dag'
-      : 'Inga viktiga händelser i dag'
+  if (delar.length === 0) return `Inga viktiga händelser${för} i dag`
   return `${delar.join(' och ')} i dag`
 }
 

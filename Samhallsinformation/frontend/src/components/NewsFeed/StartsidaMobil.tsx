@@ -43,7 +43,9 @@ export default function StartsidaMobil({
 
   // Läses vid varje rendering: valet ändras i platsvyn och gäller när man går tillbaka.
   const platser = flaggor.flode_platsfilter ? läsValdaPlatser() : []
-  const { läge, tidslinje, platsstatus, försökIgen } = useDagensLäge(händelser, platser, nu)
+  const { läge, tidslinje, platsstatus, försökIgen } = useDagensLäge(händelser, platser, nu, {
+    heltDygn: true,
+  })
   const harKort = läge.kritiska.length + läge.viktiga.length > 0
 
   const visarPlatser = !öppnadId && flaggor.flode_platsfilter && searchParams.get('vy') === 'plats'

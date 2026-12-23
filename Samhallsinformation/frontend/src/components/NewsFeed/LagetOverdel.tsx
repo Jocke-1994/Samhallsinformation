@@ -7,6 +7,7 @@ import {
   type Platsstatus,
 } from '../../lib/laget'
 import { klockslag } from '../../lib/tid'
+import { ingress, platsnamn } from '../../lib/tidslinje'
 
 // Överst på startsidan på mobil i den nya designen (flaggan ny_design): datum,
 // platsknapp, en rubrik som sammanfattar dagen och korten med dagens kritiska
@@ -49,15 +50,15 @@ export default function LagetOverdel({
     <div>
       <header className="bg-violet-600 dark:bg-violet-950 text-white px-4 pt-3.5 pb-[30px]">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-semibold">{datumrubrik(new Date(nu))}</p>
+          <p className="shrink-0 text-sm font-semibold">{datumrubrik(new Date(nu))}</p>
           {visaPlatsknapp && (
             <button
               type="button"
               onClick={onVäljPlats}
               aria-label={`Plats: ${platsetikett(platser)}. Byt plats`}
-              className="h-11 px-3.5 rounded-full bg-violet-700 dark:bg-violet-800 text-white text-[13px] font-semibold shrink-0"
+              className="h-11 px-3.5 rounded-full bg-violet-700 dark:bg-violet-800 text-white text-[13px] font-semibold min-w-0 flex items-center gap-1"
             >
-              {platsetikett(platser)} ▾
+              <span className="truncate">{platsetikett(platser)}</span> ▾
             </button>
           )}
         </div>
@@ -78,14 +79,14 @@ export default function LagetOverdel({
       {harKort && (
         <section
           aria-label="Läget"
-          className="relative -mt-[18px] mx-3 rounded-2xl overflow-hidden not-dark:bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+          className="relative -mt-[18px] mx-3 rounded-2xl overflow-hidden not-dark:bg-white dark:bg-slate-900 border not-dark:border-slate-200 dark:border-slate-800"
         >
           {läge.kritiska.map((e) => (
             <button
               key={e.id}
               type="button"
               onClick={() => onÖppna(e.id)}
-              className="block w-full text-left bg-red-700 text-white px-3.5 py-3 border-b border-red-800 last:border-b-0"
+              className="block w-full text-left bg-[#b91c1c] text-white px-3.5 py-3 border-b border-red-900 last:border-b-0"
             >
               <span className="flex justify-between gap-2 text-xs font-semibold">
                 <span>Kritisk · {källnamn[e.sourceId] ?? 'Okänd källa'}</span>
@@ -99,14 +100,31 @@ export default function LagetOverdel({
               key={e.id}
               type="button"
               onClick={() => onÖppna(e.id)}
-              className="flex w-full items-center gap-2.5 text-left px-3.5 py-2.5 text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700 last:border-b-0"
+              className="flex w-full items-center gap-2.5 text-left px-3.5 py-2.5 text-slate-900 dark:text-slate-100 border-b not-dark:border-slate-200 dark:border-slate-800 last:border-b-0"
             >
-              <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
+              <span
+                aria-hidden="true"
+                className={`w-2.5 h-2.5 rounded-full shrink-0 ${e.severity === 'Kritisk' ? 'bg-red-600' : 'bg-amber-500'}`}
+              />
               <span className="flex-1 min-w-0">
-                <span className="block text-xs font-semibold text-amber-800 dark:text-amber-300">
-                  Viktigt · {källnamn[e.sourceId] ?? 'Okänd källa'} · {klockslag(e.publishedAt)}
+                <span
+                  className={`flex justify-between gap-2 text-xs font-semibold ${
+                    e.severity === 'Kritisk'
+                      ? 'text-red-700 dark:text-red-300'
+                      : 'text-amber-800 dark:text-amber-300'
+                  }`}
+                >
+                  <span className="min-w-0 truncate">
+                    {e.severity} · {källnamn[e.sourceId] ?? 'Okänd källa'} · {platsnamn(e)}
+                  </span>
+                  <span>{klockslag(e.publishedAt)}</span>
                 </span>
                 <span className="block text-sm font-semibold leading-snug mt-px">{e.title}</span>
+                {ingress(e) && (
+                  <span className="text-[13px] leading-snug text-slate-600 line-clamp-1">
+                    {ingress(e)}
+                  </span>
+                )}
               </span>
               <span aria-hidden="true" className="text-slate-500">
                 ›

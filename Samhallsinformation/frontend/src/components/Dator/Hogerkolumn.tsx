@@ -24,6 +24,9 @@ interface Props {
   nu: number
 }
 
+// Fler källor än så göms bakom en knapp, så att resten av kolumnen syns.
+const VISADE_KÄLLOR = 6
+
 /** Till höger på dator: dagens antal, platsens källor och rutan om konto. */
 export default function Hogerkolumn(props: Props) {
   const { isLoggedIn } = useAuth()
@@ -88,6 +91,7 @@ function Antalkort({ rubrik, antal }: { rubrik: ReactNode; antal: Dagsantal | nu
 
 function Platskort({ kritiska, platser, visadPlats, källgrupper, källnamn, nu }: Props) {
   const [vald, setVald] = useState(visadPlats)
+  const [visaAlla, setVisaAlla] = useState(false)
   const plats = vald && platser.includes(vald) ? vald : platser[0]
   // Samma nyckel som Platsfilter och useDagensLäge, så att svaret delas.
   const { data, isError } = useQuery({
@@ -138,10 +142,20 @@ function Platskort({ kritiska, platser, visadPlats, källgrupper, källnamn, nu 
         <section className={`${KORT} p-4 mt-3`}>
           <h2 className="text-sm font-bold">Källor för {plats}</h2>
           <ul>
-            {källor.map((namn) => (
+            {(visaAlla ? källor : källor.slice(0, VISADE_KÄLLOR)).map((namn) => (
               <Källrad key={namn} namn={namn} grupp={källgrupper.get(namn) ?? []} />
             ))}
           </ul>
+          {källor.length > VISADE_KÄLLOR && (
+            <button
+              type="button"
+              onClick={() => setVisaAlla((v) => !v)}
+              aria-expanded={visaAlla}
+              className="mt-3 text-[13px] font-semibold text-violet-600 hover:underline"
+            >
+              {visaAlla ? 'Visa färre' : `Visa alla ${källor.length} källor`}
+            </button>
+          )}
         </section>
       )}
     </>
@@ -155,10 +169,12 @@ function Källrad({ namn, grupp }: { namn: string; grupp: Source[] }) {
   const ids = grupp.map((s) => s.id)
   const följer = foljer(ids)
   return (
-    <li className="mt-3 flex items-baseline justify-between gap-2">
+    <li
+      className={`mt-3 flex items-baseline justify-between gap-x-2 ${isLoggedIn ? '' : 'flex-wrap'}`}
+    >
       <Link
         to={vyAdress({ typ: 'källa', namn })}
-        className="min-w-0 text-[13px] break-words hover:underline"
+        className="min-w-0 text-[13px] break-words hyphens-auto hover:underline"
       >
         {namn}
       </Link>

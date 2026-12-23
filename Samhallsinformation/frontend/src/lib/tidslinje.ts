@@ -1,5 +1,5 @@
 import type { CanonicalEvent } from '../types'
-import type { DagensLäge } from './laget'
+import { ärLarm, type DagensLäge } from './laget'
 import { posttid, type Flödespost, type Händelsegrupp } from './ihopslagning'
 
 // Tidslinjen under korten på den nya startsidan (flaggan ny_design): vilka
@@ -12,17 +12,18 @@ export function platsnamn(e: Pick<CanonicalEvent, 'geography' | 'isNational'>): 
 
 /**
  * Allt som inte redan visas som kort, nyast först. Med valda platser visas
- * platsernas händelser, det som gäller hela landet och kritiska larm.
+ * platsernas händelser, det som gäller hela landet och larm.
  */
 export function tidslinjensHändelser(
   alla: CanonicalEvent[],
   platsernas: CanonicalEvent[] | null,
   läge: DagensLäge,
+  trafikkällor: ReadonlySet<number> = new Set(),
 ): CanonicalEvent[] {
   const urval = platsernas
     ? [
         ...platsernas,
-        ...alla.filter((e) => e.severity === 'Kritisk' || platsnamn(e) === 'Hela landet'),
+        ...alla.filter((e) => ärLarm(e, trafikkällor) || platsnamn(e) === 'Hela landet'),
       ]
     : alla
   const uteslut = new Set([...läge.kritiska, ...läge.viktiga].map((e) => e.id))
@@ -31,6 +32,16 @@ export function tidslinjensHändelser(
   return [...unika.values()].sort(
     (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
   )
+}
+
+/**
+ * Början av källans text, när rubriken är för kort för att säga vad som hänt.
+ * Trafikverkets rubriker är till exempel bara "Olycka".
+ */
+export function ingress(e: Pick<CanonicalEvent, 'title' | 'content'>): string | null {
+  const text = e.content?.replace(/\s+/g, ' ').trim()
+  if (!text || text === e.title.trim() || e.title.trim().split(/\s+/).length > 4) return null
+  return text
 }
 
 /** "I dag", "I går" eller "21 december". */

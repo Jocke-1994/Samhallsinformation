@@ -13,6 +13,8 @@ const svar = vi.hoisted(() => ({
   händelser: [] as unknown[],
   platsens: [] as unknown[],
   platsfel: false,
+  dagensFel: false,
+  extraKällor: [] as unknown[],
   flaggor: {} as Record<string, boolean>,
   kritiska: [] as unknown[],
   toggleSparad: vi.fn(),
@@ -27,6 +29,10 @@ vi.mock('../api/platser', () => ({
 vi.mock('../api/events', () => ({
   fetchEvents: vi.fn(async () => ({ events: svar.händelser, total: svar.händelser.length })),
   fetchEvent: vi.fn(async () => null),
+  fetchHändelserSedan: vi.fn(async () => {
+    if (svar.dagensFel) throw new Error('nere')
+    return []
+  }),
   checkEventLinkStatus: vi.fn(async () => 'alive'),
   logEventShare: vi.fn(),
 }))
@@ -34,6 +40,7 @@ vi.mock('../api/sources', () => ({
   fetchSources: vi.fn(async () => [
     { id: 1, shortName: 'Polisen', name: 'Polisen', isActive: true, amne: 'Polis och rätt' },
     { id: 2, shortName: 'SMHI', name: 'SMHI', isActive: true, amne: 'Väder och natur' },
+    ...svar.extraKällor,
   ]),
   fetchAmnen: vi.fn(async () => ['Polis och rätt', 'Väder och natur']),
 }))
@@ -124,6 +131,8 @@ beforeEach(() => {
     inloggad: false,
     platsens: [],
     platsfel: false,
+    dagensFel: false,
+    extraKällor: [],
     kritiska: [],
     flaggor: { flode_platsfilter: true, flode_ihopslagning: true, flode_sparat: true },
     händelser: [
@@ -142,7 +151,7 @@ describe('mittkolumnen', () => {
     rendera()
     expect(await screen.findByRole('button', { name: /Händelse a/ })).toBeInTheDocument()
     expect(mitten().getByRole('heading', { name: 'I dag i hela landet' })).toBeInTheDocument()
-    expect(mitten().getByText('2 källor av 2')).toBeInTheDocument()
+    expect(mitten().getByText('2 av 2 källor')).toBeInTheDocument()
     expect(mitten().getByRole('region', { name: 'I går' })).toHaveTextContent('Händelse c')
   })
 
@@ -153,6 +162,29 @@ describe('mittkolumnen', () => {
       await screen.findByRole('button', { name: 'Läs mer om Händelse larm' }),
     ).toBeInTheDocument()
     expect(mitten().getAllByText('Händelse larm')).toHaveLength(1)
+  })
+
+  it('säger till när dagens larm inte gick att hämta, och visar ändå listan', async () => {
+    svar.dagensFel = true
+    rendera()
+    expect(
+      await screen.findByText('Vi kunde inte kontrollera om det finns kritiska larm just nu.'),
+    ).toBeInTheDocument()
+    expect(mitten().getByRole('button', { name: /Händelse a/ })).toBeInTheDocument()
+  })
+
+  it('visar åtta av ett ämnes källor, och resten med ett klick', async () => {
+    svar.extraKällor = Array.from({ length: 12 }, (_, i) => ({
+      id: 10 + i,
+      shortName: `Länsstyrelse ${i + 1}`,
+      isActive: true,
+      amne: 'Polis och rätt',
+    }))
+    const user = rendera('/?amne=Polis+och+r%C3%A4tt')
+    const knapp = await screen.findByRole('button', { name: 'och 5 till' })
+    expect(mitten().queryByRole('link', { name: 'Länsstyrelse 12' })).not.toBeInTheDocument()
+    await user.click(knapp)
+    expect(mitten().getByRole('link', { name: 'Länsstyrelse 12' })).toBeInTheDocument()
   })
 
   it('byter bara mitten när en händelse öppnas, och går tillbaka till samma lista', async () => {
