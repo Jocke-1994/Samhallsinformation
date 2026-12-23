@@ -71,7 +71,7 @@ function Flik({
       aria-current={vald ? 'page' : undefined}
       className={`flex-1 flex flex-col items-center justify-center gap-0.5 min-h-14 pt-1.5 pb-1 text-[11px] transition-colors ${
         vald
-          ? 'font-semibold text-violet-700 dark:text-violet-200'
+          ? 'font-semibold not-dark:text-violet-700 dark:text-violet-400'
           : 'font-medium text-slate-600 dark:text-slate-400'
       }`}
     >

@@ -50,7 +50,7 @@ export default function HandelseSida({ event, källa, nu, vy = 'mobil', ämne }:
     !!(polisenTyp || polisenOmrade)
 
   const knapp = `px-4 font-semibold flex items-center justify-center ${
-    dator ? 'h-10 rounded-[10px] text-sm' : 'h-12 rounded-xl text-[15px]'
+    dator ? 'min-h-10 rounded-[10px] text-sm' : 'min-h-12 rounded-xl text-[15px]'
   }`
   const knappLugn = `${knapp} bg-violet-100 text-violet-600 dark:text-violet-200 disabled:opacity-50`
 
@@ -84,7 +84,7 @@ export default function HandelseSida({ event, källa, nu, vy = 'mobil', ämne }:
         </div>
       </div>
       <h2
-        className={`font-bold leading-tight break-words ${dator ? 'text-2xl mt-2 mb-2.5' : 'text-[22px] mt-1.5 mb-2.5'}`}
+        className={`font-bold leading-tight break-words hyphens-auto ${dator ? 'text-2xl mt-2 mb-2.5' : 'text-[22px] mt-1.5 mb-2.5'}`}
       >
         {event.title}
       </h2>
@@ -112,7 +112,8 @@ export default function HandelseSida({ event, källa, nu, vy = 'mobil', ämne }:
           target="_blank"
           rel="noopener noreferrer"
           onClick={kollaLänk}
-          className={`${knapp} text-center bg-violet-600 text-white ${dator ? '' : 'flex-1'}`}
+          // Långa källnamn får knappen att bli högre, inte att spricka.
+          className={`${knapp} py-1.5 text-center leading-tight hyphens-auto bg-violet-600 text-white ${dator ? '' : 'flex-1'}`}
         >
           Läs hos {källa} ↗
         </a>

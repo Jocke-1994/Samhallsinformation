@@ -11,6 +11,8 @@ import type { CanonicalEvent, Source } from '../types'
 const svar = vi.hoisted(() => ({
   sektioner: [] as { plats: string; lan: null; handelser: unknown[] }[],
   fel: false,
+  dagens: [] as unknown[],
+  dagensFel: false,
   flaggor: {} as Record<string, boolean>,
 }))
 vi.mock('../api/platser', () => ({
@@ -21,9 +23,14 @@ vi.mock('../api/platser', () => ({
   fetchPlatskatalog: vi.fn(async () => []),
 }))
 vi.mock('../api/events', () => ({
+  fetchHändelserSedan: vi.fn(async () => {
+    if (svar.dagensFel) throw new Error('nere')
+    return svar.dagens
+  }),
   checkEventLinkStatus: vi.fn(async () => 'alive'),
   logEventShare: vi.fn(),
 }))
+vi.mock('../api/sources', () => ({ fetchSources: vi.fn(async () => KÄLLOR) }))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ isLoggedIn: false }) }))
 vi.mock('../context/FeatureFlagsContext', () => ({ useFlags: () => svar.flaggor }))
 vi.mock('../context/SavedEventsContext', () => ({
@@ -36,7 +43,7 @@ vi.mock('../components/NewsFeed/Platsfilter', () => ({ default: () => <p>Platsfi
 
 const { default: StartsidaMobil } = await import('../components/NewsFeed/StartsidaMobil')
 const { VALDA_PLATSER_NYCKEL } = await import('../lib/laget')
-const { delaIDagar, gruppText, platsnamn } = await import('../lib/tidslinje')
+const { delaIDagar, gruppText, ingress, platsnamn } = await import('../lib/tidslinje')
 
 const NU = new Date(2026, 11, 23, 15, 0)
 const tid = (dag: number, h: number, m = 0) => new Date(2026, 11, dag, h, m)
@@ -56,7 +63,10 @@ function händelse(id: string, publicerad: Date, extra: Partial<CanonicalEvent> 
   } as CanonicalEvent
 }
 
-const KÄLLOR = [{ id: 1, shortName: 'Polisen', amne: null }] as unknown as Source[]
+const KÄLLOR = [
+  { id: 1, shortName: 'Polisen', amne: null },
+  { id: 2, shortName: 'Trafikverket', amne: 'Trafik och resor' },
+] as unknown as Source[]
 
 function Sida({
   händelser,
@@ -73,7 +83,7 @@ function Sida({
       <StartsidaMobil
         händelser={händelser}
         sources={KÄLLOR}
-        källnamn={{ 1: 'Polisen' }}
+        källnamn={{ 1: 'Polisen', 2: 'Trafikverket' }}
         öppnadId={params.get('handelse')}
         öppnadSeparat={{ event: separat, fel: false }}
       />
@@ -82,10 +92,10 @@ function Sida({
 }
 
 function rendera(händelser: CanonicalEvent[], adress = '/', separat?: CanonicalEvent | null) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(['sources'], KÄLLOR)
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[adress]}>
         <Sida händelser={händelser} separat={separat} />
       </MemoryRouter>
@@ -98,6 +108,8 @@ beforeEach(() => {
   localStorage.clear()
   svar.sektioner = []
   svar.fel = false
+  svar.dagens = []
+  svar.dagensFel = false
   svar.flaggor = { flode_platsfilter: true, flode_ihopslagning: true }
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NU)
@@ -161,18 +173,66 @@ describe('tidslinjen', () => {
   })
 })
 
+describe('larm', () => {
+  const trafik = (id: string, extra: Partial<CanonicalEvent> = {}) =>
+    händelse(id, tid(23, 13), {
+      severity: 'Kritisk',
+      sourceId: 2,
+      title: 'Olycka',
+      geography: 'Skåne E6',
+      ...extra,
+    })
+
+  it('kritisk trafik är en viktig händelse med plats och text, inte ett larm', async () => {
+    rendera([trafik('t', { content: 'Personbil i höger körfält.' })])
+    expect(
+      await screen.findByRole('heading', { name: '1 viktig händelse i dag' }),
+    ).toBeInTheDocument()
+    const kort = screen.getByRole('button', { name: /Olycka/ })
+    expect(kort).toHaveTextContent('Kritisk · Trafikverket · Skåne E6')
+    expect(kort).toHaveTextContent('Personbil i höger körfält.')
+  })
+
+  it('med valda platser visas inte kritisk trafik på andra orter, men larm visas', async () => {
+    localStorage.setItem(VALDA_PLATSER_NYCKEL, JSON.stringify(['Kungälv']))
+    svar.sektioner = [{ plats: 'Kungälv', lan: null, handelser: [] }]
+    rendera([trafik('t'), händelse('vma', tid(23, 12), { severity: 'Kritisk', geography: 'Umeå' })])
+    expect(
+      await screen.findByRole('heading', { name: '1 kritiskt larm i dag' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Händelse vma')).toBeInTheDocument()
+    expect(screen.queryByText('Olycka')).not.toBeInTheDocument()
+  })
+
+  it('ett larm från i morse är kvar fast det inte finns bland de senaste i flödet', async () => {
+    svar.dagens = [händelse('morse', tid(23, 6), { severity: 'Kritisk' })]
+    rendera([händelse('nyss', tid(23, 14))])
+    expect(await screen.findByText('Händelse morse')).toBeInTheDocument()
+  })
+
+  it('påstår inte att det är lugnt när dagens larm inte gick att hämta', async () => {
+    svar.dagensFel = true
+    rendera([])
+    expect(
+      await screen.findByRole('heading', { name: 'Vi kunde inte hämta läget' }),
+    ).toBeInTheDocument()
+  })
+})
+
 describe('händelsen på egen sida', () => {
   it('öppnas från tidslinjen, och tillbaka leder till startsidan', async () => {
     const user = rendera([händelse('a', tid(23, 12))])
     await user.click(screen.getByRole('button', { name: /Händelse a/ }))
     expect(screen.getByTestId('adress')).toHaveTextContent('?handelse=a')
-    expect(screen.getByText('Text om a')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Händelse a' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Läs hos Polisen/ })).toHaveAttribute(
       'href',
       'https://kalla.example/a',
     )
     await user.click(screen.getByRole('button', { name: 'Tillbaka' }))
-    await waitFor(() => expect(screen.queryByText('Text om a')).not.toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Händelse a' })).not.toBeInTheDocument(),
+    )
     expect(screen.getByTestId('adress')).toBeEmptyDOMElement()
   })
 
@@ -197,6 +257,15 @@ it('platsknappen öppnar platsvalet', async () => {
 })
 
 describe('texterna', () => {
+  it('källans text visas bara när rubriken är kort', () => {
+    const text = 'Personbil  i höger\nkörfält.'
+    expect(ingress({ title: 'Olycka', content: text })).toBe('Personbil i höger körfält.')
+    expect(ingress({ title: 'Olycka', content: 'Olycka' })).toBeNull()
+    expect(
+      ingress({ title: 'Julmarknaden flyttas till lördag i Kungälv', content: text }),
+    ).toBeNull()
+  })
+
   it('saknad geografi räknas som hela landet', () => {
     expect(platsnamn({ geography: null, isNational: false })).toBe('Hela landet')
     expect(platsnamn({ geography: 'Kungälv', isNational: false })).toBe('Kungälv')

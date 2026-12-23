@@ -37,6 +37,24 @@ public class EventsControllerTests
         };
     }
 
+    [Fact]
+    public async Task GetEvents_WithSeverity_ReturnsOnlyThoseLevelsAndCountsThem()
+    {
+        using var db = NewDb();
+        db.Sources.Add(NewSource(1, "Polisen", true));
+        foreach (var nivå in new[] { "Kritisk", "Viktigt", "Bra att veta" })
+            db.Events.Add(new CanonicalEvent { SourceId = 1, Title = nivå, Content = "x", Url = $"https://polisen.se/{nivå}", Severity = nivå });
+        await db.SaveChangesAsync();
+
+        var result = Assert.IsType<OkObjectResult>(
+            await NewController(db).GetEvents(null, null, null, null, null, null, severity: ["Kritisk", "Viktigt"]));
+
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(result.Value);
+        Assert.Equal(2, json.GetProperty("total").GetInt32());
+        Assert.Equal(2, json.GetProperty("events").GetArrayLength());
+        Assert.DoesNotContain("Bra att veta", json.GetRawText());
+    }
+
     private static async Task<Guid> SeedEventAsync(AppDbContext db, bool published = true)
     {
         db.Sources.Add(NewSource(1, "Polisen", published));

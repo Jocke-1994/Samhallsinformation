@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { useFlags } from '../../context/FeatureFlagsContext'
 import { postId, slåIhop, type Flödespost, type Händelsegrupp } from '../../lib/ihopslagning'
 import { klockslag } from '../../lib/tid'
-import { dagsetikett, delaIDagar, gruppText, platsnamn } from '../../lib/tidslinje'
+import { dagsetikett, delaIDagar, gruppText, ingress, platsnamn } from '../../lib/tidslinje'
 import type { CanonicalEvent } from '../../types'
 import Allvarspill from '../NewsFeed/Allvarspill'
 import { KORT } from './stil'
@@ -14,6 +14,7 @@ interface RadProps {
   källa: string
   plats: string
   text: string
+  ingress?: string | null
   allvar: CanonicalEvent['severity']
   onClick: () => void
   utfälld?: boolean
@@ -23,7 +24,19 @@ interface RadProps {
   under?: ReactNode
 }
 
-function Rad({ tid, källa, plats, text, allvar, onClick, utfälld, styr, knapp, under }: RadProps) {
+function Rad({
+  tid,
+  källa,
+  plats,
+  text,
+  ingress,
+  allvar,
+  onClick,
+  utfälld,
+  styr,
+  knapp,
+  under,
+}: RadProps) {
   return (
     <li className="border-b last:border-b-0 not-dark:border-slate-100 dark:border-slate-800">
       <div className="flex items-start transition-colors not-dark:hover:bg-slate-50 dark:hover:bg-slate-800/60">
@@ -41,9 +54,14 @@ function Rad({ tid, källa, plats, text, allvar, onClick, utfälld, styr, knapp,
             <span className="block text-xs text-slate-500">
               <span className="font-semibold text-slate-900">{källa}</span> · {plats}
             </span>
-            <span className="block mt-0.5 text-[15px] font-semibold leading-snug text-slate-900 break-words">
+            <span className="block mt-0.5 text-[15px] font-semibold leading-snug text-slate-900 break-words hyphens-auto">
               {text}
             </span>
+            {ingress && (
+              <span className="mt-0.5 text-[13px] leading-snug text-slate-600 line-clamp-1">
+                {ingress}
+              </span>
+            )}
           </span>
           <Allvarspill allvar={allvar} />
         </button>
@@ -81,6 +99,7 @@ export default function FlodeLista({
       källa={källnamn[e.sourceId] ?? 'Okänd källa'}
       plats={platsnamn(e)}
       text={e.title}
+      ingress={ingress(e)}
       allvar={e.severity}
       onClick={() => onÖppna(e.id)}
     />
@@ -165,6 +184,7 @@ export function SparadLista({
           källa={källnamn[e.sourceId] ?? 'Okänd källa'}
           plats={platsnamn(e)}
           text={e.title}
+          ingress={ingress(e)}
           allvar={e.severity}
           onClick={() => onÖppna(e.id)}
           knapp={

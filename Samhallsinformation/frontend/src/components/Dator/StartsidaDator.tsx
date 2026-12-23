@@ -101,6 +101,7 @@ export default function StartsidaDator() {
     allaHändelser,
     visadePlatser,
     nu,
+    { heltDygn: false },
   )
   const platsernas = useMemo(
     () => [...läge.kritiska, ...läge.viktiga, ...tidslinje].sort(nyastFörst),
@@ -175,11 +176,16 @@ export default function StartsidaDator() {
     const platsfel =
       platsstatus === 'fel' ? (
         <OkantListaMeddelande
-          text={`Vi kunde inte hämta händelserna för ${platserText(visadePlatser)} just nu.`}
+          text={
+            visadePlatser.length > 0
+              ? `Vi kunde inte hämta händelserna för ${platserText(visadePlatser)} just nu.`
+              : 'Vi kunde inte kontrollera om det finns kritiska larm just nu.'
+          }
           onForsokIgen={försökIgen}
         />
       ) : (
-        platsstatus === 'laddar' && (
+        platsstatus === 'laddar' &&
+        (visadePlatser.length > 0 || platsernas.length === 0) && (
           <Notis>Hämtar händelserna för {platserText(visadePlatser)}...</Notis>
         )
       )
@@ -190,22 +196,7 @@ export default function StartsidaDator() {
       return (
         <>
           <Rubrik text={vy.namn} sida={stor(platserText(visadePlatser))} />
-          {källor.length > 0 && (
-            <p className="text-[13px] text-slate-500">
-              Källor:{' '}
-              {källor.map(([namn], i) => (
-                <span key={namn}>
-                  {i > 0 && ', '}
-                  <Link
-                    to={vyAdress({ typ: 'källa', namn })}
-                    className="font-semibold text-violet-600 hover:underline"
-                  >
-                    {namn}
-                  </Link>
-                </span>
-              ))}
-            </p>
-          )}
+          {källor.length > 0 && <KällorFörÄmne key={vy.namn} namn={källor.map(([namn]) => namn)} />}
           {platsfel}
           {!platsfel && händelser.length === 0 && (
             <Notis>
@@ -229,7 +220,7 @@ export default function StartsidaDator() {
         <KritiskaHändelser händelser={läge.kritiska} källnamn={källnamn} onÖppna={öppna} />
         <Rubrik
           text={`I dag i ${platserText(visadePlatser)}`}
-          sida={källor > 0 && !platsfel ? `${källor} källor av ${källgrupper.size}` : ''}
+          sida={källor > 0 && !platsfel ? `${källor} av ${källgrupper.size} källor` : ''}
         />
         {platsfel || (!harIDag && <Notis>Inget nytt i dag än.</Notis>)}
         <FlodeLista {...lista} händelser={händelser} döljIDag />
@@ -356,6 +347,44 @@ function Rubrik({ text, sida }: { text: string; sida: string }) {
       <h1 className="min-w-0 text-xl font-bold break-words">{text}</h1>
       <p className="shrink-0 text-[13px] text-slate-500">{sida}</p>
     </div>
+  )
+}
+
+// Så många källor får plats på ungefär två rader.
+const VISADE_KÄLLOR = 8
+
+/** Källorna i ett ämne, som länkar. Kommun och region kan ha hundratals. */
+function KällorFörÄmne({ namn }: { namn: string[] }) {
+  const [visaAlla, setVisaAlla] = useState(false)
+  const visade = visaAlla ? namn : namn.slice(0, VISADE_KÄLLOR)
+  return (
+    <p className="text-[13px] text-slate-500">
+      Källor:{' '}
+      {visade.map((n, i) => (
+        <span key={n}>
+          {i > 0 && ', '}
+          <Link
+            to={vyAdress({ typ: 'källa', namn: n })}
+            className="font-semibold text-violet-600 hover:underline"
+          >
+            {n}
+          </Link>
+        </span>
+      ))}
+      {namn.length > VISADE_KÄLLOR && (
+        <>
+          {' '}
+          <button
+            type="button"
+            onClick={() => setVisaAlla((v) => !v)}
+            aria-expanded={visaAlla}
+            className="font-semibold text-slate-700 underline"
+          >
+            {visaAlla ? 'Visa färre' : `och ${namn.length - VISADE_KÄLLOR} till`}
+          </button>
+        </>
+      )}
+    </p>
   )
 }
 

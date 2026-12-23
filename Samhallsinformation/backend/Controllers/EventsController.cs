@@ -31,6 +31,7 @@ public class EventsController : ControllerBase
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to,
         [FromQuery] bool? national,
+        [FromQuery] string[]? severity = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20)
     {
@@ -78,6 +79,13 @@ public class EventsController : ControllerBase
 
         if (national.HasValue)
             query = query.Where(e => e.IsNational == national.Value);
+
+        // Kan upprepas: ?severity=Kritisk&severity=Viktigt
+        if (severity is { Length: > 0 })
+        {
+            var nivåer = severity.ToList();
+            query = query.Where(e => nivåer.Contains(e.Severity));
+        }
 
         var total = await query.CountAsync();
         var events = await query

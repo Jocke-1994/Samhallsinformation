@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import type { CanonicalEvent } from '../../types'
 import { postId, slåIhop, type Flödespost, type Händelsegrupp } from '../../lib/ihopslagning'
-import { delaIDagar, gruppText, platsnamn } from '../../lib/tidslinje'
+import { delaIDagar, gruppText, ingress, platsnamn } from '../../lib/tidslinje'
 import { klockslag } from '../../lib/tid'
 import { useFlags } from '../../context/FeatureFlagsContext'
 
@@ -25,14 +25,26 @@ interface RadProps {
   källa: string
   plats: string
   text: string
+  ingress?: string | null
   onClick: () => void
   utfälld?: boolean
   styr?: string
   tillägg?: ReactNode
 }
 
-function Rad({ tid, allvar, källa, plats, text, onClick, utfälld, styr, tillägg }: RadProps) {
-  const linje = 'w-0.5 bg-slate-200 dark:bg-slate-700'
+function Rad({
+  tid,
+  allvar,
+  källa,
+  plats,
+  text,
+  ingress,
+  onClick,
+  utfälld,
+  styr,
+  tillägg,
+}: RadProps) {
+  const linje = 'w-0.5 not-dark:bg-slate-200 dark:bg-slate-800'
   return (
     <li>
       <button
@@ -55,9 +67,14 @@ function Rad({ tid, allvar, källa, plats, text, onClick, utfälld, styr, tillä
             )}
             <span className="font-semibold text-slate-900">{källa}</span> · {plats}
           </span>
-          <span className="block mt-0.5 text-[15px] font-medium leading-[1.3] text-slate-900 break-words">
+          <span className="block mt-0.5 text-[15px] font-medium leading-[1.3] text-slate-900 break-words hyphens-auto">
             {text}
           </span>
+          {ingress && (
+            <span className="mt-0.5 text-[13px] leading-snug text-slate-600 line-clamp-1">
+              {ingress}
+            </span>
+          )}
         </span>
       </button>
       {tillägg}
@@ -88,6 +105,7 @@ export default function Tidslinje({ händelser, källnamn, nu, harKort, onÖppna
       källa={källnamn[e.sourceId] ?? 'Okänd källa'}
       plats={platsnamn(e)}
       text={e.title}
+      ingress={ingress(e)}
       onClick={() => onÖppna(e.id)}
     />
   )
