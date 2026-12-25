@@ -2,11 +2,17 @@ import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../../context/AuthContext'
 import { useTheme } from '../../context/ThemeContext'
-import { KONTOSIDOR, visaBottenmeny, visarÄmnen, type BottenmenyVal } from '../../lib/bottenmeny'
+import {
+  KONTOSIDOR,
+  visaBottenmeny,
+  visarSök,
+  visarÄmnen,
+  type BottenmenyVal,
+} from '../../lib/bottenmeny'
 
 // Menyn längst ned på mobil i den nya designen (flaggan ny_design). Den ersätter
 // inte sidomenyn: den öppnas från fliken Ämnen, så att allt som går att nå i dag
-// går att nå även här. Sök kommer när sökvyn finns.
+// går att nå även här.
 
 function Ikon({ children }: { children: ReactNode }) {
   return (
@@ -37,6 +43,12 @@ const ÄMNEN = (
     <rect x="13" y="4" width="7" height="7" rx="1.5" />
     <rect x="4" y="13" width="7" height="7" rx="1.5" />
     <rect x="13" y="13" width="7" height="7" rx="1.5" />
+  </Ikon>
+)
+const SÖK = (
+  <Ikon>
+    <circle cx="11" cy="11" r="6" />
+    <path d="M20 20l-4.5-4.5" />
   </Ikon>
 )
 const KONTO = (
@@ -93,11 +105,12 @@ export default function Bottenmeny() {
 
   if (!visaBottenmeny(pathname, nyDesign)) return null
 
-  const ämnen = pathname === '/' && visarÄmnen(new URLSearchParams(search))
+  const params = new URLSearchParams(search)
+  const sök = pathname === '/' && visarSök(params)
+  const ämnen = pathname === '/' && !sök && visarÄmnen(params)
 
-  function tillStartsidan(val: BottenmenyVal) {
-    navigate(val === 'ämnen' ? '/?vy=amnen' : '/', { state: { bottenmeny: val } })
-  }
+  const tillStartsidan = (val: BottenmenyVal, adress: string) =>
+    navigate(adress, { state: { bottenmeny: val } })
 
   return (
     <nav
@@ -107,10 +120,16 @@ export default function Bottenmeny() {
       <Flik
         etikett="Läget"
         ikon={LÄGET}
-        vald={pathname === '/' && !ämnen}
-        onClick={() => tillStartsidan('läget')}
+        vald={pathname === '/' && !ämnen && !sök}
+        onClick={() => tillStartsidan('läget', '/')}
       />
-      <Flik etikett="Ämnen" ikon={ÄMNEN} vald={ämnen} onClick={() => tillStartsidan('ämnen')} />
+      <Flik
+        etikett="Ämnen"
+        ikon={ÄMNEN}
+        vald={ämnen}
+        onClick={() => tillStartsidan('ämnen', '/?vy=amnen')}
+      />
+      <Flik etikett="Sök" ikon={SÖK} vald={sök} onClick={() => tillStartsidan('sök', '/?vy=sok')} />
       <Flik
         etikett={isLoggedIn ? 'Konto' : 'Mer'}
         ikon={isLoggedIn ? KONTO : MER}

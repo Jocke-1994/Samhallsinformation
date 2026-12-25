@@ -128,6 +128,10 @@ builder.Services.AddRateLimiter(options =>
     // 30/min per IP, se LinkStatusRateLimit.
     options.AddPolicy(LinkStatusRateLimit.PolicyName, LinkStatusRateLimit.GetPartition);
 
+    // GET /api/events?sokord= — anonym sökning, 60/min per IP. Utan sokord: inget tak.
+    // Se EventSokRateLimit.
+    options.AddPolicy(EventSokRateLimit.PolicyName, EventSokRateLimit.GetPartition);
+
     // GET /api/health — anonym hälsokoll, 60/min per IP, se HealthRateLimit.
     options.AddPolicy(HealthRateLimit.PolicyName, HealthRateLimit.GetPartition);
 

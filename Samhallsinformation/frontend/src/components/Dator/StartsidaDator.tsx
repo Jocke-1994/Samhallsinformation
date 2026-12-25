@@ -11,16 +11,21 @@ import { useAmnenIDag, useAmnenMedKällor, useAmnesHändelser } from '../../hook
 import { useDagensLäge } from '../../hooks/useDagensLage'
 import { useFoljKallor } from '../../hooks/useFoljKallor'
 import { useNu } from '../../hooks/useNu'
+import { useSok } from '../../hooks/useSok'
 import { useMittFlode, useSparatFlode, type ServerFlode } from '../../hooks/useServerFlode'
 import { antalPerÄmne } from '../../lib/amnen'
+import { grupperaKällor } from '../../lib/amnesMeny'
 import { läsVy, platserText, stor, vyAdress, vyNamn } from '../../lib/datorvy'
 import { läsValdaPlatser } from '../../lib/laget'
+import { sparaSökning, sökförslag } from '../../lib/sok'
 import { klockslag } from '../../lib/tid'
 import { citat, formatUtfärdat, säkerLänk, utanCitattecken } from '../../lib/viktigtNu'
 import type { CanonicalEvent, Source } from '../../types'
 import { AmnetsLage, LaddaFler, OkantListaMeddelande } from '../NewsFeed/FlodesLage'
 import HandelseSida from '../NewsFeed/HandelseSida'
 import Platsfilter from '../NewsFeed/Platsfilter'
+import { Sökstart } from '../NewsFeed/SokDelar'
+import Soktraffar from '../NewsFeed/Soktraffar'
 import ViktigtNuSektion from '../ViktigtNu/ViktigtNuSektion'
 import { useViktigtNu } from '../ViktigtNu/useViktigtNu'
 import AmnenDator from './AmnenDator'
@@ -68,13 +73,7 @@ export default function StartsidaDator() {
     () => Object.fromEntries(sources.map((s) => [s.id, s.amne ?? undefined])),
     [sources],
   )
-  const källgrupper = useMemo(() => {
-    const grupper = new Map<string, Source[]>()
-    for (const s of sources) {
-      if (s.isActive) grupper.set(s.shortName, [...(grupper.get(s.shortName) ?? []), s])
-    }
-    return grupper
-  }, [sources])
+  const källgrupper = useMemo(() => grupperaKällor(sources), [sources])
 
   // Hela flödet hämtas alltid: kritiska larm och siffrorna visas i alla vyer.
   const alla = useQuery({
@@ -114,10 +113,23 @@ export default function StartsidaDator() {
     nu,
   )
 
+  const valdaPlatser = flaggor.flode_platsfilter ? platser : []
+  const sökning = useSok(
+    vy.typ === 'sök' ? vy.ord : '',
+    vy.typ === 'sök' && vy.helaLandet ? [] : valdaPlatser,
+    källgrupper,
+    nu,
+  )
+  function sökPå(ord: string) {
+    sparaSökning(ord)
+    navigate(vyAdress({ typ: 'sök', ord, helaLandet: false }))
+  }
+
   const hittad = [
     ...platsernas,
     ...allaHändelser,
     ...ämnets.events,
+    ...sökning.flöde.events,
     ...(källans.data?.events ?? []),
     ...mitt.events,
     ...sparat.events,
@@ -150,6 +162,26 @@ export default function StartsidaDator() {
   function innehåll(): ReactNode {
     if (vy.typ === 'mitt') return <Mittflöde flöde={mitt} dölj={läge.kritiska} lista={lista} />
     if (vy.typ === 'sparat') return <Sparat flöde={sparat} lista={lista} />
+    if (vy.typ === 'sök')
+      return vy.ord ? (
+        <Soktraffar
+          {...lista}
+          vy="dator"
+          sökt={vy.ord}
+          sökning={sökning}
+          valdaPlatser={valdaPlatser}
+          helaLandet={vy.helaLandet}
+        />
+      ) : (
+        <>
+          <Rubrik text="Sök" sida="" />
+          <Sökstart
+            key={String(isLoggedIn)}
+            förslag={sökförslag(källgrupper, ämnen)}
+            onSök={sökPå}
+          />
+        </>
+      )
     if (vy.typ === 'ämnen')
       return (
         <>
@@ -241,7 +273,12 @@ export default function StartsidaDator() {
 
   return (
     <div className="h-full flex flex-col bg-[#f8fafc] dark:bg-slate-950 text-slate-900">
-      <Topprad platser={platser} onVäljPlats={onVäljPlats} />
+      <Topprad
+        platser={platser}
+        onVäljPlats={onVäljPlats}
+        sökt={vy.typ === 'sök' ? vy.ord : ''}
+        onSök={sökPå}
+      />
       <div className="flex-1 min-h-0 flex">
         <Vanstermeny
           vald={harUndersida ? null : vy}
@@ -298,7 +335,7 @@ export default function StartsidaDator() {
           händelser={allaHändelser}
           hämtade={HÄMTADE}
           kritiska={[...läge.kritiska, ...meddelanden.kritiska]}
-          platser={flaggor.flode_platsfilter ? platser : []}
+          platser={valdaPlatser}
           visadPlats={visadPlats}
           källgrupper={källgrupper}
           källnamn={källnamn}

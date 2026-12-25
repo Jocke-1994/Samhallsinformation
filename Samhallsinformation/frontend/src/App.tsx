@@ -29,7 +29,7 @@ import Banderoll from './components/common/Banderoll'
 import KritiskLarm from './components/ViktigtNu/KritiskLarm'
 import VadArNytt from './components/common/VadArNytt'
 import Bottenmeny from './components/common/Bottenmeny'
-import { visarÄmnen, type BottenmenyVal } from './lib/bottenmeny'
+import { visarSök, visarÄmnen, type BottenmenyVal } from './lib/bottenmeny'
 import { fetchSources } from './api/sources'
 import { useAuth } from './context/AuthContext'
 import { useTheme } from './context/ThemeContext'
@@ -63,10 +63,10 @@ function Flodessida() {
   useEffect(() => {
     if (länkadKälla) setSelectedShortName(länkadKälla)
   }, [länkadKälla, location.key])
-  // Byter man själv källa i sidomenyn gäller länken och fliken Ämnen inte längre.
+  // Byter man själv källa i sidomenyn gäller länken och flikarna Ämnen och Sök inte längre.
+  const flikvy = visarÄmnen(searchParams) || visarSök(searchParams)
   function väljKälla(shortName: string | null) {
-    if (länkadKälla || markeradHandelse || visarÄmnen(searchParams))
-      setSearchParams({}, { replace: true })
+    if (länkadKälla || markeradHandelse || flikvy) setSearchParams({}, { replace: true })
     setSelectedShortName(shortName)
   }
   // /?vy=sparat (Prova själv → Mitt flöde → Sparat) startar i Mitt flöde.
@@ -76,16 +76,16 @@ function Flodessida() {
   )
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
-  // Bottenmenyn (ny design): Läget och Ämnen ligger på startsidan, så källan man
-  // valt i sidomenyn släpps. Det gäller även när man backar till ett ämne. location.key gör att samma flik fungerar flera gånger i rad.
-  const ämnesvy = visarÄmnen(searchParams)
+  // Bottenmenyn (ny design): Läget, Ämnen och Sök ligger på startsidan, så källan man
+  // valt i sidomenyn släpps. Det gäller även när man backar till ett ämne eller en
+  // sökning. location.key gör att samma flik fungerar flera gånger i rad.
   const bottenmenyVal = (location.state as { bottenmeny?: BottenmenyVal } | null)?.bottenmeny
   useEffect(() => {
-    if (!bottenmenyVal && !ämnesvy) return
+    if (!bottenmenyVal && !flikvy) return
     setSelectedShortName(null)
     setViewMode('Allt')
     setSidebarOpen(false)
-  }, [bottenmenyVal, ämnesvy, location.key])
+  }, [bottenmenyVal, flikvy, location.key])
 
   // Allt/Mitt är bara meningsfullt i det kombinerade flödet för inloggade —
   // annars filtrerar ett kvarhängande "Mitt"-läge tyst en enskild källas vy.

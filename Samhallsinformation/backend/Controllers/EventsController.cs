@@ -25,6 +25,7 @@ public class EventsController : ControllerBase
     }
 
     [HttpGet]
+    [EnableRateLimiting(EventSokRateLimit.PolicyName)]
     public async Task<IActionResult> GetEvents(
         [FromQuery] string? geography,
         [FromQuery] string? shortName,
@@ -36,7 +37,9 @@ public class EventsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? amne = null,
-        [FromQuery] string? platser = null)
+        [FromQuery] string? platser = null,
+        [FromQuery] string? sokord = null,
+        [FromQuery] bool medHelaLandet = false)
     {
         if (pageSize > 100) pageSize = 100;
         if (page < 1) page = 1;
@@ -95,10 +98,18 @@ public class EventsController : ControllerBase
             query = query.Where(e => nivåer.Contains(e.Severity));
         }
 
+        if (!string.IsNullOrWhiteSpace(sokord))
+        {
+            var källor = await _db.Sources.AsNoTracking()
+                .Where(s => publishedSourceIds.Contains(s.Id))
+                .ToListAsync();
+            query = query.MedFritext(_db, sokord, källor);
+        }
+
         // Kommaseparerade platser med platsfiltrets regler, till skillnad från geography
         // som kräver exakt samma text.
         if (LäsPlatser(platser) is { } valdaPlatser)
-            query = await query.MedPlatserAsync(valdaPlatser);
+            query = await query.MedPlatserAsync(valdaPlatser, medHelaLandet);
 
         var total = await query.CountAsync();
         var events = await query

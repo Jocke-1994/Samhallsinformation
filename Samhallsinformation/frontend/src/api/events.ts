@@ -9,7 +9,10 @@ interface FetchEventsParams {
   amne?: string
   /** Platsfiltrets platser. "Nationellt" är det som gäller hela landet. */
   platser?: string[]
+  /** Ta även med det som gäller hela landet, utom trafik utan angiven plats. */
+  medHelaLandet?: boolean
   från?: string
+  sokord?: string
   page?: number
   pageSize?: number
 }
@@ -448,7 +451,9 @@ export async function fetchEvents(params: FetchEventsParams = {}): Promise<Event
   if (params.national !== undefined) query.set('national', String(params.national))
   if (params.amne) query.set('amne', params.amne)
   if (params.platser?.length) query.set('platser', params.platser.join(','))
+  if (params.medHelaLandet) query.set('medHelaLandet', 'true')
   if (params.från) query.set('from', params.från)
+  if (params.sokord) query.set('sokord', params.sokord)
   if (params.page) query.set('page', String(params.page))
   if (params.pageSize) query.set('pageSize', String(params.pageSize))
 

@@ -2,21 +2,22 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEvents, fetchÄmnenIDag } from '../api/events'
 import { fetchAmnen } from '../api/sources'
-import { grupperaPerAmne } from '../lib/amnesMeny'
+import { grupperaKällor, grupperaPerAmne } from '../lib/amnesMeny'
 import { TRAFIKÄMNE } from '../lib/laget'
 import { useServerFlode, type ServerFlode } from './useServerFlode'
 import type { CanonicalEvent, Source } from '../types'
 
 const DAGAR_BAKÅT = 30
 
-function midnatt(nu: number, dagarBakåt = 0): string {
+/** Dygnets början, i besökarens tid. */
+export function midnatt(nu: number, dagarBakåt = 0): string {
   const dag = new Date(nu)
   dag.setHours(0, 0, 0, 0)
   dag.setDate(dag.getDate() - dagarBakåt)
   return dag.toISOString()
 }
 
-const nyckelFör = (platser: string[]) => [...platser].sort().join(',')
+export const platsnyckel = (platser: string[]) => [...platser].sort().join(',')
 
 /** Ämnen som har någon källa, i menyns ordning. */
 export function useAmnenMedKällor(sources: Source[]): string[] {
@@ -25,19 +26,17 @@ export function useAmnenMedKällor(sources: Source[]): string[] {
     queryFn: fetchAmnen,
     staleTime: Infinity,
   })
-  return useMemo(() => {
-    const grupper = new Map<string, Source[]>()
-    for (const s of sources)
-      if (s.isActive) grupper.set(s.shortName, [...(grupper.get(s.shortName) ?? []), s])
-    return grupperaPerAmne(grupper, ämnen).map(({ amne }) => amne)
-  }, [sources, ämnen])
+  return useMemo(
+    () => grupperaPerAmne(grupperaKällor(sources), ämnen).map(({ amne }) => amne),
+    [sources, ämnen],
+  )
 }
 
 /** Dagens antal och de senaste händelserna per ämne, för hela landet eller platserna. */
 export function useAmnenIDag(platser: string[], nu: number, aktiv = true) {
   const från = midnatt(nu)
   return useQuery({
-    queryKey: ['events', 'per-amne', från, nyckelFör(platser)],
+    queryKey: ['events', 'per-amne', från, platsnyckel(platser)],
     queryFn: () => fetchÄmnenIDag(från, midnatt(nu, -1), platser),
     enabled: aktiv,
   })
@@ -58,7 +57,7 @@ export function useAmnesHändelser(
   const harPlatser = platser.length > 0
   const från = midnatt(nu, DAGAR_BAKÅT)
   const flöde = useServerFlode(
-    ['events', 'amne', ämne, harPlatser ? från : null, nyckelFör(platser)],
+    ['events', 'amne', ämne, harPlatser ? från : null, platsnyckel(platser)],
     async (page, pageSize) => {
       const svar = await fetchEvents({
         amne: ämne!,

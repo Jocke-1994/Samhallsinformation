@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../../context/AuthContext'
 import { useSiteSettings } from '../../hooks/useSiteSettings'
 import { platsetikett } from '../../lib/laget'
+import Sokfalt from '../NewsFeed/Sokfalt'
 import { RAM, YTA } from './stil'
 import Utseende from './Utseende'
 
@@ -10,26 +11,30 @@ interface Props {
   platser: string[]
   /** Saknas när platsfiltret är avstängt. */
   onVäljPlats?: () => void
+  /** Sökordet när träffarna visas, annars tomt. */
+  sökt: string
+  onSök: (ord: string) => void
 }
 
-/** Överst på startsidan på dator: namn, plats och konto. */
-export default function Topprad({ platser, onVäljPlats }: Props) {
+/** Överst på startsidan på dator: namn, sök, plats och konto. */
+export default function Topprad({ platser, onVäljPlats, sökt, onSök }: Props) {
   const { isLoggedIn } = useAuth()
   const { showLoginButton } = useSiteSettings()
   return (
     <header
       className={`relative z-20 h-16 shrink-0 flex items-center gap-5 px-6 border-b ${YTA} ${RAM}`}
     >
-      <Link to="/" className="text-lg font-bold">
+      <Link to="/" className="shrink-0 w-[216px] text-lg font-bold">
         Samhällsinformation
       </Link>
+      <Sokfalt key={sökt} vy="dator" sökt={sökt} onSök={onSök} />
       <div className="flex-1" />
       {onVäljPlats && (
         <button
           type="button"
           onClick={onVäljPlats}
           aria-label={`Plats: ${platsetikett(platser)}. Byt plats`}
-          className="px-3.5 py-2 rounded-full border text-[13px] font-semibold bg-violet-50 border-violet-200 text-violet-700"
+          className="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-full border text-[13px] font-semibold bg-violet-50 border-violet-200 text-violet-700"
         >
           {platsetikett(platser)} ▾
         </button>
@@ -40,7 +45,7 @@ export default function Topprad({ platser, onVäljPlats }: Props) {
         showLoginButton && (
           <Link
             to="/login"
-            className="h-[38px] px-4 flex items-center rounded-[10px] bg-violet-600 text-white text-sm font-semibold"
+            className="shrink-0 whitespace-nowrap h-[38px] px-4 flex items-center rounded-[10px] bg-violet-600 text-white text-sm font-semibold"
           >
             Logga in
           </Link>

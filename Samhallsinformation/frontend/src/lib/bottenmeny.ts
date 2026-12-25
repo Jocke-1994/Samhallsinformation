@@ -8,11 +8,16 @@ const SIDOR_MED_MENY = ['/', '/profil', '/om', '/kallor', '/villkor', '/uppdater
 export const KONTOSIDOR = ['/profil', '/om', '/villkor', '/uppdateringar']
 
 /** Skickas med till startsidan när en flik i bottenmenyn trycks. */
-export type BottenmenyVal = 'läget' | 'ämnen'
+export type BottenmenyVal = 'läget' | 'ämnen' | 'sök'
 
 /** Startsidans adress visar fliken Ämnen, eller ett ämne som öppnats därifrån. */
 export function visarÄmnen(params: URLSearchParams): boolean {
   return params.has('amne') || params.get('vy') === 'amnen'
+}
+
+/** Startsidans adress visar fliken Sök, med eller utan sökord. */
+export function visarSök(params: URLSearchParams): boolean {
+  return params.has('sok') || params.get('vy') === 'sok'
 }
 
 export function visaBottenmeny(sökväg: string, nyDesign: boolean): boolean {

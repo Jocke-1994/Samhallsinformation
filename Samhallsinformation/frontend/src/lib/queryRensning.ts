@@ -1,4 +1,5 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
+import { rensaSökningar } from './sok'
 
 // Publika queries: samma svar oavsett vem som är inloggad, så de behålls vid
 // utloggning (annars blinkar t.ex. källistan i sidomenyn tom tills den hämtats
@@ -23,7 +24,9 @@ function arPublik(nyckel: QueryKey): boolean {
 
 // Tar bort all användarspecifik data ur react-query-cachen och avbryter
 // pågående hämtningar för den (så att en sen respons från den förra användaren
-// inte hamnar i cachen efteråt). Körs när sessionen tar slut.
+// inte hamnar i cachen efteråt), och de senaste sökningarna. Körs när sessionen
+// tar slut eller en annan användare loggar in.
 export function rensaAnvandardata(queryClient: QueryClient): void {
   queryClient.removeQueries({ predicate: (q) => !arPublik(q.queryKey) })
+  rensaSökningar()
 }

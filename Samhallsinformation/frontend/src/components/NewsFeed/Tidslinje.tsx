@@ -24,15 +24,15 @@ interface RadProps {
   allvar: CanonicalEvent['severity']
   källa: string
   plats: string
-  text: string
-  ingress?: string | null
+  text: ReactNode
+  ingress?: ReactNode
   onClick: () => void
   utfälld?: boolean
   styr?: string
   tillägg?: ReactNode
 }
 
-function Rad({
+export function Tidslinjerad({
   tid,
   allvar,
   källa,
@@ -54,7 +54,9 @@ function Rad({
         aria-controls={utfälld ? styr : undefined}
         className="w-full grid grid-cols-[40px_14px_minmax(0,1fr)] gap-x-2.5 text-left"
       >
-        <span className="pt-2.5 text-right text-[13px] font-semibold text-slate-600">{tid}</span>
+        <span className="pt-2.5 text-right text-[13px] font-semibold tracking-tight whitespace-nowrap text-slate-600">
+          {tid}
+        </span>
         <span aria-hidden="true" className="flex flex-col items-center">
           <span className={`${linje} h-[13px]`} />
           <span className={`${PRICK[allvar]} rounded-full shrink-0`} />
@@ -101,7 +103,7 @@ export default function Tidslinje({ händelser, källnamn, nu, harKort, onÖppna
     : händelser.map((event) => ({ typ: 'händelse' as const, event }))
 
   const enRad = (e: CanonicalEvent) => (
-    <Rad
+    <Tidslinjerad
       key={e.id}
       tid={klockslag(e.publishedAt)}
       allvar={e.severity}
@@ -159,7 +161,7 @@ function Grupprad({
   const [öppen, setÖppen] = useState(false)
   const id = useId()
   return (
-    <Rad
+    <Tidslinjerad
       tid={klockslag(grupp.senast)}
       allvar="Bra att veta"
       källa={källa}

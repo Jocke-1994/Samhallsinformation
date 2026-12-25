@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Samhallsinformation.Application.Events;
+using Samhallsinformation.Application.Geografi;
 using Samhallsinformation.Controllers;
 using Samhallsinformation.Data;
 using Samhallsinformation.Models;
@@ -56,6 +57,30 @@ public class EventSearchPostgresTests
             Assert.Equal((plats, antal), (plats, Total(await publik.SearchPublic(geography: plats))));
             Assert.Equal((plats, antal), (plats, Total(await admin.Search(null, plats, null, null, null, null))));
         }
+    }
+
+    // Sökrutan för besökare: alla ord ska finnas, i rubriken, texten, orten eller källans namn.
+    [Fact]
+    public async Task GetEvents_WithSearchWords_MatchesAllWordsInAnyField()
+    {
+        var connectionString = await _fixture.CreateFreshDatabaseAsync();
+        await using var app = await PostgresTestApp.BuildAndBootstrapAsync(connectionString);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var källa = new Source { Name = "Åmåls testkälla", ShortName = "Åmål", IsPublished = true };
+        db.Sources.Add(källa);
+        await db.SaveChangesAsync();
+        db.Events.AddRange(
+            NyHändelse(källa.Id, "1", "Åskväder", "100% risk för åska.", "Kungälv"),
+            NyHändelse(källa.Id, "2", "Brand", "Ett hus brinner.", "Umeå"),
+            NyHändelse(PlatsMatchare.TrafikverketSourceId, "3", "Olycka", "x", "Skåne E6"));
+        await db.SaveChangesAsync();
+        var controller = new EventsController(db, Substitute.For<IHttpClientFactory>());
+
+        foreach (var (sokord, antal) in new[] { ("åmål", 2), ("ÅMÅL kungälv", 1), ("ÅSKVÄDER", 1), ("umeå åska", 0), ("100%", 1), ("1%0", 0), ("skåne län", 1), ("umeå\0", 1), (new string('å', 99) + "🔥", 0) })
+            Assert.Equal((sokord, antal), (sokord, Total(await controller.GetEvents(
+                null, null, null, null, null, null, sokord: sokord))));
     }
 
     // Platsfiltrets listor och Distinct översätts olika i SQLite och Postgres.

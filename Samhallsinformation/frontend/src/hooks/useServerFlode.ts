@@ -14,6 +14,8 @@ export const FLODE_SIDSTORLEK = 50
 
 export interface ServerFlode {
   events: CanonicalEvent[]
+  // Antalet på servern, alla sidor räknade. Saknas tills första sidan är hämtad.
+  total?: number
   // laddar = första sidan hämtas, klar = servern har svarat (en TOM lista är då
   // ett verkligt "inget matchar"), fel = första hämtningen misslyckades. Ett fel
   // är aldrig en tom lista. Har sidor redan hämtats behålls de vid ett senare fel.
@@ -62,6 +64,7 @@ export function useServerFlode(
 
   return {
     events,
+    total: query.data?.pages.at(-1)?.total,
     lage,
     forsokIgen: () => {
       void query.refetch()

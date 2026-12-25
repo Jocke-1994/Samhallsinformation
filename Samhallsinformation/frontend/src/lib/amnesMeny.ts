@@ -8,6 +8,14 @@ export function gruppensAmne(grupp: Source[] | undefined): string {
   return grupp?.find((s) => s.amne)?.amne ?? STANDARD_AMNE
 }
 
+/** Aktiva källor per kortnamn. */
+export function grupperaKällor(sources: Source[]): Map<string, Source[]> {
+  const grupper = new Map<string, Source[]>()
+  for (const s of sources)
+    if (s.isActive) grupper.set(s.shortName, [...(grupper.get(s.shortName) ?? []), s])
+  return grupper
+}
+
 // Kortnamnen per ämne, i menyns ämnesordning. Ämnen utan källor tas inte med.
 // Ämnen som inte finns i listan (t.ex. om ämneslistan inte gick att hämta)
 // läggs sist i bokstavsordning, med Myndighetsnyheter allra sist, så att
