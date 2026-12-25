@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Samhallsinformation.Application;
+using Samhallsinformation.Application.Events;
 using Samhallsinformation.Data;
 
 // Historisk händelsesökning för admin och support (källa/tid/plats/datum) —
@@ -75,13 +76,13 @@ public class AdminEventSearchController : ControllerBase
             query = query.Where(e => e.SourceId == sourceId.Value);
 
         if (!string.IsNullOrWhiteSpace(geography))
-            query = query.Where(e => e.Geography != null && EF.Functions.Like(e.Geography, $"%{geography}%"));
+            query = query.MedPlats(_db, geography);
 
         if (!string.IsNullOrWhiteSpace(eventType))
             query = query.Where(e => e.EventType == eventType);
 
         if (!string.IsNullOrWhiteSpace(sokord))
-            query = query.Where(e => EF.Functions.Like(e.Title, $"%{sokord}%") || EF.Functions.Like(e.Content, $"%{sokord}%"));
+            query = query.MedSokord(_db, sokord);
 
         if (from.HasValue)
         {

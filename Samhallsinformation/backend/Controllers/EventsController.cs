@@ -152,13 +152,13 @@ public class EventsController : ControllerBase
         var query = _db.Events.Where(e => sourceIds.Contains(e.SourceId)).AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(geography))
-            query = query.Where(e => e.Geography != null && EF.Functions.Like(e.Geography, $"%{geography}%"));
+            query = query.MedPlats(_db, geography);
 
         if (!string.IsNullOrWhiteSpace(eventType))
             query = query.Where(e => e.EventType == eventType);
 
         if (!string.IsNullOrWhiteSpace(sokord))
-            query = query.Where(e => EF.Functions.Like(e.Title, $"%{sokord}%") || EF.Functions.Like(e.Content, $"%{sokord}%"));
+            query = query.MedSokord(_db, sokord);
 
         if (from.HasValue)
         {
