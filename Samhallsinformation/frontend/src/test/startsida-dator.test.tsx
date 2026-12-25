@@ -336,3 +336,35 @@ it('ber en besökare som vill spara att logga in', async () => {
   expect(screen.getByText(/Du behöver ett konto/)).toBeInTheDocument()
   expect(svar.toggleSparad).not.toHaveBeenCalled()
 })
+
+describe('Sök', () => {
+  it('söker från raden högst upp, och tillbaka från en träff leder till sökningen', async () => {
+    const user = rendera()
+    await user.type(screen.getByRole('searchbox'), 'händelse{Enter}')
+    expect(
+      await mitten().findByRole('heading', { name: '3 träffar på ”händelse”' }),
+    ).toBeInTheDocument()
+    expect(mitten().getByText(/Hela landet · senaste 30 dagarna/)).toBeInTheDocument()
+
+    await user.click(mitten().getByRole('button', { name: /Händelse a/ }))
+    expect(screen.getByTestId('adress')).toHaveTextContent('&handelse=a')
+    await user.click(screen.getByRole('button', { name: /Tillbaka till sökningen/ }))
+    await waitFor(() =>
+      expect(screen.getByTestId('adress')).toHaveTextContent(/^\?sok=h%C3%A4ndelse$/),
+    )
+    expect(screen.getByRole('searchbox')).toHaveValue('händelse')
+  })
+
+  it('en källa bland träffarna går att följa när man är inloggad', async () => {
+    svar.inloggad = true
+    rendera('/?sok=polis')
+    expect(await mitten().findByRole('link', { name: /Polisen/ })).toHaveAttribute(
+      'href',
+      '/?shortName=Polisen',
+    )
+    expect(mitten().getByRole('button', { name: 'Följ Polisen' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+})

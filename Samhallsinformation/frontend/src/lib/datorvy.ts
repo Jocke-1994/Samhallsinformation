@@ -1,4 +1,5 @@
 import type { CanonicalEvent } from '../types'
+import { visarSök } from './bottenmeny'
 
 // Startsidan på dator i den nya designen (flaggan ny_design): vilken lista som
 // visas i mittkolumnen. Den står i adressen, så att tillbakaknappen, push-länkar
@@ -9,6 +10,8 @@ export type Datorvy =
   | { typ: 'mitt' }
   | { typ: 'sparat' }
   | { typ: 'ämnen' }
+  /** Tomt ord är sökningen innan man skrivit något. */
+  | { typ: 'sök'; ord: string; helaLandet: boolean }
   | { typ: 'plats'; namn: string }
   | { typ: 'ämne'; namn: string }
   | { typ: 'källa'; namn: string }
@@ -24,6 +27,12 @@ export function läsVy(
   menyval: Menyval | null,
   inloggad: boolean,
 ): Datorvy {
+  if (visarSök(params))
+    return {
+      typ: 'sök',
+      ord: params.get('sok')?.trim() ?? '',
+      helaLandet: params.get('omrade') === 'landet',
+    }
   const källa = params.get('shortName')
   if (källa) return { typ: 'källa', namn: källa }
   const ämne = params.get('amne')
@@ -50,6 +59,9 @@ export function vyAdress(vy: Datorvy): string {
       return adress('vy', vy.typ)
     case 'ämnen':
       return adress('vy', 'amnen')
+    case 'sök':
+      if (!vy.ord) return adress('vy', 'sok')
+      return `${adress('sok', vy.ord)}${vy.helaLandet ? '&omrade=landet' : ''}`
     case 'plats':
       return adress('plats', vy.namn)
     case 'ämne':
@@ -70,6 +82,8 @@ export function vyNamn(vy: Datorvy): string {
       return 'Sparat'
     case 'ämnen':
       return 'Ämnen'
+    case 'sök':
+      return 'sökningen'
     default:
       return vy.namn
   }

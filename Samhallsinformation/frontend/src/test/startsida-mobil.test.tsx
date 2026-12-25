@@ -59,6 +59,7 @@ vi.mock('../components/NewsFeed/Platsfilter', () => ({ default: () => <p>Platsfi
 const { fetchEvents, fetchÄmnenIDag } = await import('../api/events')
 const { default: StartsidaMobil } = await import('../components/NewsFeed/StartsidaMobil')
 const { VALDA_PLATSER_NYCKEL } = await import('../lib/laget')
+const { läsSenasteSökningar } = await import('../lib/sok')
 const { delaIDagar, gruppText, ingress, platsnamn } = await import('../lib/tidslinje')
 
 const NU = new Date(2026, 11, 23, 15, 0)
@@ -80,9 +81,15 @@ function händelse(id: string, publicerad: Date, extra: Partial<CanonicalEvent> 
 }
 
 const KÄLLOR = [
-  { id: 1, shortName: 'Polisen', amne: null },
-  { id: 2, shortName: 'Trafikverket', amne: 'Trafik och resor', isActive: true },
-  { id: 3, shortName: 'SMHI', amne: 'Väder och natur', isActive: true },
+  { id: 1, name: 'Polisen', shortName: 'Polisen', amne: null },
+  {
+    id: 2,
+    name: 'Trafikverket',
+    shortName: 'Trafikverket',
+    amne: 'Trafik och resor',
+    isActive: true,
+  },
+  { id: 3, name: 'SMHI', shortName: 'SMHI', amne: 'Väder och natur', isActive: true },
 ] as unknown as Source[]
 
 const onÖppnaMeny = vi.fn()
@@ -126,6 +133,7 @@ function rendera(händelser: CanonicalEvent[], adress = '/', separat?: Canonical
 
 beforeEach(() => {
   localStorage.clear()
+  vi.mocked(fetchEvents).mockClear()
   svar.sektioner = []
   svar.fel = false
   svar.dagens = []
@@ -381,6 +389,81 @@ describe('Ämnen', () => {
     const user = rendera([], '/?vy=amnen')
     await user.click(screen.getByRole('button', { name: /Alla källor/ }))
     expect(onÖppnaMeny).toHaveBeenCalled()
+  })
+})
+
+describe('Sök', () => {
+  const vägarbete = händelse('v', tid(23, 12), { sourceId: 2, title: 'Vägarbete hela veckan' })
+
+  it('visar förslag, söker med Enter, minns sökningen och öppnar en träff', async () => {
+    svar.ämnets = [vägarbete]
+    const user = rendera([], '/?vy=sok')
+    expect(await screen.findByRole('button', { name: 'SMHI' })).toBeInTheDocument()
+    expect(fetchEvents).not.toHaveBeenCalled()
+
+    await user.type(screen.getByRole('searchbox'), '  vägarbete {Enter}')
+    expect(await screen.findByRole('button', { name: 'Alla 1' })).toBeInTheDocument()
+    expect(fetchEvents).toHaveBeenLastCalledWith({
+      sokord: 'vägarbete',
+      platser: [],
+      medHelaLandet: false,
+      från: new Date(2026, 10, 23).toISOString(),
+      page: 1,
+      pageSize: 50,
+    })
+    expect(screen.getByText('Vägarbete', { selector: 'mark' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Vägarbete hela veckan/ }))
+    expect(screen.getByTestId('adress')).toHaveTextContent('&handelse=v')
+    expect(screen.getByRole('link', { name: /Läs hos Trafikverket/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tillbaka' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: /Läs hos/ })).not.toBeInTheDocument(),
+    )
+    expect(läsSenasteSökningar()).toEqual(['vägarbete'])
+  })
+
+  it('utan träffar för platserna går det att söka i hela landet', async () => {
+    localStorage.setItem(VALDA_PLATSER_NYCKEL, JSON.stringify(['Kungälv']))
+    const user = rendera([], '/?sok=sn%C3%B6storm')
+    expect(
+      await screen.findByRole('heading', { name: 'Inga träffar på ”snöstorm”' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Vi har sökt i Kungälv de senaste 30 dagarna/)).toBeInTheDocument()
+    expect(fetchEvents).toHaveBeenLastCalledWith(
+      expect.objectContaining({ platser: ['Kungälv'], medHelaLandet: true }),
+    )
+
+    await user.click(screen.getByRole('link', { name: 'Sök i hela landet' }))
+    expect(await screen.findByText(/Vi har sökt i hela landet/)).toBeInTheDocument()
+    expect(fetchEvents).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sokord: 'snöstorm', platser: [], medHelaLandet: false }),
+    )
+    expect(screen.queryByRole('link', { name: 'Sök i hela landet' })).not.toBeInTheDocument()
+  })
+
+  it('källor och händelser går att visa var för sig', async () => {
+    svar.ämnets = [vägarbete]
+    svar.ämnetsTotal = 14
+    const user = rendera([], '/?sok=trafik')
+    await user.click(await screen.findByRole('button', { name: 'Källor 1' }))
+    expect(screen.getByRole('link', { name: /Trafikverket/ })).toHaveAttribute(
+      'href',
+      '/?shortName=Trafikverket',
+    )
+    expect(screen.queryByRole('button', { name: /Vägarbete/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Händelser 14' }))
+    expect(screen.getByRole('button', { name: /Vägarbete/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Trafikverket/ })).not.toBeInTheDocument()
+  })
+
+  it('ett fel ser inte ut som inga träffar', async () => {
+    vi.mocked(fetchEvents).mockRejectedValueOnce(new Error('nere'))
+    rendera([], '/?sok=brand')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vi kunde inte söka')
+    expect(screen.queryByText(/Inga träffar/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Alla/ })).not.toBeInTheDocument()
   })
 })
 

@@ -13,8 +13,8 @@ interface RadProps {
   tid: string
   källa: string
   plats: string
-  text: string
-  ingress?: string | null
+  text: ReactNode
+  ingress?: ReactNode
   allvar: CanonicalEvent['severity']
   onClick: () => void
   utfälld?: boolean
@@ -24,7 +24,7 @@ interface RadProps {
   under?: ReactNode
 }
 
-function Rad({
+export function Rad({
   tid,
   källa,
   plats,

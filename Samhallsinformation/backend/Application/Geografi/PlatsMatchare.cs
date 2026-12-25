@@ -79,6 +79,9 @@ public static class PlatsMatchare
             ["Norrbotten"] = "Norrbottens län",
         };
 
+    /// <summary>Trafikverkets länsnamn och länets fullständiga namn.</summary>
+    public static IReadOnlyDictionary<string, string> TrafikensLänsnamn => TrafikverketLän;
+
     /// <summary>Exponerad för testet som kontrollerar att varje mål finns i KommunLan.AllaLan.</summary>
     public static IReadOnlyCollection<string> TrafikverketLänMål => [.. TrafikverketLän.Values];
 

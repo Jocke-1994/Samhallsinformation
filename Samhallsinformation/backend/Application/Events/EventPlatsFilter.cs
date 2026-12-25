@@ -10,9 +10,15 @@ using Samhallsinformation.Models;
 /// </summary>
 public static class EventPlatsFilter
 {
-    /// <summary>Händelser som gäller någon av platserna. "Nationellt" är en egen plats.</summary>
+    /// <summary>
+    /// Händelser som gäller någon av platserna. "Nationellt" är en egen plats.
+    /// </summary>
+    /// <param name="medHelaLandet">
+    /// Tar även med det som gäller hela landet. En olycka utan angiven plats är märkt som
+    /// nationell men gör inte det, och kommer bara med när "Nationellt" är vald.
+    /// </param>
     public static async Task<IQueryable<CanonicalEvent>> MedPlatserAsync(
-        this IQueryable<CanonicalEvent> query, IReadOnlyCollection<string> platser)
+        this IQueryable<CanonicalEvent> query, IReadOnlyCollection<string> platser, bool medHelaLandet = false)
     {
         // Reglerna går inte att översätta till SQL. De prövas därför på de ortsnamn som
         // förekommer, som är mycket färre än händelserna.
@@ -31,7 +37,8 @@ public static class EventPlatsFilter
         var nationellt = platser.Contains("Nationellt", StringComparer.OrdinalIgnoreCase);
 
         return query.Where(e =>
-            (nationellt && e.IsNational)
+            (e.IsNational
+                && (nationellt || (medHelaLandet && e.SourceId != PlatsMatchare.TrafikverketSourceId)))
             || (!e.IsNational && e.Geography != null
                 && ((e.SourceId == PlatsMatchare.TrafikverketSourceId && trafikensOrter.Contains(e.Geography))
                     || (e.SourceId != PlatsMatchare.TrafikverketSourceId && övrigasOrter.Contains(e.Geography)))));

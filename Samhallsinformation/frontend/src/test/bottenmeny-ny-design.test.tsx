@@ -75,6 +75,15 @@ describe('Bottenmeny', () => {
     expect(screen.getByRole('button', { name: 'Ämnen' })).toHaveAttribute('aria-current', 'page')
   })
 
+  it('markerar Sök, även när en händelse är öppnad därifrån', async () => {
+    rendera('/?sok=brand&handelse=a')
+    expect(screen.getByRole('button', { name: 'Sök' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Läget' })).not.toHaveAttribute('aria-current')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sök' }))
+    expect(screen.getByTestId('plats')).toHaveTextContent('/?vy=sok sök')
+  })
+
   it('Konto går till profilen, Ämnen och Läget går till startsidan med valet', async () => {
     const user = userEvent.setup()
     rendera('/')

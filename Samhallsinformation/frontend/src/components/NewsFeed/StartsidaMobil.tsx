@@ -5,25 +5,32 @@ import { useFlags } from '../../context/FeatureFlagsContext'
 import { useAmnenIDag, useAmnenMedKällor, useAmnesHändelser } from '../../hooks/useAmnen'
 import { useDagensLäge } from '../../hooks/useDagensLage'
 import { useNu } from '../../hooks/useNu'
+import { useSok } from '../../hooks/useSok'
 import { kortÄmnesnamn } from '../../lib/amnen'
-import { platserText, stor, vyAdress } from '../../lib/datorvy'
+import { grupperaKällor } from '../../lib/amnesMeny'
+import { läsVy, platserText, stor, vyAdress } from '../../lib/datorvy'
 import { läsValdaPlatser, platsetikett } from '../../lib/laget'
+import { sparaSökning, sökförslag } from '../../lib/sok'
 import type { CanonicalEvent, Source } from '../../types'
 import ViktigtNuSektion from '../ViktigtNu/ViktigtNuSektion'
 import { useViktigtNu } from '../ViktigtNu/useViktigtNu'
 import AmnenMobil from './AmnenMobil'
+import Flikhuvud from './Flikhuvud'
 import { AmnetsLage, LaddaFler } from './FlodesLage'
 import HandelseSida from './HandelseSida'
 import LagetOverdel from './LagetOverdel'
 import Platsfilter from './Platsfilter'
+import { Sökstart } from './SokDelar'
+import Sokfalt from './Sokfalt'
+import Soktraffar from './Soktraffar'
 import Tidslinje from './Tidslinje'
 import Undersida from './Undersida'
 
 // Startsidan på mobil i den nya designen (flaggan ny_design): läget i dag överst
-// och resten som en tidslinje. Fliken Ämnen, ett ämne, en händelse och platsvalet
+// och resten som en tidslinje. Flikarna Ämnen och Sök, ett ämne, en händelse och platsvalet
 // öppnas ovanpå. Vad som är öppet står i adressen, så att telefonens tillbakaknapp
-// och push-länkar fungerar: /?vy=amnen, /?amne=<namn>, /?handelse=<id> och
-// /?vy=plats.
+// och push-länkar fungerar: /?vy=amnen, /?amne=<namn>, /?vy=sok, /?sok=<ord>,
+// /?handelse=<id> och /?vy=plats.
 
 interface Props {
   /** Hela flödets händelser, nyast först. */
@@ -67,7 +74,9 @@ export default function StartsidaMobil({
   const visarPlatser = !öppnadId && flaggor.flode_platsfilter && searchParams.get('vy') === 'plats'
   const valtÄmne = searchParams.get('amne')
   const visarÄmnen = !öppnadId && !valtÄmne && searchParams.get('vy') === 'amnen'
-  const harUndersida = !!öppnadId || visarPlatser || !!valtÄmne || visarÄmnen
+  const vy = läsVy(searchParams, null, isLoggedIn)
+  const sök = vy.typ === 'sök' ? vy : null
+  const harUndersida = !!öppnadId || visarPlatser || !!valtÄmne || visarÄmnen || !!sök
 
   const ämneFörKälla = useMemo(
     () => Object.fromEntries(sources.map((s) => [s.id, s.amne ?? undefined])),
@@ -77,18 +86,32 @@ export default function StartsidaMobil({
   const iDag = useAmnenIDag(platser, nu, visarÄmnen)
   const ämnets = useAmnesHändelser(valtÄmne, platser, läge.kritiska, ämneFörKälla, nu)
 
+  const källgrupper = useMemo(() => grupperaKällor(sources), [sources])
+  const sökplatser = sök?.helaLandet ? [] : platser
+  const sökning = useSok(sök?.ord ?? '', sökplatser, källgrupper, nu)
+  function sökPå(ord: string) {
+    sparaSökning(ord)
+    navigate(vyAdress({ typ: 'sök', ord, helaLandet: false }))
+  }
+
   const gåTill = (adress: string) => navigate(adress, { state: { frånStartsidan: true } })
   // Från en push eller en delad länk finns ingen sida att backa till.
   const tillbakaTill = (adress: string) => () =>
     (location.state as { frånStartsidan?: boolean } | null)?.frånStartsidan
       ? navigate(-1)
       : navigate(adress)
-  const ämnesadress = valtÄmne ? vyAdress({ typ: 'ämne', namn: valtÄmne }) : null
+  // Listan som en händelse öppnas från, om det inte är startsidan.
+  const listadress = sök?.ord || valtÄmne ? vyAdress(vy) : null
 
   const öppnad = öppnadId
-    ? ([...läge.kritiska, ...läge.viktiga, ...tidslinje, ...händelser, ...ämnets.events].find(
-        (e) => e.id === öppnadId,
-      ) ?? öppnadSeparat.event)
+    ? ([
+        ...läge.kritiska,
+        ...läge.viktiga,
+        ...tidslinje,
+        ...händelser,
+        ...ämnets.events,
+        ...sökning.flöde.events,
+      ].find((e) => e.id === öppnadId) ?? öppnadSeparat.event)
     : undefined
 
   return (
@@ -153,10 +176,42 @@ export default function StartsidaMobil({
               händelser={ämnets.events}
               källnamn={källnamn}
               nu={nu}
-              onÖppna={(id) => gåTill(`${ämnesadress}&handelse=${encodeURIComponent(id)}`)}
+              onÖppna={(id) => gåTill(`${listadress}&handelse=${encodeURIComponent(id)}`)}
             />
             {ämnets.harFler && <LaddaFler flode={ämnets} />}
           </Undersida>
+        </div>
+      )}
+      {sök && (
+        <div
+          key={vyAdress(sök)}
+          className={`absolute inset-0 overflow-y-auto bg-[#f8fafc] dark:bg-slate-950 text-slate-900 ${
+            öppnadId ? 'invisible' : ''
+          }`}
+        >
+          <Flikhuvud titel="Sök" undertitel={stor(platserText(sökplatser))} />
+          <div className="px-4 pt-3">
+            <Sokfalt vy="mobil" sökt={sök.ord} onSök={sökPå} />
+            {!sök.ord && (
+              <Sökstart
+                key={String(isLoggedIn)}
+                förslag={sökförslag(källgrupper, ämnen)}
+                onSök={sökPå}
+              />
+            )}
+          </div>
+          {sök.ord && (
+            <Soktraffar
+              vy="mobil"
+              sökt={sök.ord}
+              sökning={sökning}
+              valdaPlatser={platser}
+              helaLandet={sök.helaLandet}
+              källnamn={källnamn}
+              nu={nu}
+              onÖppna={(id) => gåTill(`${listadress}&handelse=${encodeURIComponent(id)}`)}
+            />
+          )}
         </div>
       )}
       {öppnadId && (
@@ -168,7 +223,7 @@ export default function StartsidaMobil({
             'Händelse'
           }
           undertitel={platsetikett(platser)}
-          onTillbaka={tillbakaTill(ämnesadress ?? '/')}
+          onTillbaka={tillbakaTill(listadress ?? '/')}
         >
           {öppnad ? (
             <HandelseSida event={öppnad} källa={källnamn[öppnad.sourceId] ?? 'källan'} nu={nu} />
