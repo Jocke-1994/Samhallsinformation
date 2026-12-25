@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Samhallsinformation.Application;
 using Samhallsinformation.Application.Events;
+using Samhallsinformation.Application.Geografi;
 using Samhallsinformation.Data;
 using Samhallsinformation.Models;
 
@@ -33,15 +34,22 @@ public class EventsController : ControllerBase
         [FromQuery] bool? national,
         [FromQuery] string[]? severity = null,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20)
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? amne = null,
+        [FromQuery] string? platser = null)
     {
         if (pageSize > 100) pageSize = 100;
         if (page < 1) page = 1;
 
-        var publishedSourceIds = await _db.Sources
-            .Where(s => s.IsPublished)
-            .Select(s => s.Id)
-            .ToListAsync();
+        var publishedSourceIds = string.IsNullOrWhiteSpace(amne)
+            ? await _db.Sources
+                .Where(s => s.IsPublished)
+                .Select(s => s.Id)
+                .ToListAsync()
+            : (await PubliceradeKällorsÄmnen())
+                .Where(k => k.Value == amne)
+                .Select(k => k.Key)
+                .ToList();
 
         var query = _db.Events
             .Where(e => publishedSourceIds.Contains(e.SourceId))
@@ -87,6 +95,11 @@ public class EventsController : ControllerBase
             query = query.Where(e => nivåer.Contains(e.Severity));
         }
 
+        // Kommaseparerade platser med platsfiltrets regler, till skillnad från geography
+        // som kräver exakt samma text.
+        if (LäsPlatser(platser) is { } valdaPlatser)
+            query = await query.MedPlatserAsync(valdaPlatser);
+
         var total = await query.CountAsync();
         var events = await query
             .OrderByDescending(e => e.PublishedAt)
@@ -95,6 +108,59 @@ public class EventsController : ControllerBase
             .ToListAsync();
 
         return Ok(new { total, page, pageSize, events = events.Select(EventDto.From) });
+    }
+
+    // Antal händelser och de senaste per ämne mellan `from` och `to` (besökarens dygn),
+    // för sidan Ämnen och siffrorna i menyn. `to` behövs för varningar och vägarbeten som
+    // är daterade framåt. Högst två dygn bakåt, så att ett anrop aldrig läser hela tabellen.
+    [HttpGet("per-amne")]
+    public async Task<IActionResult> GetPerÄmne(
+        [FromQuery] DateTime? from = null,
+        [FromQuery] DateTime? to = null,
+        [FromQuery] string? platser = null)
+    {
+        var tidigast = DateTime.UtcNow.AddDays(-2);
+        var fromUtc = from.HasValue ? UtcDateTime.Ensure(from.Value) : DateTime.UtcNow.AddDays(-1);
+        if (fromUtc < tidigast) fromUtc = tidigast;
+        var toUtc = to.HasValue ? UtcDateTime.Ensure(to.Value) : DateTime.UtcNow;
+
+        var ämneFörKälla = await PubliceradeKällorsÄmnen();
+        var källor = ämneFörKälla.Keys.ToList();
+        var händelser = await _db.Events.AsNoTracking()
+            .Where(e => källor.Contains(e.SourceId) && e.PublishedAt >= fromUtc && e.PublishedAt < toUtc)
+            .OrderByDescending(e => e.PublishedAt)
+            .ToListAsync();
+
+        return Ok(AmnesOversikt.Bygg(händelser, ämneFörKälla, LäsPlatser(platser)));
+    }
+
+    // Alla källor läses: en opublicerad källa i samma grupp kan vara den som bär
+    // gruppens valda ämne (samma regel som GET /api/sources).
+    private async Task<Dictionary<int, string>> PubliceradeKällorsÄmnen()
+    {
+        var alla = await _db.Sources.AsNoTracking()
+            .Select(s => new Source { Id = s.Id, ShortName = s.ShortName, Amne = s.Amne, IsPublished = s.IsPublished })
+            .ToListAsync();
+        var ämnen = Amnen.PerKortnamn(alla);
+        return alla.Where(s => s.IsPublished).ToDictionary(s => s.Id, s => ämnen[s.ShortName]);
+    }
+
+    // Varje plats prövas mot alla ortsnamn, och adressen är öppen för alla. Därför bara
+    // riktiga platser, och ett tak.
+    private const int MaxPlatser = 50;
+
+    /// <summary>null = ingen plats angiven. Tom lista = bara okända platser, som inte ger några träffar.</summary>
+    private static List<string>? LäsPlatser(string? platser)
+    {
+        if (string.IsNullOrWhiteSpace(platser)) return null;
+        return platser
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(p => KommunLan.LanForKommun.ContainsKey(p)
+                || KommunLan.AllaLan.Contains(p, StringComparer.OrdinalIgnoreCase)
+                || string.Equals(p, "Nationellt", StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(MaxPlatser)
+            .ToList();
     }
 
     // Samma synlighetsregel som listan: en händelse från en opublicerad källa finns

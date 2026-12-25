@@ -17,7 +17,7 @@ const { visaBottenmeny } = await import('../lib/bottenmeny')
 function VisaPlats() {
   const plats = useLocation()
   const val = (plats.state as { bottenmeny?: string } | null)?.bottenmeny ?? ''
-  return <output data-testid="plats">{`${plats.pathname} ${val}`.trim()}</output>
+  return <output data-testid="plats">{`${plats.pathname}${plats.search} ${val}`.trim()}</output>
 }
 
 function rendera(start: string) {
@@ -70,6 +70,11 @@ describe('Bottenmeny', () => {
     expect(screen.getByRole('button', { name: 'Konto' })).toHaveAttribute('aria-current', 'page')
   })
 
+  it('markerar Ämnen även när ett ämne är öppet', () => {
+    rendera('/?amne=Polis')
+    expect(screen.getByRole('button', { name: 'Ämnen' })).toHaveAttribute('aria-current', 'page')
+  })
+
   it('Konto går till profilen, Ämnen och Läget går till startsidan med valet', async () => {
     const user = userEvent.setup()
     rendera('/')
@@ -78,7 +83,9 @@ describe('Bottenmeny', () => {
     expect(screen.getByTestId('plats')).toHaveTextContent('/profil')
 
     await user.click(screen.getByRole('button', { name: 'Ämnen' }))
-    expect(screen.getByTestId('plats')).toHaveTextContent('/ ämnen')
+    expect(screen.getByTestId('plats')).toHaveTextContent('/?vy=amnen ämnen')
+    expect(screen.getByRole('button', { name: 'Ämnen' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Läget' })).not.toHaveAttribute('aria-current')
 
     await user.click(screen.getByRole('button', { name: 'Läget' }))
     expect(screen.getByTestId('plats')).toHaveTextContent('/ läget')

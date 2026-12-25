@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  antalPerÄmne,
   dagsantal,
   läsVy,
   platserText,
@@ -31,6 +30,7 @@ describe('vyn i adressen', () => {
     { typ: 'alla' },
     { typ: 'mitt' },
     { typ: 'sparat' },
+    { typ: 'ämnen' },
     { typ: 'plats', namn: 'Upplands Väsby' },
     { typ: 'ämne', namn: 'Hälsa & vård' },
     { typ: 'källa', namn: 'SMHI' },
@@ -63,18 +63,6 @@ it('skriver platserna i löpande text', () => {
 })
 
 describe('antal', () => {
-  const ämnen = { 1: 'Polis', 2: 'Livsmedel' }
-
-  it('räknar bara i dag, och hela landet bara när ingen plats är vald', () => {
-    const lista = [
-      händelse(23),
-      händelse(22),
-      händelse(23, { sourceId: 2, geography: null as never, isNational: true }),
-    ]
-    expect(antalPerÄmne(lista, ämnen, true, NU)).toEqual({ Polis: 1 })
-    expect(antalPerÄmne(lista, ämnen, false, NU)).toEqual({ Polis: 1, Livsmedel: 1 })
-  })
-
   it('räknar samma kritiska larm en gång', () => {
     const larm = händelse(23, { severity: 'Kritisk' })
     expect(

@@ -269,6 +269,7 @@ export default function NewsFeed({
         källnamn={sourceMap}
         öppnadId={markeradHandelseId}
         öppnadSeparat={{ event: markeradSeparat, fel: markeradFel }}
+        onÖppnaMeny={onOpenSidebar}
       />
     )
 

@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using Samhallsinformation.Application.Events;
 using Samhallsinformation.Controllers;
 using Samhallsinformation.Data;
 using Samhallsinformation.Models;
@@ -55,6 +56,37 @@ public class EventSearchPostgresTests
             Assert.Equal((plats, antal), (plats, Total(await publik.SearchPublic(geography: plats))));
             Assert.Equal((plats, antal), (plats, Total(await admin.Search(null, plats, null, null, null, null))));
         }
+    }
+
+    // Platsfiltrets listor och Distinct översätts olika i SQLite och Postgres.
+    [Fact]
+    public async Task GetEvents_WithTopicAndPlaces_FiltersInDatabase()
+    {
+        var connectionString = await _fixture.CreateFreshDatabaseAsync();
+        await using var app = await PostgresTestApp.BuildAndBootstrapAsync(connectionString);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var källa = new Source { Name = "Testkälla", ShortName = "Test", IsPublished = true, Amne = "Kommun och region" };
+        db.Sources.Add(källa);
+        await db.SaveChangesAsync();
+        var nationell = NyHändelse(källa.Id, "4", "Riket", "x", null);
+        nationell.IsNational = true;
+        db.Events.AddRange(
+            NyHändelse(källa.Id, "1", "Ort", "x", "Kungälv"),
+            NyHändelse(källa.Id, "2", "Län", "x", "Västra Götalands län"),
+            NyHändelse(källa.Id, "3", "Annan ort", "x", "Umeå"),
+            nationell);
+        await db.SaveChangesAsync();
+        var controller = new EventsController(db, Substitute.For<IHttpClientFactory>());
+
+        foreach (var (platser, antal) in new[] { ("Kungälv", 2), ("Kungälv,Nationellt", 3), ("Skara", 1), ("Lund", 0) })
+            Assert.Equal((platser, antal), (platser, Total(await controller.GetEvents(
+                null, null, null, null, null, null, amne: "Kommun och region", platser: platser))));
+
+        var ämnen = Assert.IsType<List<AmnesRad>>(Assert.IsType<OkObjectResult>(
+            await controller.GetPerÄmne(DateTime.UtcNow.AddHours(-1), platser: "Kungälv")).Value);
+        Assert.Equal(2, ämnen.Single(a => a.Amne == "Kommun och region").Antal);
     }
 
     private static CanonicalEvent NyHändelse(int sourceId, string externalId, string title, string content, string? geography) => new()

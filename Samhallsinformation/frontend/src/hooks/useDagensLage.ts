@@ -57,17 +57,20 @@ export function useDagensLäge(
     return { läge, tidslinje: tidslinjensHändelser(händelser, lokala, läge, trafik) }
   }, [händelser, platsernas.data, dagens.data, sources, väntarPåKällor, harPlatser, nu])
 
+  // Bara larmen, för vyer som inte visar platsernas händelser härifrån.
+  const larmstatus: Platsstatus =
+    dagens.isError && !dagens.data ? 'fel' : väntarPåKällor || !dagens.data ? 'laddar' : 'klar'
   const status: Platsstatus =
-    (harPlatser && platsernas.isError && !platsernas.data) || (dagens.isError && !dagens.data)
+    harPlatser && platsernas.isError && !platsernas.data
       ? 'fel'
-      : väntarPåKällor || !dagens.data || (harPlatser && !platsernas.data)
+      : larmstatus === 'klar' && harPlatser && !platsernas.data
         ? 'laddar'
-        : 'klar'
+        : larmstatus
 
   function försökIgen() {
     if (harPlatser && !platsernas.data) void platsernas.refetch()
     if (!dagens.data) void dagens.refetch()
   }
 
-  return { ...resultat, platsstatus: status, försökIgen }
+  return { ...resultat, platsstatus: status, larmstatus, försökIgen }
 }

@@ -10,6 +10,11 @@ export const KONTOSIDOR = ['/profil', '/om', '/villkor', '/uppdateringar']
 /** Skickas med till startsidan när en flik i bottenmenyn trycks. */
 export type BottenmenyVal = 'läget' | 'ämnen'
 
+/** Startsidans adress visar fliken Ämnen, eller ett ämne som öppnats därifrån. */
+export function visarÄmnen(params: URLSearchParams): boolean {
+  return params.has('amne') || params.get('vy') === 'amnen'
+}
+
 export function visaBottenmeny(sökväg: string, nyDesign: boolean): boolean {
   return nyDesign && SIDOR_MED_MENY.includes(sökväg)
 }

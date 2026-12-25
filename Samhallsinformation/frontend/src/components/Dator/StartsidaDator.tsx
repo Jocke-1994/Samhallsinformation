@@ -7,27 +7,23 @@ import type { ViktigtNuMeddelande } from '../../api/viktigtNu'
 import { useAuth } from '../../context/AuthContext'
 import { useFlags } from '../../context/FeatureFlagsContext'
 import { useSavedEvents } from '../../context/SavedEventsContext'
+import { useAmnenIDag, useAmnenMedKällor, useAmnesHändelser } from '../../hooks/useAmnen'
 import { useDagensLäge } from '../../hooks/useDagensLage'
 import { useFoljKallor } from '../../hooks/useFoljKallor'
 import { useNu } from '../../hooks/useNu'
 import { useMittFlode, useSparatFlode, type ServerFlode } from '../../hooks/useServerFlode'
-import {
-  antalPerÄmne,
-  läsVy,
-  platserText,
-  täckerHelaDagen,
-  vyAdress,
-  vyNamn,
-} from '../../lib/datorvy'
+import { antalPerÄmne } from '../../lib/amnen'
+import { läsVy, platserText, stor, vyAdress, vyNamn } from '../../lib/datorvy'
 import { läsValdaPlatser } from '../../lib/laget'
 import { klockslag } from '../../lib/tid'
 import { citat, formatUtfärdat, säkerLänk, utanCitattecken } from '../../lib/viktigtNu'
 import type { CanonicalEvent, Source } from '../../types'
-import { LaddaFler, OkantListaMeddelande } from '../NewsFeed/FlodesLage'
+import { AmnetsLage, LaddaFler, OkantListaMeddelande } from '../NewsFeed/FlodesLage'
 import HandelseSida from '../NewsFeed/HandelseSida'
 import Platsfilter from '../NewsFeed/Platsfilter'
 import ViktigtNuSektion from '../ViktigtNu/ViktigtNuSektion'
 import { useViktigtNu } from '../ViktigtNu/useViktigtNu'
+import AmnenDator from './AmnenDator'
 import FlodeLista, { SparadLista } from './FlodeLista'
 import Hogerkolumn from './Hogerkolumn'
 import RodRuta from './RodRuta'
@@ -97,7 +93,7 @@ export default function StartsidaDator() {
   const allaHändelser = useMemo(() => alla.data?.events ?? [], [alla.data])
   const visadPlats = vy.typ === 'plats' ? vy.namn : null
   const visadePlatser = !flaggor.flode_platsfilter ? [] : visadPlats ? [visadPlats] : platser
-  const { läge, tidslinje, platsstatus, försökIgen } = useDagensLäge(
+  const { läge, tidslinje, platsstatus, larmstatus, försökIgen } = useDagensLäge(
     allaHändelser,
     visadePlatser,
     nu,
@@ -108,9 +104,20 @@ export default function StartsidaDator() {
     [läge, tidslinje],
   )
 
+  const ämnen = useAmnenMedKällor(sources)
+  const iDag = useAmnenIDag(visadePlatser, nu)
+  const ämnets = useAmnesHändelser(
+    vy.typ === 'ämne' ? vy.namn : null,
+    visadePlatser,
+    läge.kritiska,
+    ämneFörKälla,
+    nu,
+  )
+
   const hittad = [
     ...platsernas,
     ...allaHändelser,
+    ...ämnets.events,
     ...(källans.data?.events ?? []),
     ...mitt.events,
     ...sparat.events,
@@ -136,14 +143,6 @@ export default function StartsidaDator() {
 
   const onVäljPlats = flaggor.flode_platsfilter ? () => gåTill('/?vy=plats') : undefined
   const dagen = new Date(nu)
-  // Inga antal alls hellre än fel antal, när platsens händelser saknas.
-  const antalStämmer =
-    visadePlatser.length > 0
-      ? platsstatus !== 'fel' && platsstatus !== 'laddar'
-      : täckerHelaDagen(allaHändelser, HÄMTADE, dagen)
-  const antal = antalStämmer
-    ? antalPerÄmne(platsernas, ämneFörKälla, visadePlatser.length > 0, dagen)
-    : {}
   const harUndersida = !!öppnadId || visarPlatsval
   const visarNuläget = vy.typ === 'alla' || vy.typ === 'mitt' || vy.typ === 'plats'
   const lista = { källnamn, nu, onÖppna: öppna }
@@ -151,6 +150,37 @@ export default function StartsidaDator() {
   function innehåll(): ReactNode {
     if (vy.typ === 'mitt') return <Mittflöde flöde={mitt} dölj={läge.kritiska} lista={lista} />
     if (vy.typ === 'sparat') return <Sparat flöde={sparat} lista={lista} />
+    if (vy.typ === 'ämnen')
+      return (
+        <>
+          <Rubrik text="Ämnen" sida={`${stor(platserText(visadePlatser))} · i dag`} />
+          <AmnenDator ämnen={ämnen} iDag={iDag} platser={visadePlatser} />
+        </>
+      )
+    if (vy.typ === 'ämne') {
+      const källor = [...källgrupper].filter(([, g]) => g.some((s) => s.amne === vy.namn))
+      return (
+        <>
+          <Link
+            to={vyAdress({ typ: 'ämnen' })}
+            className="inline-block mb-1.5 text-sm font-semibold text-violet-600 hover:underline"
+          >
+            ‹ Alla ämnen
+          </Link>
+          <Rubrik text={vy.namn} sida={stor(platserText(visadePlatser))} />
+          {källor.length > 0 && <KällorFörÄmne key={vy.namn} namn={källor.map(([namn]) => namn)} />}
+          <AmnetsLage
+            ämne={vy.namn}
+            platser={visadePlatser}
+            flode={ämnets}
+            larmstatus={larmstatus}
+            onForsokLarmIgen={försökIgen}
+          />
+          <FlodeLista {...lista} händelser={ämnets.events} />
+          {ämnets.harFler && <LaddaFler flode={ämnets} />}
+        </>
+      )
+    }
 
     const hämtning = vy.typ === 'källa' ? källans : alla
     if (hämtning.isPending) return <Notis>Hämtar händelser...</Notis>
@@ -190,25 +220,6 @@ export default function StartsidaDator() {
         )
       )
 
-    if (vy.typ === 'ämne') {
-      const händelser = platsernas.filter((e) => ämneFörKälla[e.sourceId] === vy.namn)
-      const källor = [...källgrupper].filter(([, g]) => g.some((s) => s.amne === vy.namn))
-      return (
-        <>
-          <Rubrik text={vy.namn} sida={stor(platserText(visadePlatser))} />
-          {källor.length > 0 && <KällorFörÄmne key={vy.namn} namn={källor.map(([namn]) => namn)} />}
-          {platsfel}
-          {!platsfel && händelser.length === 0 && (
-            <Notis>
-              Inget om {vy.namn.toLowerCase()} bland de senaste händelserna. Välj en källa ovanför
-              för att se äldre.
-            </Notis>
-          )}
-          <FlodeLista {...lista} händelser={händelser} />
-        </>
-      )
-    }
-
     const kritiska = new Set(läge.kritiska.map((e) => e.id))
     const händelser = platsernas.filter((e) => !kritiska.has(e.id))
     const harIDag = händelser.some(
@@ -235,7 +246,7 @@ export default function StartsidaDator() {
         <Vanstermeny
           vald={harUndersida ? null : vy}
           källgrupper={källgrupper}
-          antal={antal}
+          antal={antalPerÄmne(iDag.data)}
           platser={platser}
           onVäljPlats={onVäljPlats}
         />
@@ -297,8 +308,6 @@ export default function StartsidaDator() {
     </div>
   )
 }
-
-const stor = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 const ämneLänk = (namn: string | undefined) =>
   namn ? { namn, adress: vyAdress({ typ: 'ämne', namn }) } : undefined

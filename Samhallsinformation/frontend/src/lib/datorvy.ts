@@ -1,5 +1,4 @@
 import type { CanonicalEvent } from '../types'
-import { platsnamn } from './tidslinje'
 
 // Startsidan på dator i den nya designen (flaggan ny_design): vilken lista som
 // visas i mittkolumnen. Den står i adressen, så att tillbakaknappen, push-länkar
@@ -9,6 +8,7 @@ export type Datorvy =
   | { typ: 'alla' }
   | { typ: 'mitt' }
   | { typ: 'sparat' }
+  | { typ: 'ämnen' }
   | { typ: 'plats'; namn: string }
   | { typ: 'ämne'; namn: string }
   | { typ: 'källa'; namn: string }
@@ -31,6 +31,7 @@ export function läsVy(
   const plats = params.get('plats')
   if (plats) return { typ: 'plats', namn: plats }
   const vy = params.get('vy')
+  if (vy === 'amnen') return { typ: 'ämnen' }
   if (inloggad && vy === 'mitt') return { typ: 'mitt' }
   if (inloggad && vy === 'sparat') return { typ: 'sparat' }
   if (vy) return { typ: 'alla' }
@@ -47,6 +48,8 @@ export function vyAdress(vy: Datorvy): string {
     case 'mitt':
     case 'sparat':
       return adress('vy', vy.typ)
+    case 'ämnen':
+      return adress('vy', 'amnen')
     case 'plats':
       return adress('plats', vy.namn)
     case 'ämne':
@@ -65,6 +68,8 @@ export function vyNamn(vy: Datorvy): string {
       return 'Mitt flöde'
     case 'sparat':
       return 'Sparat'
+    case 'ämnen':
+      return 'Ämnen'
     default:
       return vy.namn
   }
@@ -78,28 +83,10 @@ export function platserText(platser: string[]): string {
   return `${platser.slice(0, -1).join(', ')} och ${platser.at(-1)}`
 }
 
+export const stor = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
 const ärIDag = (e: CanonicalEvent, nu: Date) =>
   new Date(e.publishedAt).toDateString() === nu.toDateString()
-
-/**
- * Antal händelser i dag per ämne. Med valda platser räknas inte det som gäller
- * hela landet, utom kritiska larm.
- */
-export function antalPerÄmne(
-  händelser: CanonicalEvent[],
-  ämneFörKälla: Record<number, string | undefined>,
-  harPlatser: boolean,
-  nu: Date,
-): Record<string, number> {
-  const antal: Record<string, number> = {}
-  for (const e of händelser) {
-    const ämne = ämneFörKälla[e.sourceId]
-    if (!ämne || !ärIDag(e, nu)) continue
-    if (harPlatser && e.severity !== 'Kritisk' && platsnamn(e) === 'Hela landet') continue
-    antal[ämne] = (antal[ämne] ?? 0) + 1
-  }
-  return antal
-}
 
 export interface Dagsantal {
   kritisk: number

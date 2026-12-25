@@ -86,8 +86,11 @@ interface Props {
   händelser: CanonicalEvent[]
   källnamn: Record<number, string>
   nu: number
-  /** Finns kort ovanför heter dagens del "Mer från i dag", annars "Från i dag". */
-  harKort: boolean
+  /**
+   * På startsidan: finns kort ovanför heter dagens del "Mer från i dag", annars
+   * "Från i dag". Utelämnad får i dag samma lilla rubrik som övriga dagar.
+   */
+  harKort?: boolean
   onÖppna: (id: string) => void
 }
 
@@ -114,7 +117,7 @@ export default function Tidslinje({ händelser, källnamn, nu, harKort, onÖppna
     <div className="pb-4">
       {delaIDagar(poster, new Date(nu)).map((dag) => (
         <section key={dag.nyckel} aria-label={dag.etikett}>
-          {dag.etikett === 'I dag' ? (
+          {dag.etikett === 'I dag' && harKort !== undefined ? (
             <h2 className="px-4 pt-4 pb-1 text-[15px] font-bold text-slate-900">
               {harKort ? 'Mer från i dag' : 'Från i dag'}
             </h2>

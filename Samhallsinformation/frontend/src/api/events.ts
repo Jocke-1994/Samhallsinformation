@@ -6,6 +6,10 @@ interface FetchEventsParams {
   shortName?: string
   geography?: string
   national?: boolean
+  amne?: string
+  /** Platsfiltrets platser. "Nationellt" är det som gäller hela landet. */
+  platser?: string[]
+  från?: string
   page?: number
   pageSize?: number
 }
@@ -442,11 +446,38 @@ export async function fetchEvents(params: FetchEventsParams = {}): Promise<Event
   if (params.shortName) query.set('shortName', params.shortName)
   if (params.geography) query.set('geography', params.geography)
   if (params.national !== undefined) query.set('national', String(params.national))
+  if (params.amne) query.set('amne', params.amne)
+  if (params.platser?.length) query.set('platser', params.platser.join(','))
+  if (params.från) query.set('from', params.från)
   if (params.page) query.set('page', String(params.page))
   if (params.pageSize) query.set('pageSize', String(params.pageSize))
 
   const res = await publikFetch(`/api/events?${query}`)
   if (!res.ok) throw await felFranSvar(res, 'fetchEvents')
+  return res.json()
+}
+
+export interface ÄmneIDag {
+  amne: string
+  antal: number
+  /** De nyaste av de räknade, och alla från samma källa och ort som den allra nyaste. */
+  senaste: CanonicalEvent[]
+  /** Det nyaste för hela landet, som inte räknas när platser är valda. */
+  helaLandet: CanonicalEvent | null
+}
+
+// Dagens händelser per ämne räknas på servern: de 50 som flödet hämtar kan alla
+// vara trafik, och då skulle övriga ämnen se tomma ut.
+export async function fetchÄmnenIDag(
+  från: string,
+  till: string,
+  platser: string[],
+): Promise<ÄmneIDag[]> {
+  if (USE_MOCK) return []
+  const query = new URLSearchParams({ from: från, to: till })
+  if (platser.length > 0) query.set('platser', platser.join(','))
+  const res = await publikFetch(`/api/events/per-amne?${query}`)
+  if (!res.ok) throw await felFranSvar(res, 'fetchÄmnenIDag')
   return res.json()
 }
 
