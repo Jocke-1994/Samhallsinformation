@@ -73,7 +73,17 @@ export default function Vanstermeny({ vald, källgrupper, antal, platser, onVäl
         {länk({ typ: 'alla' }, 'py-[9px]')}
         {isLoggedIn && flaggor.flode_sparat && länk({ typ: 'sparat' }, 'py-[9px]')}
 
-        {perÄmne.length > 0 && <h2 className={RUBRIK}>Ämnen</h2>}
+        {perÄmne.length > 0 && (
+          <h2 className={RUBRIK}>
+            <Link
+              to={vyAdress({ typ: 'ämnen' })}
+              aria-current={vald?.typ === 'ämnen' ? 'page' : undefined}
+              className={`hover:underline ${vald?.typ === 'ämnen' ? 'text-violet-700' : ''}`}
+            >
+              Ämnen
+            </Link>
+          </h2>
+        )}
         {perÄmne.map(({ amne }) => länk({ typ: 'ämne', namn: amne }, 'py-[7px]', antal[amne]))}
         {flaggor.alla_kallor && (
           <Link to="/kallor" className={TILLÄGG}>

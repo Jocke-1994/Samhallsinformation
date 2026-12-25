@@ -18,6 +18,7 @@ const svar = vi.hoisted(() => ({
   flaggor: {} as Record<string, boolean>,
   kritiska: [] as unknown[],
   toggleSparad: vi.fn(),
+  perÄmne: null as unknown[] | null,
 }))
 vi.mock('../api/platser', () => ({
   fetchPlatsHandelser: vi.fn(async (platser: string[]) => {
@@ -27,7 +28,15 @@ vi.mock('../api/platser', () => ({
   fetchPlatskatalog: vi.fn(async () => []),
 }))
 vi.mock('../api/events', () => ({
-  fetchEvents: vi.fn(async () => ({ events: svar.händelser, total: svar.händelser.length })),
+  fetchEvents: vi.fn(async ({ amne }: { amne?: string } = {}) => {
+    const källa = { 'Polis och rätt': 1, 'Väder och natur': 2 }[amne ?? '']
+    const events = (svar.händelser as CanonicalEvent[]).filter((e) => !amne || e.sourceId === källa)
+    return { events, total: events.length }
+  }),
+  fetchÄmnenIDag: vi.fn(async () => {
+    if (!svar.perÄmne) throw new Error('nere')
+    return svar.perÄmne
+  }),
   fetchEvent: vi.fn(async () => null),
   fetchHändelserSedan: vi.fn(async () => {
     if (svar.dagensFel) throw new Error('nere')
@@ -74,14 +83,18 @@ vi.mock('../hooks/useFoljKallor', () => ({
     sparar: false,
   }),
 }))
-vi.mock('../hooks/useServerFlode', () => {
+vi.mock('../hooks/useServerFlode', async (original) => {
   const flöde = () => ({
     events: svar.händelser,
     lage: 'klar',
     harFler: false,
     forsokIgen: vi.fn(),
   })
-  return { useMittFlode: flöde, useSparatFlode: flöde }
+  return {
+    ...(await original<typeof import('../hooks/useServerFlode')>()),
+    useMittFlode: flöde,
+    useSparatFlode: flöde,
+  }
 })
 vi.mock('../components/ViktigtNu/useViktigtNu', () => ({
   useViktigtNu: () => ({ kritiska: svar.kritiska, övriga: [], dölj: vi.fn(), nu: Date.now() }),
@@ -134,6 +147,7 @@ beforeEach(() => {
     dagensFel: false,
     extraKällor: [],
     kritiska: [],
+    perÄmne: [],
     flaggor: { flode_platsfilter: true, flode_ihopslagning: true, flode_sparat: true },
     händelser: [
       händelse('a', 23, 14),
@@ -230,11 +244,44 @@ describe('mittkolumnen', () => {
 
 describe('menyn och högerkolumnen', () => {
   it('visar ett ämne med dagens antal, och bara det ämnets händelser', async () => {
+    svar.perÄmne = [{ amne: 'Väder och natur', antal: 1, senaste: [], helaLandet: null }]
     const user = rendera()
     await user.click(await screen.findByRole('link', { name: /Väder och natur.*1 i dag/ }))
     expect(screen.getByTestId('adress')).toHaveTextContent('amne=V')
-    expect(mitten().getByText('Händelse b')).toBeInTheDocument()
+    expect(await mitten().findByText('Händelse b')).toBeInTheDocument()
     expect(mitten().queryByText('Händelse a')).not.toBeInTheDocument()
+  })
+
+  it('Ämnen visar alla ämnen med antal och det senaste, och leder till ett ämne', async () => {
+    svar.perÄmne = [
+      {
+        amne: 'Polis och rätt',
+        antal: 3,
+        senaste: ['x', 'y', 'z'].map((id) => händelse(id, 23, 12, { eventType: 'Stöld' })),
+        helaLandet: null,
+      },
+      { amne: 'Väder och natur', antal: 0, senaste: [], helaLandet: null },
+    ]
+    const user = rendera()
+    await user.click(await screen.findByRole('link', { name: 'Ämnen' }))
+    expect(mitten().getByRole('heading', { name: 'Ämnen' })).toBeInTheDocument()
+    expect(await mitten().findByText('Inget nytt i dag')).toBeInTheDocument()
+    const polis = mitten().getByRole('link', { name: /Polis och rätt/ })
+    expect(polis).toHaveTextContent('3 i dag')
+    expect(polis).toHaveTextContent('Senast 12:00')
+    expect(polis).toHaveTextContent('3 händelser: stöld')
+
+    await user.click(polis)
+    expect(mitten().getByRole('heading', { name: 'Polis och rätt' })).toBeInTheDocument()
+    await user.click(mitten().getByRole('link', { name: /Alla ämnen/ }))
+    expect(mitten().getByRole('heading', { name: 'Ämnen' })).toBeInTheDocument()
+  })
+
+  it('påstår inte att ett ämne är tomt när antalen inte gick att hämta', async () => {
+    svar.perÄmne = null
+    rendera('/?vy=amnen')
+    expect(await mitten().findByRole('alert')).toHaveTextContent('Vi kunde inte hämta')
+    expect(screen.queryByText('Inget nytt i dag')).not.toBeInTheDocument()
   })
 
   it('visar inga antal när platsens händelser inte gick att hämta', async () => {

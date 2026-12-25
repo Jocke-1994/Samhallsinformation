@@ -2,11 +2,11 @@ import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../../context/AuthContext'
 import { useTheme } from '../../context/ThemeContext'
-import { KONTOSIDOR, visaBottenmeny, type BottenmenyVal } from '../../lib/bottenmeny'
+import { KONTOSIDOR, visaBottenmeny, visarÄmnen, type BottenmenyVal } from '../../lib/bottenmeny'
 
 // Menyn längst ned på mobil i den nya designen (flaggan ny_design). Den ersätter
-// inte sidomenyn: Ämnen öppnar den, så att allt som går att nå i dag går att nå
-// även här. Sök kommer när sökvyn finns.
+// inte sidomenyn: den öppnas från fliken Ämnen, så att allt som går att nå i dag
+// går att nå även här. Sök kommer när sökvyn finns.
 
 function Ikon({ children }: { children: ReactNode }) {
   return (
@@ -86,15 +86,17 @@ function Flik({
 }
 
 export default function Bottenmeny() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const { isLoggedIn } = useAuth()
   const { nyDesign } = useTheme()
 
   if (!visaBottenmeny(pathname, nyDesign)) return null
 
+  const ämnen = pathname === '/' && visarÄmnen(new URLSearchParams(search))
+
   function tillStartsidan(val: BottenmenyVal) {
-    navigate('/', { state: { bottenmeny: val } })
+    navigate(val === 'ämnen' ? '/?vy=amnen' : '/', { state: { bottenmeny: val } })
   }
 
   return (
@@ -105,10 +107,10 @@ export default function Bottenmeny() {
       <Flik
         etikett="Läget"
         ikon={LÄGET}
-        vald={pathname === '/'}
+        vald={pathname === '/' && !ämnen}
         onClick={() => tillStartsidan('läget')}
       />
-      <Flik etikett="Ämnen" ikon={ÄMNEN} vald={false} onClick={() => tillStartsidan('ämnen')} />
+      <Flik etikett="Ämnen" ikon={ÄMNEN} vald={ämnen} onClick={() => tillStartsidan('ämnen')} />
       <Flik
         etikett={isLoggedIn ? 'Konto' : 'Mer'}
         ikon={isLoggedIn ? KONTO : MER}

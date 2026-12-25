@@ -1,0 +1,39 @@
+namespace Samhallsinformation.Application.Events;
+
+using Microsoft.EntityFrameworkCore;
+using Samhallsinformation.Application.Geografi;
+using Samhallsinformation.Models;
+
+/// <summary>
+/// Samma platsregler som platsfiltret (<see cref="PlatsHändelseFiltrerare"/>), men som en
+/// fråga i databasen, så att sidindelning och antal fungerar.
+/// </summary>
+public static class EventPlatsFilter
+{
+    /// <summary>Händelser som gäller någon av platserna. "Nationellt" är en egen plats.</summary>
+    public static async Task<IQueryable<CanonicalEvent>> MedPlatserAsync(
+        this IQueryable<CanonicalEvent> query, IReadOnlyCollection<string> platser)
+    {
+        // Reglerna går inte att översätta till SQL. De prövas därför på de ortsnamn som
+        // förekommer, som är mycket färre än händelserna.
+        var orter = await query
+            .Where(e => !e.IsNational && e.Geography != null)
+            .Select(e => new { e.Geography, Trafik = e.SourceId == PlatsMatchare.TrafikverketSourceId })
+            .Distinct()
+            .ToListAsync();
+
+        var träffar = orter
+            .Where(o => platser.Any(p => PlatsHändelseFiltrerare.GällerPlats(
+                p, o.Geography, isNational: false, o.Trafik ? PlatsMatchare.TrafikverketSourceId : 0)))
+            .ToLookup(o => o.Trafik, o => o.Geography!);
+        var trafikensOrter = träffar[true].ToList();
+        var övrigasOrter = träffar[false].ToList();
+        var nationellt = platser.Contains("Nationellt", StringComparer.OrdinalIgnoreCase);
+
+        return query.Where(e =>
+            (nationellt && e.IsNational)
+            || (!e.IsNational && e.Geography != null
+                && ((e.SourceId == PlatsMatchare.TrafikverketSourceId && trafikensOrter.Contains(e.Geography))
+                    || (e.SourceId != PlatsMatchare.TrafikverketSourceId && övrigasOrter.Contains(e.Geography)))));
+    }
+}

@@ -14,6 +14,9 @@ const svar = vi.hoisted(() => ({
   dagens: [] as unknown[],
   dagensFel: false,
   flaggor: {} as Record<string, boolean>,
+  perÄmne: null as unknown[] | null,
+  ämnets: [] as unknown[],
+  ämnetsTotal: null as number | null,
 }))
 vi.mock('../api/platser', () => ({
   fetchPlatsHandelser: vi.fn(async () => {
@@ -23,6 +26,15 @@ vi.mock('../api/platser', () => ({
   fetchPlatskatalog: vi.fn(async () => []),
 }))
 vi.mock('../api/events', () => ({
+  fetchÄmnenIDag: vi.fn(async () => {
+    if (!svar.perÄmne) throw new Error('nere')
+    return svar.perÄmne
+  }),
+  fetchEvents: vi.fn(async () => ({
+    events: svar.ämnets,
+    total: svar.ämnetsTotal ?? svar.ämnets.length,
+    page: 1,
+  })),
   fetchHändelserSedan: vi.fn(async () => {
     if (svar.dagensFel) throw new Error('nere')
     return svar.dagens
@@ -30,7 +42,10 @@ vi.mock('../api/events', () => ({
   checkEventLinkStatus: vi.fn(async () => 'alive'),
   logEventShare: vi.fn(),
 }))
-vi.mock('../api/sources', () => ({ fetchSources: vi.fn(async () => KÄLLOR) }))
+vi.mock('../api/sources', () => ({
+  fetchSources: vi.fn(async () => KÄLLOR),
+  fetchAmnen: vi.fn(async () => ['Trafik och resor', 'Väder och natur', 'Kommun och region']),
+}))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ isLoggedIn: false }) }))
 vi.mock('../context/FeatureFlagsContext', () => ({ useFlags: () => svar.flaggor }))
 vi.mock('../context/SavedEventsContext', () => ({
@@ -41,6 +56,7 @@ vi.mock('../components/ViktigtNu/useViktigtNu', () => ({
 }))
 vi.mock('../components/NewsFeed/Platsfilter', () => ({ default: () => <p>Platsfiltret</p> }))
 
+const { fetchEvents, fetchÄmnenIDag } = await import('../api/events')
 const { default: StartsidaMobil } = await import('../components/NewsFeed/StartsidaMobil')
 const { VALDA_PLATSER_NYCKEL } = await import('../lib/laget')
 const { delaIDagar, gruppText, ingress, platsnamn } = await import('../lib/tidslinje')
@@ -65,8 +81,11 @@ function händelse(id: string, publicerad: Date, extra: Partial<CanonicalEvent> 
 
 const KÄLLOR = [
   { id: 1, shortName: 'Polisen', amne: null },
-  { id: 2, shortName: 'Trafikverket', amne: 'Trafik och resor' },
+  { id: 2, shortName: 'Trafikverket', amne: 'Trafik och resor', isActive: true },
+  { id: 3, shortName: 'SMHI', amne: 'Väder och natur', isActive: true },
 ] as unknown as Source[]
+
+const onÖppnaMeny = vi.fn()
 
 function Sida({
   händelser,
@@ -86,6 +105,7 @@ function Sida({
         källnamn={{ 1: 'Polisen', 2: 'Trafikverket' }}
         öppnadId={params.get('handelse')}
         öppnadSeparat={{ event: separat, fel: false }}
+        onÖppnaMeny={onÖppnaMeny}
       />
     </>
   )
@@ -110,6 +130,9 @@ beforeEach(() => {
   svar.fel = false
   svar.dagens = []
   svar.dagensFel = false
+  svar.perÄmne = []
+  svar.ämnets = []
+  svar.ämnetsTotal = null
   svar.flaggor = { flode_platsfilter: true, flode_ihopslagning: true }
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NU)
@@ -246,6 +269,118 @@ describe('händelsen på egen sida', () => {
   it('säger till när händelsen inte finns längre', () => {
     rendera([], '/?handelse=borta', null)
     expect(screen.getByText('Händelsen finns inte längre.')).toBeInTheDocument()
+  })
+})
+
+describe('Ämnen', () => {
+  const trafik = händelse('t', tid(23, 12), { sourceId: 2, title: 'Nedfallet träd' })
+
+  it('visar ett kort per ämne som har källor, med antal och det senaste', async () => {
+    svar.perÄmne = [{ amne: 'Trafik och resor', antal: 4, senaste: [trafik], helaLandet: null }]
+    rendera([], '/?vy=amnen')
+    expect(
+      await screen.findByRole('link', { name: /^Trafik, 4 i dag\.\s*Nedfallet träd$/ }),
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: /Väder/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Kommun/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Hela landet · i dag')).toBeInTheDocument()
+  })
+
+  it('säger "Inget nytt i dag" bara när servern har svarat det', async () => {
+    svar.perÄmne = null
+    rendera([], '/?vy=amnen')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vi kunde inte hämta')
+    expect(screen.queryByText('Inget nytt i dag')).not.toBeInTheDocument()
+
+    const tom = { antal: 0, senaste: [], helaLandet: null }
+    svar.perÄmne = ['Trafik och resor', 'Väder och natur'].map((amne) => ({ amne, ...tom }))
+    await userEvent.click(screen.getByRole('button', { name: 'Försök igen' }))
+    expect(await screen.findAllByText('Inget nytt i dag')).toHaveLength(2)
+  })
+
+  it('med valda platser visas det som gäller hela landet utan att räknas', async () => {
+    localStorage.setItem(VALDA_PLATSER_NYCKEL, JSON.stringify(['Kungälv']))
+    const riket = händelse('r', tid(23, 9), { title: 'Orange varning', isNational: true })
+    svar.perÄmne = [{ amne: 'Väder och natur', antal: 0, senaste: [], helaLandet: riket }]
+    rendera([], '/?vy=amnen')
+    const kort = await screen.findByRole('link', { name: /Hela landet: Orange varning/ })
+    expect(kort).toHaveTextContent('0 i dag')
+    expect(fetchÄmnenIDag).toHaveBeenLastCalledWith(
+      tid(23, 0).toISOString(),
+      tid(24, 0).toISOString(),
+      ['Kungälv'],
+    )
+  })
+
+  it('öppnar ett ämne, en händelse därifrån, och går tillbaka samma väg', async () => {
+    svar.ämnets = [trafik]
+    const user = rendera([], '/?vy=amnen')
+    await user.click(await screen.findByRole('link', { name: /Trafik/ }))
+    expect(screen.getByRole('heading', { name: 'Trafik', level: 1 })).toBeInTheDocument()
+    expect(fetchEvents).toHaveBeenLastCalledWith({
+      amne: 'Trafik och resor',
+      page: 1,
+      pageSize: 50,
+    })
+
+    await user.click(await screen.findByRole('button', { name: /Nedfallet träd/ }))
+    expect(screen.getByRole('link', { name: /Läs hos Trafikverket/ })).toBeInTheDocument()
+
+    await user.click(screen.getAllByRole('button', { name: 'Tillbaka' }).at(-1)!)
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: /Läs hos/ })).not.toBeInTheDocument(),
+    )
+    expect(screen.getByTestId('adress')).toHaveTextContent('?amne=Trafik+och+resor')
+    await user.click(screen.getByRole('button', { name: 'Tillbaka' }))
+    expect(await screen.findByRole('heading', { name: 'Ämnen' })).toBeInTheDocument()
+  })
+
+  it('ett ämne med valda platser hämtar platsernas och hela landets, och visar larm', async () => {
+    localStorage.setItem(VALDA_PLATSER_NYCKEL, JSON.stringify(['Kungälv']))
+    svar.sektioner = [{ plats: 'Kungälv', lan: null, handelser: [] }]
+    svar.dagens = [
+      händelse('storm', tid(23, 6), { severity: 'Kritisk', sourceId: 3, geography: 'Umeå' }),
+    ]
+    rendera([], '/?amne=V%C3%A4der+och+natur')
+    // En gång på startsidan under, och en gång i ämnet.
+    expect(await screen.findAllByRole('button', { name: /Händelse storm/ })).toHaveLength(2)
+    expect(screen.getByText(/varningarna visas inte per plats än/)).toBeInTheDocument()
+    expect(fetchEvents).toHaveBeenLastCalledWith(
+      expect.objectContaining({ amne: 'Väder och natur', platser: ['Kungälv', 'Nationellt'] }),
+    )
+  })
+
+  it('ett långt ämne går att ladda fler av', async () => {
+    svar.ämnets = [trafik]
+    svar.ämnetsTotal = 300
+    const user = rendera([], '/?amne=Trafik+och+resor')
+    await user.click(await screen.findByRole('button', { name: 'Ladda fler' }))
+    await waitFor(() =>
+      expect(fetchEvents).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })),
+    )
+  })
+
+  it('säger inte att det är tomt förrän larmen också är kontrollerade', async () => {
+    svar.dagensFel = true
+    rendera([], '/?amne=Trafik+och+resor')
+    expect(await screen.findByText(/kontrollera om det finns kritiska larm/)).toBeInTheDocument()
+    expect(screen.queryByText('Inga händelser hittades.')).not.toBeInTheDocument()
+  })
+
+  it('ett fel på platsernas händelser stör inte ämnet, som hämtas för sig', async () => {
+    localStorage.setItem(VALDA_PLATSER_NYCKEL, JSON.stringify(['Skåne län']))
+    svar.fel = true
+    rendera([], '/?amne=Trafik+och+resor')
+    expect(
+      await screen.findByText('Inget för Skåne län de senaste 30 dagarna.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/kritiska larm just nu/)).not.toBeInTheDocument()
+  })
+
+  it('sidomenyn går att öppna härifrån', async () => {
+    const user = rendera([], '/?vy=amnen')
+    await user.click(screen.getByRole('button', { name: /Alla källor/ }))
+    expect(onÖppnaMeny).toHaveBeenCalled()
   })
 })
 

@@ -1,4 +1,6 @@
 import type { ServerFlode } from '../../hooks/useServerFlode'
+import { platsförbehåll, tomLista } from '../../lib/amnen'
+import type { Platsstatus } from '../../lib/laget'
 
 // Meddelanden och knappar för flöden som hämtas från servern (Mitt flöde och
 // Sparat), i dagens flöde och på startsidan på dator.
@@ -20,6 +22,50 @@ export function OkantListaMeddelande({
         Försök igen
       </button>
     </div>
+  )
+}
+
+/**
+ * Ovanför ett ämnes lista: fel, hämtning eller tomt. "Inget har hänt" visas först
+ * när både händelserna och dagens larm är hämtade.
+ */
+export function AmnetsLage({
+  ämne,
+  platser,
+  flode,
+  larmstatus,
+  onForsokLarmIgen,
+}: {
+  ämne: string
+  platser: string[]
+  flode: ServerFlode
+  larmstatus: Platsstatus
+  onForsokLarmIgen: () => void
+}) {
+  const förbehåll = platsförbehåll(ämne, platser)
+  const klart = flode.lage === 'klar' && larmstatus === 'klar'
+  const fel = flode.lage === 'fel' || larmstatus === 'fel'
+  return (
+    <>
+      {förbehåll && <p className="pt-4 text-sm text-slate-600">{förbehåll}</p>}
+      {flode.lage === 'fel' && (
+        <OkantListaMeddelande
+          text="Vi kunde inte hämta händelserna just nu."
+          onForsokIgen={flode.forsokIgen}
+        />
+      )}
+      {flode.lage !== 'fel' && larmstatus === 'fel' && (
+        <OkantListaMeddelande
+          text="Vi kunde inte kontrollera om det finns kritiska larm just nu."
+          onForsokIgen={onForsokLarmIgen}
+        />
+      )}
+      {!fel && flode.events.length === 0 && !(klart && förbehåll) && (
+        <p role="status" className="py-4 text-sm text-slate-600">
+          {klart ? tomLista(platser) : 'Hämtar händelser...'}
+        </p>
+      )}
+    </>
   )
 }
 

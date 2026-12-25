@@ -1,11 +1,18 @@
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useMemo } from 'react'
+import { useAuth } from '../../context/AuthContext'
 import { useFlags } from '../../context/FeatureFlagsContext'
+import { useAmnenIDag, useAmnenMedKällor, useAmnesHändelser } from '../../hooks/useAmnen'
 import { useDagensLäge } from '../../hooks/useDagensLage'
 import { useNu } from '../../hooks/useNu'
+import { kortÄmnesnamn } from '../../lib/amnen'
+import { platserText, stor, vyAdress } from '../../lib/datorvy'
 import { läsValdaPlatser, platsetikett } from '../../lib/laget'
 import type { CanonicalEvent, Source } from '../../types'
 import ViktigtNuSektion from '../ViktigtNu/ViktigtNuSektion'
 import { useViktigtNu } from '../ViktigtNu/useViktigtNu'
+import AmnenMobil from './AmnenMobil'
+import { AmnetsLage, LaddaFler } from './FlodesLage'
 import HandelseSida from './HandelseSida'
 import LagetOverdel from './LagetOverdel'
 import Platsfilter from './Platsfilter'
@@ -13,9 +20,10 @@ import Tidslinje from './Tidslinje'
 import Undersida from './Undersida'
 
 // Startsidan på mobil i den nya designen (flaggan ny_design): läget i dag överst
-// och resten som en tidslinje. En händelse och platsvalet öppnas ovanpå. Vad som
-// är öppet står i adressen, så att telefonens tillbakaknapp och push-länkar
-// fungerar: /?handelse=<id> och /?vy=plats.
+// och resten som en tidslinje. Fliken Ämnen, ett ämne, en händelse och platsvalet
+// öppnas ovanpå. Vad som är öppet står i adressen, så att telefonens tillbakaknapp
+// och push-länkar fungerar: /?vy=amnen, /?amne=<namn>, /?handelse=<id> och
+// /?vy=plats.
 
 interface Props {
   /** Hela flödets händelser, nyast först. */
@@ -25,6 +33,7 @@ interface Props {
   öppnadId: string | null
   /** Hämtas separat när händelsen inte finns i flödet, t.ex. från en äldre notis. */
   öppnadSeparat: { event?: CanonicalEvent | null; fel: boolean }
+  onÖppnaMeny: () => void
 }
 
 export default function StartsidaMobil({
@@ -33,7 +42,9 @@ export default function StartsidaMobil({
   källnamn,
   öppnadId,
   öppnadSeparat,
+  onÖppnaMeny,
 }: Props) {
+  const { isLoggedIn } = useAuth()
   const flaggor = useFlags()
   const navigate = useNavigate()
   const location = useLocation()
@@ -43,23 +54,39 @@ export default function StartsidaMobil({
 
   // Läses vid varje rendering: valet ändras i platsvyn och gäller när man går tillbaka.
   const platser = flaggor.flode_platsfilter ? läsValdaPlatser() : []
-  const { läge, tidslinje, platsstatus, försökIgen } = useDagensLäge(händelser, platser, nu, {
-    heltDygn: true,
-  })
+  const { läge, tidslinje, platsstatus, larmstatus, försökIgen } = useDagensLäge(
+    händelser,
+    platser,
+    nu,
+    {
+      heltDygn: true,
+    },
+  )
   const harKort = läge.kritiska.length + läge.viktiga.length > 0
 
   const visarPlatser = !öppnadId && flaggor.flode_platsfilter && searchParams.get('vy') === 'plats'
-  const harUndersida = !!öppnadId || visarPlatser
+  const valtÄmne = searchParams.get('amne')
+  const visarÄmnen = !öppnadId && !valtÄmne && searchParams.get('vy') === 'amnen'
+  const harUndersida = !!öppnadId || visarPlatser || !!valtÄmne || visarÄmnen
+
+  const ämneFörKälla = useMemo(
+    () => Object.fromEntries(sources.map((s) => [s.id, s.amne ?? undefined])),
+    [sources],
+  )
+  const ämnen = useAmnenMedKällor(sources)
+  const iDag = useAmnenIDag(platser, nu, visarÄmnen)
+  const ämnets = useAmnesHändelser(valtÄmne, platser, läge.kritiska, ämneFörKälla, nu)
 
   const gåTill = (adress: string) => navigate(adress, { state: { frånStartsidan: true } })
-  // Från en push finns ingen startsida att backa till.
-  const tillbaka = () =>
+  // Från en push eller en delad länk finns ingen sida att backa till.
+  const tillbakaTill = (adress: string) => () =>
     (location.state as { frånStartsidan?: boolean } | null)?.frånStartsidan
       ? navigate(-1)
-      : navigate('/')
+      : navigate(adress)
+  const ämnesadress = valtÄmne ? vyAdress({ typ: 'ämne', namn: valtÄmne }) : null
 
   const öppnad = öppnadId
-    ? ([...läge.kritiska, ...läge.viktiga, ...tidslinje, ...händelser].find(
+    ? ([...läge.kritiska, ...läge.viktiga, ...tidslinje, ...händelser, ...ämnets.events].find(
         (e) => e.id === öppnadId,
       ) ?? öppnadSeparat.event)
     : undefined
@@ -97,6 +124,41 @@ export default function StartsidaMobil({
         )}
       </div>
 
+      {visarÄmnen && (
+        <AmnenMobil
+          ämnen={ämnen}
+          iDag={iDag}
+          platser={platser}
+          inloggad={isLoggedIn}
+          onÖppnaMeny={onÖppnaMeny}
+        />
+      )}
+      {valtÄmne && (
+        <div key={valtÄmne} className={öppnadId ? 'invisible' : ''}>
+          <Undersida
+            titel={kortÄmnesnamn(valtÄmne)}
+            undertitel={stor(platserText(platser))}
+            onTillbaka={tillbakaTill('/?vy=amnen')}
+          >
+            <div className="px-4">
+              <AmnetsLage
+                ämne={valtÄmne}
+                platser={platser}
+                flode={ämnets}
+                larmstatus={larmstatus}
+                onForsokLarmIgen={försökIgen}
+              />
+            </div>
+            <Tidslinje
+              händelser={ämnets.events}
+              källnamn={källnamn}
+              nu={nu}
+              onÖppna={(id) => gåTill(`${ämnesadress}&handelse=${encodeURIComponent(id)}`)}
+            />
+            {ämnets.harFler && <LaddaFler flode={ämnets} />}
+          </Undersida>
+        </div>
+      )}
       {öppnadId && (
         <Undersida
           key={öppnadId}
@@ -106,7 +168,7 @@ export default function StartsidaMobil({
             'Händelse'
           }
           undertitel={platsetikett(platser)}
-          onTillbaka={tillbaka}
+          onTillbaka={tillbakaTill(ämnesadress ?? '/')}
         >
           {öppnad ? (
             <HandelseSida event={öppnad} källa={källnamn[öppnad.sourceId] ?? 'källan'} nu={nu} />
@@ -122,7 +184,7 @@ export default function StartsidaMobil({
         </Undersida>
       )}
       {visarPlatser && (
-        <Undersida titel="Välj platser" onTillbaka={tillbaka}>
+        <Undersida titel="Välj platser" onTillbaka={tillbakaTill('/')}>
           <div className="p-4">
             <Platsfilter sources={sources} />
           </div>

@@ -41,6 +41,7 @@ public class AnonymousEndpointsGuardTests
 
         // --- Publik läsning (medborgarflödet, ingen inloggning krävs) ---
         new("EventsController", "GetEvents",        "GET",  "Publikt händelseflöde; filtrerar på publicerade källor."),
+        new("EventsController", "GetPerÄmne",       "GET",  "Antal och senaste händelser per ämne för sidan Ämnen; samma publika händelser som GetEvents, bara publicerade källor, svarar med EventDto, högst två dygn bakåt."),
         new("EventsController", "SearchPublic",     "GET",  "Publik sök för kundtjänstboten; bara publicerade källor, egen rate limit-policy."),
         new("EventsController", "GetEvent",         "GET",  "Publik detaljvy; bara händelser från publicerade källor (404 annars, så det går inte att se om ett id finns), svarar med EventDto."),
         new("EventsController", "GetLinkStatus",    "GET",  "Länkkollen för utloggade läsare; bara publicerade källor (404 annars, utan utgående anrop), egen rate limit-policy (30/min/IP) eftersom varje anrop hämtar en extern sida."),

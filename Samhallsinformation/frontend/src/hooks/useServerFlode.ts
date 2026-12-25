@@ -42,7 +42,7 @@ export function slaIhopSidor(data: InfiniteData<EventsResponse> | undefined): Ca
   return ut
 }
 
-function useServerFlode(
+export function useServerFlode(
   nyckel: readonly unknown[],
   hamta: (page: number, pageSize: number) => Promise<EventsResponse>,
   aktiv: boolean,

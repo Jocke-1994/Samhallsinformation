@@ -53,7 +53,7 @@ public static class Amnen
         "Polis och rätt",
         "Kris och beredskap",
         "Väder och natur",
-        "Trafik och resor",
+        Trafik,
         "Hälsa och vård",
         "Livsmedel och produkter",
         "Kommun och region",
@@ -61,6 +61,7 @@ public static class Amnen
     ]);
 
     public const string Standard = "Myndighetsnyheter";
+    public const string Trafik = "Trafik och resor";
 
     // Förval för källorna som fanns när ämnen infördes, så att inget behöver
     // ställas in för hand och ingen befintlig rad skrivs över. Ett ämne valt i
@@ -70,7 +71,7 @@ public static class Amnen
         ["Polisen"] = "Polis och rätt",
         ["Krisinformation"] = "Kris och beredskap",
         ["SMHI"] = "Väder och natur",
-        ["Trafikverket"] = "Trafik och resor",
+        ["Trafikverket"] = Trafik,
         ["Folkhälsomyndigheten"] = "Hälsa och vård",
         ["Läkemedelsverket"] = "Hälsa och vård",
         ["Livsmedelsverket"] = "Livsmedel och produkter",
