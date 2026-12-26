@@ -3,6 +3,7 @@ namespace Samhallsinformation.Tests;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Samhallsinformation.Application.Events;
 using Samhallsinformation.Data;
 using Samhallsinformation.Models;
 using Xunit;
@@ -63,6 +64,39 @@ public class PostgresSmokeTests
             Assert.Equal(DateTimeKind.Utc, reread.LastFetchedAt!.Value.Kind);
             Assert.Equal(utcNow, reread.LastFetchedAt!.Value);
         }
+    }
+
+    // Produktionen får kolumnen av startblocket, inte av migrationen: den hade skapat den som text.
+    [Fact]
+    public async Task GallerTill_AddedToAnExistingDatabase_IsATimestampAndCanBeQueried()
+    {
+        var connectionString = await _fixture.CreateFreshDatabaseAsync();
+        await using (var före = await PostgresTestApp.BuildAndBootstrapAsync(connectionString))
+        {
+            using var s = före.Services.CreateScope();
+            await s.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlRawAsync(@"
+                ALTER TABLE ""Events"" DROP COLUMN ""GallerTill"";
+                DELETE FROM ""__EFMigrationsHistory"" WHERE ""MigrationId"" LIKE '%_AddEventGallerTill';");
+        }
+
+        await using var app = await PostgresTestApp.BuildAndBootstrapAsync(connectionString);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var nu = DateTime.UtcNow;
+        CanonicalEvent Händelse(string id, DateTime? till) => new()
+        {
+            SourceId = 10,
+            ExternalId = id,
+            Title = id,
+            PublishedAt = nu.AddDays(-3),
+            GallerTill = till,
+        };
+        db.Events.AddRange(Händelse("gäller", nu.AddHours(1)), Händelse("slut", nu.AddHours(-1)), Händelse("gammal", null));
+        await db.SaveChangesAsync();
+
+        Assert.Equal(["gäller"], await db.Events.Aktuella(nu.AddDays(-1), nu)
+            .OrderByDescending(e => e.GallerTill != null).Select(e => e.Title).ToListAsync());
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
     }
 
     [Fact]

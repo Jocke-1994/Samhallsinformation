@@ -18,9 +18,10 @@ public sealed record EventDto(
     string? Geography,
     string? EventType,
     string Severity,
-    bool IsNational)
+    bool IsNational,
+    DateTime? GallerTill)
 {
     public static EventDto From(CanonicalEvent e) => new(
         e.Id, e.SourceId, e.Title, e.Content, e.PublishedAt, e.Url,
-        e.Geography, e.EventType, e.Severity, e.IsNational);
+        e.Geography, e.EventType, e.Severity, e.IsNational, e.GallerTill);
 }

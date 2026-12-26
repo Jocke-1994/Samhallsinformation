@@ -148,3 +148,19 @@ describe('checkEventLinkStatus (klienten)', () => {
     expect(await kolla()).toBe('unknown')
   })
 })
+
+it('skriver ut dagen i listor utan dagsrubriker, men bara när den inte är i dag', () => {
+  const visa = (publishedAt: Date) =>
+    render(
+      <NewsItem
+        event={{ ...HÄNDELSE, publishedAt: publishedAt.toISOString() }}
+        isRead={false}
+        visaDag
+      />,
+    )
+  const i = new Date()
+  visa(new Date(i.getFullYear(), i.getMonth(), i.getDate(), 9, 37))
+  expect(screen.getByText('09:37')).toBeTruthy()
+  visa(new Date(i.getFullYear(), i.getMonth(), i.getDate() - 1, 8, 15))
+  expect(screen.getByText('i går 08:15')).toBeTruthy()
+})

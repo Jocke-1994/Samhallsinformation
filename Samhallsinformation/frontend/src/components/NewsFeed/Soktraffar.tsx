@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { Sökning } from '../../hooks/useSok'
 import { platserText, vyAdress } from '../../lib/datorvy'
-import { SOK_DAGAR, sökförbehåll, träffrad, träfftid } from '../../lib/sok'
-import { platsnamn } from '../../lib/tidslinje'
+import { SOK_DAGAR, sökförbehåll, träffrad } from '../../lib/sok'
+import { kortTid, platsnamn } from '../../lib/tidslinje'
 import type { CanonicalEvent } from '../../types'
 import { Rad } from '../Dator/FlodeLista'
 import { KORT } from '../Dator/stil'
@@ -145,7 +145,7 @@ function Händelser({ vy, sökt, sökning, källnamn, nu, onÖppna }: Props) {
     return (
       <Träffrad
         key={e.id}
-        tid={träfftid(e.publishedAt, new Date(nu))}
+        tid={kortTid(e.publishedAt, new Date(nu))}
         källa={källnamn[e.sourceId] ?? 'Okänd källa'}
         plats={platsnamn(e)}
         text={<Markerad text={e.title} sökt={sökt} />}

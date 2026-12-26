@@ -29,6 +29,7 @@ it('hämtar alla sidor och frågar efter rätt nivåer', async () => {
   const fråga = new URL(publikFetch.mock.calls[1][0], 'https://x.se').searchParams
   expect(fråga.getAll('severity')).toEqual(['Kritisk', 'Viktigt'])
   expect(fråga.get('from')).toBe(FRÅN)
+  expect(fråga.get('aktuella')).toBe('true')
   expect(fråga.get('page')).toBe('2')
 })
 

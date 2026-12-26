@@ -6,8 +6,7 @@ import {
   type DagensLäge,
   type Platsstatus,
 } from '../../lib/laget'
-import { klockslag } from '../../lib/tid'
-import { ingress, platsnamn } from '../../lib/tidslinje'
+import { ingress, kortTid, platsnamn } from '../../lib/tidslinje'
 
 // Överst på startsidan på mobil i den nya designen (flaggan ny_design): datum,
 // platsknapp, en rubrik som sammanfattar dagen och korten med dagens kritiska
@@ -90,7 +89,7 @@ export default function LagetOverdel({
             >
               <span className="flex justify-between gap-2 text-xs font-semibold">
                 <span>Kritisk · {källnamn[e.sourceId] ?? 'Okänd källa'}</span>
-                <span>{klockslag(e.publishedAt)}</span>
+                <span className="shrink-0">{kortTid(e.publishedAt, new Date(nu))}</span>
               </span>
               <span className="block text-base font-bold leading-snug mt-0.5">{e.title}</span>
             </button>
@@ -117,7 +116,7 @@ export default function LagetOverdel({
                   <span className="min-w-0 truncate">
                     {e.severity} · {källnamn[e.sourceId] ?? 'Okänd källa'} · {platsnamn(e)}
                   </span>
-                  <span>{klockslag(e.publishedAt)}</span>
+                  <span className="shrink-0">{kortTid(e.publishedAt, new Date(nu))}</span>
                 </span>
                 <span className="block text-sm font-semibold leading-snug mt-px">{e.title}</span>
                 {ingress(e) && (

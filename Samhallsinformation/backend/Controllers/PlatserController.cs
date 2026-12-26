@@ -26,7 +26,7 @@ public class PlatserController : ControllerBase
     // senaste händelserna", beslut 6). Trafikverket står för ~95 % av alla
     // händelser, så 50 st täckte bara ~1,5 timme och trängde ut Polisen —
     // i produktion gav det 4 pluppar totalt. Ingen caching/polling, räknas
-    // om vid varje anrop (beslut 7).
+    // om vid varje anrop (beslut 7). En varning med sluttid är med tills den slutar gälla.
     internal static readonly TimeSpan Fönster = TimeSpan.FromHours(24);
 
     // Taket per sektion i resultatvyn — ett helt dygn för t.ex. Skåne län
@@ -41,9 +41,10 @@ public class PlatserController : ControllerBase
             .Select(s => s.Id)
             .ToListAsync();
 
-        var gräns = DateTime.UtcNow - Fönster;
+        var nu = DateTime.UtcNow;
         var senasteHändelser = await _db.Events
-            .Where(e => publishedSourceIds.Contains(e.SourceId) && e.PublishedAt >= gräns)
+            .Where(e => publishedSourceIds.Contains(e.SourceId))
+            .Aktuella(nu - Fönster, nu)
             .Select(e => new { e.Geography, e.IsNational, e.SourceId, e.Lan })
             .ToListAsync();
 
@@ -86,10 +87,13 @@ public class PlatserController : ControllerBase
             .Select(s => s.Id)
             .ToListAsync();
 
-        var gräns = DateTime.UtcNow - Fönster;
+        var nu = DateTime.UtcNow;
         var senasteHändelser = await _db.Events
-            .Where(e => publishedSourceIds.Contains(e.SourceId) && e.PublishedAt >= gräns)
-            .OrderByDescending(e => e.PublishedAt)
+            .Where(e => publishedSourceIds.Contains(e.SourceId))
+            .Aktuella(nu - Fönster, nu)
+            // Varningar som gäller först, så att nyare trafik inte tränger ut dem ur taket.
+            .OrderByDescending(e => e.GallerTill != null)
+            .ThenByDescending(e => e.PublishedAt)
             .ToListAsync();
 
         var sektioner = valdaPlatser.Select(plats => new

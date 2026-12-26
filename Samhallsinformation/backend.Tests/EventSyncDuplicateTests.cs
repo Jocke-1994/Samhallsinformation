@@ -306,6 +306,40 @@ public class EventSyncDuplicateTests
         Assert.NotNull(rad.UpdatedAt);
     }
 
+    [Fact]
+    public async Task SyncAsync_WarningGoneFromTheSource_StopsBeingValid()
+    {
+        using var db = TestDb.Create();
+        var source = await SeedSourceAsync(db);
+        var annan = await SeedSourceAsync(db, "Annan källa");
+        var slut = DateTime.UtcNow.Date.AddDays(3);
+        CanonicalEvent Varning(int källa, string id, DateTime? till)
+        {
+            var e = Ev(källa, id);
+            e.GallerTill = till;
+            return e;
+        }
+        db.Events.AddRange(
+            Varning(source.Id, "kvar", slut), Varning(source.Id, "återkallad", slut),
+            Varning(source.Id, "nyhet", null), Varning(annan.Id, "annan", slut));
+        await db.SaveChangesAsync();
+        var ingestor = new FakeIngestor(source) { Events = { Varning(source.Id, "kvar", slut.AddHours(6)) } };
+
+        var (_, updated) = await RunAsync(db, ingestor);
+
+        Assert.Equal(2, updated);
+        var till = await db.Events.ToDictionaryAsync(e => e.ExternalId, e => e.GallerTill);
+        Assert.Equal(slut.AddHours(6), till["kvar"]);
+        Assert.True(till["återkallad"] <= DateTime.UtcNow);
+        Assert.Null(till["nyhet"]);
+        Assert.Equal(slut, till["annan"]);
+
+        // Kommer den tillbaka gäller den igen.
+        ingestor.Events.Add(Varning(source.Id, "återkallad", slut));
+        await RunAsync(db, ingestor);
+        Assert.Equal(slut, (await db.Events.SingleAsync(e => e.ExternalId == "återkallad")).GallerTill);
+    }
+
     // Varningar som sparades innan kolumnen Lan fanns ska få sina län vid nästa hämtning.
     [Fact]
     public async Task SyncAsync_Normal_ExistingRowWithoutCounties_GetsThem()

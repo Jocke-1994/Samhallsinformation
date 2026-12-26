@@ -48,6 +48,7 @@ export interface CanonicalEvent {
   eventType?: string | null // saknas i MOCK_EVENTS (offline-fallback, api/events.ts) — alltid satt av EventsController i skarpt läge
   severity: 'Bra att veta' | 'Viktigt' | 'Kritisk'
   isNational: boolean
+  gallerTill?: string | null // när en varning slutar gälla, om källan säger det
 }
 
 export interface EventsResponse {

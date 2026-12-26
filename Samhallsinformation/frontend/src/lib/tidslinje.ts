@@ -1,6 +1,7 @@
 import type { CanonicalEvent } from '../types'
 import { ärLarm, type DagensLäge } from './laget'
 import { posttid, type Flödespost, type Händelsegrupp } from './ihopslagning'
+import { klockslag } from './tid'
 
 // Tidslinjen under korten på den nya startsidan (flaggan ny_design): vilka
 // händelser som är med, hur de delas upp i dagar och texterna på raderna.
@@ -52,6 +53,15 @@ export function dagsetikett(iso: string, nu: Date): string {
   igår.setDate(nu.getDate() - 1)
   if (dag.toDateString() === igår.toDateString()) return 'I går'
   return dag.toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })
+}
+
+/** "11:50" i dag, annars "i går" eller "15 dec". */
+export function kortTid(iso: string, nu: Date): string {
+  const etikett = dagsetikett(iso, nu)
+  if (etikett === 'I dag') return klockslag(iso)
+  if (etikett === 'I går') return 'i går'
+  const dag = new Date(iso)
+  return `${dag.getDate()} ${dag.toLocaleDateString('sv-SE', { month: 'long' }).slice(0, 3)}`
 }
 
 export interface Dag {

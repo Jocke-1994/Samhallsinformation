@@ -12,8 +12,8 @@ import {
   sökförslag,
   taBortSökning,
   träffrad,
-  träfftid,
 } from '../lib/sok'
+import { kortTid } from '../lib/tidslinje'
 import type { CanonicalEvent, Source } from '../types'
 
 const markerat = (text: string, sökt: string) =>
@@ -67,10 +67,10 @@ describe('raden under rubriken', () => {
 it('tiden är ett klockslag i dag och annars dagen', () => {
   const nu = new Date(2026, 11, 23, 15)
   const tid = (månad: number, dag: number) => new Date(2026, månad, dag, 9, 5).toISOString()
-  expect(träfftid(tid(11, 23), nu)).toBe('09:05')
-  expect(träfftid(tid(11, 22), nu)).toBe('i går')
-  expect(träfftid(tid(11, 15), nu)).toBe('15 dec')
-  expect(träfftid(tid(10, 30), nu)).toBe('30 nov')
+  expect(kortTid(tid(11, 23), nu)).toBe('09:05')
+  expect(kortTid(tid(11, 22), nu)).toBe('i går')
+  expect(kortTid(tid(11, 15), nu)).toBe('15 dec')
+  expect(kortTid(tid(10, 30), nu)).toBe('30 nov')
 })
 
 describe('källor', () => {

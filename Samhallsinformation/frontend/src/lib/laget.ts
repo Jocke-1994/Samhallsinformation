@@ -25,6 +25,19 @@ function sammaDag(a: Date, b: Date): boolean {
   )
 }
 
+/**
+ * Har källan sagt när varningen slutar gälla avgör det, annars räknas det som
+ * publicerats i dag. Samma regel som Aktuella på servern.
+ */
+export function ärAktuell(e: CanonicalEvent, nu: Date): boolean {
+  return e.gallerTill ? new Date(e.gallerTill) > nu : sammaDag(new Date(e.publishedAt), nu)
+}
+
+/** En varning från en tidigare dag som fortfarande gäller. */
+export function gällerSedanTidigare(e: CanonicalEvent, nu: Date): boolean {
+  return !!e.gallerTill && ärAktuell(e, nu) && !sammaDag(new Date(e.publishedAt), nu)
+}
+
 export interface DagensLäge {
   kritiska: CanonicalEvent[]
   viktiga: CanonicalEvent[]
@@ -51,15 +64,14 @@ export function dagensLäge(
   nu: Date,
   trafikkällor: ReadonlySet<number> = new Set(),
 ): DagensLäge {
-  const iDag = (e: CanonicalEvent) => sammaDag(new Date(e.publishedAt), nu)
   const nyastFörst = (a: CanonicalEvent, b: CanonicalEvent) =>
     new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
 
-  const kritiska = alla.filter((e) => ärLarm(e, trafikkällor) && iDag(e)).sort(nyastFörst)
+  const kritiska = alla.filter((e) => ärLarm(e, trafikkällor) && ärAktuell(e, nu)).sort(nyastFörst)
 
   const sedda = new Set<string>()
   const viktiga = (platsernas ?? alla)
-    .filter((e) => e.severity !== 'Bra att veta' && !ärLarm(e, trafikkällor) && iDag(e))
+    .filter((e) => e.severity !== 'Bra att veta' && !ärLarm(e, trafikkällor) && ärAktuell(e, nu))
     .filter((e) => (sedda.has(e.id) ? false : (sedda.add(e.id), true)))
     .sort(nyastFörst)
 

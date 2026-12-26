@@ -48,7 +48,7 @@ describe('tomma ämnen', () => {
   })
 
   it('säger att vädervarningar gäller län och att de till havs saknas', () => {
-    expect(tomtKort('Väder och natur', ['Gävle'])).toBe('Inget för dina platser i dag')
+    expect(tomtKort('Väder och natur', ['Gävle'])).toBe('Inget för dina platser just nu')
     expect(tomtKort('Väder och natur', [])).toBe('Inget nytt i dag')
     expect(platsförbehåll('Väder och natur', ['Gävle'])).toContain('SMHI anger län')
     expect(platsförbehåll('Väder och natur', ['Gävle'])).toContain('till havs')

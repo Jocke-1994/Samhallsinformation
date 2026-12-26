@@ -185,6 +185,9 @@ namespace Samhallsinformation.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("GallerTill")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Geography")
                         .HasColumnType("TEXT");
 
@@ -225,6 +228,8 @@ namespace Samhallsinformation.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ExternalId");
+
+                    b.HasIndex("GallerTill");
 
                     b.HasIndex("Geography");
 

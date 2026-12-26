@@ -104,6 +104,7 @@ public class SmhiApiIngestor : IIngestor
                     RawData = title + " | " + content,
                     Geography = areaName,
                     Lan = BerördaLän(area.AffectedAreas),
+                    GallerTill = Sluttid(area.ApproximateEnd, levelCode),
                     Severity = MapSeverity(levelCode),
                 };
 
@@ -122,6 +123,17 @@ public class SmhiApiIngestor : IIngestor
         var namn = (områden ?? []).Select(o => o.Sv?.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var län = KommunLan.AllaLan.Where(namn.Contains).ToList();
         return län.Count == 0 ? null : string.Join(PlatsMatchare.LänAvgränsare, län);
+    }
+
+    // SMHI:s sluttid är ungefärlig: en varning gäller så länge SMHI har kvar den. Saknas tiden
+    // eller har den passerat flyttas den därför fram varje dygn, och EventSync avslutar
+    // varningen när den försvinner. Meddelanden (vattenbrist) kan ligga kvar i månader och
+    // räknas som vanliga nyheter om de saknar sluttid.
+    private static DateTime? Sluttid(string? slut, string nivå)
+    {
+        DateTime? tid = DateTimeOffset.TryParse(slut, out var t) ? t.UtcDateTime : null;
+        if (tid > DateTime.UtcNow || nivå.Equals("MESSAGE", StringComparison.OrdinalIgnoreCase)) return tid;
+        return DateTime.UtcNow.Date.AddDays(2);
     }
 
     private static DateTime ParseDate(string? s)

@@ -1207,6 +1207,19 @@ public static class DatabaseBootstrapper
                         ON CONFLICT DO NOTHING;
                     ");
                 }
+
+                // Events.GallerTill är ett datum: migrationen skulle skapa den som text i PostgreSQL.
+                if (pendingMigrations.Contains("20261226094203_AddEventGallerTill"))
+                {
+                    await db.Database.ExecuteSqlRawAsync(@"
+                        ALTER TABLE ""Events"" ADD COLUMN IF NOT EXISTS ""GallerTill"" timestamptz;
+                        CREATE INDEX IF NOT EXISTS ""IX_Events_GallerTill"" ON ""Events"" (""GallerTill"");
+
+                        INSERT INTO ""__EFMigrationsHistory"" (""MigrationId"", ""ProductVersion"")
+                        VALUES ('20261226094203_AddEventGallerTill', '10.0.16')
+                        ON CONFLICT DO NOTHING;
+                    ");
+                }
             }
 
             // Rensa dubbletter av (SourceId, ExternalId) i Events INNAN det unika indexet skapas (V3-2). Gäller både

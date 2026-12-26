@@ -173,6 +173,41 @@ public sealed class AmnesOversiktTests : IDisposable
         Assert.Equal(väntat, Rad(await PerÄmne(platser), "Väder och natur").Antal);
     }
 
+    // En varning syns tills den slutar gälla, hur gammal den än är. Utan sluttid gäller dygnet.
+    [Fact]
+    public async Task Warning_IsShownUntilItEnds()
+    {
+        const int dygn = 60 * 24;
+        _db.Sources.Add(Källa(10, "SMHI"));
+        var gäller = Lägg(10, "Skåne län", minuter: 3 * dygn, nivå: "Viktigt", gällerTill: 60);
+        Lägg(10, "Skåne län", minuter: 30, nivå: "Viktigt", gällerTill: -5);
+        Lägg(10, "Skåne län", minuter: 2 * dygn, nivå: "Viktigt");
+        // Fler nyare händelser än vad en plats visar.
+        for (var i = 0; i < PlatserController.MaxPerSektion; i++) Lägg(1, "Lund", minuter: i + 1);
+
+        var platser = new PlatserController(_db);
+        var sektion = EventFaltVitlista.TillJson(
+            Assert.IsType<OkObjectResult>(await platser.GetHändelserForPlatser("Lund")).Value!)[0];
+        var visade = sektion.GetProperty("handelser").EnumerateArray().ToList();
+        Assert.Equal(PlatserController.MaxPerSektion, visade.Count);
+        Assert.Equal(gäller, visade[0].GetProperty("id").GetGuid());
+        Assert.DoesNotContain(visade.Skip(1), e => e.GetProperty("sourceId").GetInt32() == 10);
+
+        var skåne = EventFaltVitlista.TillJson(Assert.IsType<OkObjectResult>(await platser.GetKatalog()).Value!)
+            .EnumerateArray().Single(p => p.GetProperty("namn").GetString() == "Skåne län");
+        Assert.Equal(1, skåne.GetProperty("antalHandelser").GetInt32());
+
+        var väder = Rad(await PerÄmne("Lund"), "Väder och natur");
+        Assert.Equal(1, väder.Antal);
+        Assert.Equal(gäller, väder.Senaste.Single().Id);
+
+        Lägg(1, "Lund", minuter: 1, nivå: "Viktigt");
+        var viktiga = EventFaltVitlista.TillJson(Assert.IsType<OkObjectResult>(await Controller().GetEvents(
+            null, null, null, DateTime.UtcNow.AddDays(-1), null, null, severity: ["Viktigt"], aktuella: true)).Value!);
+        Assert.Equal(gäller, viktiga.GetProperty("events").EnumerateArray().First().GetProperty("id").GetGuid());
+        Assert.Equal(2, viktiga.GetProperty("total").GetInt32());
+    }
+
     private EventsController Controller() => new(_db, Substitute.For<IHttpClientFactory>());
 
     private async Task<List<AmnesRad>> PerÄmne(string? platser = null, DateTime? from = null) =>
@@ -186,7 +221,7 @@ public sealed class AmnesOversiktTests : IDisposable
             await Controller().GetEvents(null, null, null, null, null, null, amne: amne, platser: platser)).Value)
             .GetProperty("total").GetInt32();
 
-    private Guid Lägg(int källa, string? plats, int minuter, string nivå = "Bra att veta", string? lan = null)
+    private Guid Lägg(int källa, string? plats, int minuter, string nivå = "Bra att veta", string? lan = null, int? gällerTill = null)
     {
         var nr = ++_nr;
         var händelse = new CanonicalEvent
@@ -201,6 +236,7 @@ public sealed class AmnesOversiktTests : IDisposable
             IsNational = plats is null,
             Severity = nivå,
             PublishedAt = DateTime.UtcNow.AddMinutes(-minuter),
+            GallerTill = gällerTill is { } till ? DateTime.UtcNow.AddMinutes(till) : null,
         };
         _db.Events.Add(händelse);
         _db.SaveChanges();

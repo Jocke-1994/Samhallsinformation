@@ -69,6 +69,7 @@ public class AppDbContext : DbContext
             entity.HasIndex(e => e.SourceId);
             entity.HasIndex(e => e.Geography);
             entity.HasIndex(e => e.PublishedAt);
+            entity.HasIndex(e => e.GallerTill);
         });
 
         modelBuilder.Entity<Source>(entity =>
