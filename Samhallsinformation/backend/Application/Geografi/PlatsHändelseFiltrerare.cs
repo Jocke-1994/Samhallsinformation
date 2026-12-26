@@ -13,16 +13,18 @@ namespace Samhallsinformation.Application.Geografi;
 /// </summary>
 public static class PlatsHändelseFiltrerare
 {
-    public static bool GällerPlats(string plats, string? geography, bool isNational, int sourceId = 0)
+    public static bool GällerPlats(string plats, string? geography, bool isNational, int sourceId = 0, string? lan = null)
     {
         if (string.Equals(plats, "Nationellt", StringComparison.OrdinalIgnoreCase))
             return isNational;
 
         if (isNational) return false;
 
-        var träff = PlatsMatchare.Matcha(geography, sourceId);
-        if (träff is null) return false;
+        return PlatsMatchare.Träffar(geography, sourceId, lan).Any(träff => Gäller(träff, plats));
+    }
 
+    private static bool Gäller(PlatsTräff träff, string plats)
+    {
         if (string.Equals(träff.Namn, plats, StringComparison.OrdinalIgnoreCase))
             return true; // direkt kommun- eller länsträff
 

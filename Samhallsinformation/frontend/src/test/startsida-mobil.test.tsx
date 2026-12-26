@@ -352,10 +352,18 @@ describe('Ämnen', () => {
     rendera([], '/?amne=V%C3%A4der+och+natur')
     // En gång på startsidan under, och en gång i ämnet.
     expect(await screen.findAllByRole('button', { name: /Händelse storm/ })).toHaveLength(2)
-    expect(screen.getByText(/varningarna visas inte per plats än/)).toBeInTheDocument()
+    expect(screen.getByText(/SMHI anger län, inte kommun/)).toBeInTheDocument()
     expect(fetchEvents).toHaveBeenLastCalledWith(
       expect.objectContaining({ amne: 'Väder och natur', platser: ['Kungälv', 'Nationellt'] }),
     )
+  })
+
+  it('säger att det är tomt för platserna när ingen vädervarning gäller dem', async () => {
+    localStorage.setItem(VALDA_PLATSER_NYCKEL, JSON.stringify(['Göteborg']))
+    svar.sektioner = [{ plats: 'Göteborg', lan: null, handelser: [] }]
+    rendera([], '/?amne=V%C3%A4der+och+natur')
+    expect(await screen.findByText(/^Inget för Göteborg/)).toBeInTheDocument()
+    expect(screen.getByText(/SMHI anger län, inte kommun/)).toBeInTheDocument()
   })
 
   it('ett långt ämne går att ladda fler av', async () => {

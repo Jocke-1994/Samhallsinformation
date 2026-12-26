@@ -194,6 +194,9 @@ namespace Samhallsinformation.Migrations
                     b.Property<bool>("IsNational")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Lan")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("PublishedAt")
                         .HasColumnType("TEXT");
 

@@ -13,6 +13,10 @@ public class CanonicalEvent
     // Sparar originaldata för att uppfylla punkt 6 i din beskrivning
     public string RawData { get; set; } = string.Empty;
     public string? Geography { get; set; }
+
+    // Länen händelsen gäller, kommaseparerade ("Gävleborgs län,Västernorrlands län"), när
+    // källan själv anger dem vid sidan av platsnamnet. I dag bara SMHI. null = läs Geography.
+    public string? Lan { get; set; }
     public string? EventType { get; set; } // Källans egen händelsekategori, t.ex. Polisens "Misshandel"/"Trafikbrott" — underlag för framtida användarstyrd filtrering (FAS 4)
     public string Severity { get; set; } = "Bra att veta"; // Punkt 7 fallback
     public bool IsNational { get; set; }

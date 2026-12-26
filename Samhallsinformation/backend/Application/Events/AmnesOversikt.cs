@@ -25,7 +25,7 @@ public static class AmnesOversikt
         IReadOnlyCollection<string>? platser)
     {
         // Samma ort förekommer i många händelser, så varje ort prövas bara en gång.
-        var gällerPlats = new Dictionary<(string?, bool, int), bool>();
+        var gällerPlats = new Dictionary<(string?, bool, int, string?), bool>();
 
         var perÄmne = händelser
             .Where(e => ämneFörKälla.ContainsKey(e.SourceId))
@@ -49,10 +49,10 @@ public static class AmnesOversikt
         bool Räknas(CanonicalEvent e, string ämne)
         {
             if (platser is null || ÄrLarm(e, ämne)) return true;
-            var nyckel = (e.Geography, e.IsNational, e.SourceId);
+            var nyckel = (e.Geography, e.IsNational, e.SourceId, e.Lan);
             if (!gällerPlats.TryGetValue(nyckel, out var gäller))
                 gällerPlats[nyckel] = gäller = platser.Any(p =>
-                    PlatsHändelseFiltrerare.GällerPlats(p, e.Geography, e.IsNational, e.SourceId));
+                    PlatsHändelseFiltrerare.GällerPlats(p, e.Geography, e.IsNational, e.SourceId, e.Lan));
             return gäller;
         }
     }

@@ -73,10 +73,10 @@ export function sökKällor(
     .sort((a, b) => a.namn.localeCompare(b.namn, 'sv'))
 }
 
-/** Källor som inte anger ort på ett sätt som platsfiltret kan läsa saknas bland träffarna. */
+/** Det som inte hör till någon kommun eller något län saknas bland träffarna. */
 export function sökförbehåll(platser: string[]): string | null {
   if (platser.length === 0) return null
-  return 'Trafik anges per län, ibland utan plats, och vädervarningar per område. De kan därför saknas här.'
+  return 'Trafik anges per län, ibland utan plats, och vädervarningar till havs hör inte till något län. De kan därför saknas här.'
 }
 
 const MAX_FÖRSLAG = 4

@@ -69,7 +69,7 @@ public class PlatsKatalogByggerTests
         Assert.All(katalog.Where(p => p.Nivå != PlatsKatalogNivå.Nationellt), p => Assert.False(p.Aktiv));
     }
 
-    // SMHI:s fria text (medvetet olöst, se PlatsMatchare) ska inte räknas
+    // Fri text utan angivna län ska inte räknas
     // någonstans — varken som en plats eller som Nationellt.
     [Fact]
     public void Bygg_OlöstGeografi_RäknasIngenstans()
@@ -77,6 +77,17 @@ public class PlatsKatalogByggerTests
         var katalog = PlatsKatalogBygger.Bygg([("Delar av Gävleborgs län", false)]);
 
         Assert.All(katalog, p => Assert.False(p.Aktiv));
+    }
+
+    [Fact]
+    public void Bygg_AngivnaLän_RäknasEnGångPåVarjeLänOchDessKommuner()
+    {
+        var katalog = PlatsKatalogBygger.ByggPerKälla(
+            [("Stora delar av södra Norrland", false, 10, "Gävleborgs län,Västernorrlands län")]);
+
+        foreach (var namn in new[] { "Gävleborgs län", "Västernorrlands län", "Gävle", "Sundsvall" })
+            Assert.Equal(1, katalog.Single(p => p.Namn == namn).AntalHändelser);
+        Assert.False(katalog.Single(p => p.Namn == "Umeå").Aktiv);
     }
 
     [Fact]
@@ -102,9 +113,9 @@ public class PlatsKatalogByggerTests
         const int tv = PlatsMatchare.TrafikverketSourceId;
         var katalog = PlatsKatalogBygger.ByggPerKälla(
         [
-            ("Skåne Väg 19", false, tv),
-            ("Skåne E6", false, tv),
-            ("Malmö", false, 1), // Polisen
+            ("Skåne Väg 19", false, tv, null),
+            ("Skåne E6", false, tv, null),
+            ("Malmö", false, 1, null), // Polisen
         ]);
 
         Assert.Equal(2, katalog.Single(p => p.Namn == "Skåne län").AntalHändelser);

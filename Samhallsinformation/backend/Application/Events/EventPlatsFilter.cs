@@ -23,7 +23,7 @@ public static class EventPlatsFilter
         // Reglerna går inte att översätta till SQL. De prövas därför på de ortsnamn som
         // förekommer, som är mycket färre än händelserna.
         var orter = await query
-            .Where(e => !e.IsNational && e.Geography != null)
+            .Where(e => !e.IsNational && e.Lan == null && e.Geography != null)
             .Select(e => new { e.Geography, Trafik = e.SourceId == PlatsMatchare.TrafikverketSourceId })
             .Distinct()
             .ToListAsync();
@@ -34,12 +34,24 @@ public static class EventPlatsFilter
             .ToLookup(o => o.Trafik, o => o.Geography!);
         var trafikensOrter = träffar[true].ToList();
         var övrigasOrter = träffar[false].ToList();
+
+        // Har källan angett länen gäller de i stället för ortsnamnet.
+        var angivnaLän = await query
+            .Where(e => !e.IsNational && e.Lan != null)
+            .Select(e => e.Lan!)
+            .Distinct()
+            .ToListAsync();
+        var valdaLän = angivnaLän
+            .Where(l => platser.Any(p => PlatsHändelseFiltrerare.GällerPlats(p, null, isNational: false, lan: l)))
+            .ToList();
+
         var nationellt = platser.Contains("Nationellt", StringComparer.OrdinalIgnoreCase);
 
         return query.Where(e =>
             (e.IsNational
                 && (nationellt || (medHelaLandet && e.SourceId != PlatsMatchare.TrafikverketSourceId)))
-            || (!e.IsNational && e.Geography != null
+            || (!e.IsNational && e.Lan != null && valdaLän.Contains(e.Lan))
+            || (!e.IsNational && e.Lan == null && e.Geography != null
                 && ((e.SourceId == PlatsMatchare.TrafikverketSourceId && trafikensOrter.Contains(e.Geography))
                     || (e.SourceId != PlatsMatchare.TrafikverketSourceId && övrigasOrter.Contains(e.Geography)))));
     }

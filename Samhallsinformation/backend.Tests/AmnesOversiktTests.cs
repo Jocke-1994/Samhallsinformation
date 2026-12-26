@@ -155,6 +155,24 @@ public sealed class AmnesOversiktTests : IDisposable
         Assert.Equal(väntat, await Total(platser: platser));
     }
 
+    // SMHI:s områden. Länen avgör, inte områdets namn, och havet hör inte till någon plats.
+    [Theory]
+    [InlineData("Gävle", 1)]
+    [InlineData("Gävleborgs län", 1)]
+    [InlineData("Gävle,Sundsvall", 1)]      // samma varning, en gång
+    [InlineData("Umeå", 0)]
+    [InlineData("Nationellt", 0)]
+    [InlineData(null, 2)]
+    public async Task WarningWithCounties_IsFoundInThoseCounties(string? platser, int väntat)
+    {
+        _db.Sources.Add(Källa(10, "SMHI"));
+        Lägg(10, "Stora delar av södra Norrland", minuter: 10, lan: "Gävleborgs län,Västernorrlands län");
+        Lägg(10, "Södra Bottenhavet", minuter: 20);
+
+        Assert.Equal(väntat, await Total(platser: platser));
+        Assert.Equal(väntat, Rad(await PerÄmne(platser), "Väder och natur").Antal);
+    }
+
     private EventsController Controller() => new(_db, Substitute.For<IHttpClientFactory>());
 
     private async Task<List<AmnesRad>> PerÄmne(string? platser = null, DateTime? from = null) =>
@@ -168,7 +186,7 @@ public sealed class AmnesOversiktTests : IDisposable
             await Controller().GetEvents(null, null, null, null, null, null, amne: amne, platser: platser)).Value)
             .GetProperty("total").GetInt32();
 
-    private Guid Lägg(int källa, string? plats, int minuter, string nivå = "Bra att veta")
+    private Guid Lägg(int källa, string? plats, int minuter, string nivå = "Bra att veta", string? lan = null)
     {
         var nr = ++_nr;
         var händelse = new CanonicalEvent
@@ -179,6 +197,7 @@ public sealed class AmnesOversiktTests : IDisposable
             Content = "x",
             Url = $"https://example.test/{nr}",
             Geography = plats,
+            Lan = lan,
             IsNational = plats is null,
             Severity = nivå,
             PublishedAt = DateTime.UtcNow.AddMinutes(-minuter),

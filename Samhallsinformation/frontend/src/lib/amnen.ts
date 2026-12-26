@@ -46,21 +46,21 @@ export function senasteText(senaste: CanonicalEvent[], slåsIhop: boolean): stri
   return första?.typ === 'grupp' ? gruppText(första) : senaste[0].title
 }
 
-// Källor som inte anger ort på ett sätt som platsfiltret kan läsa. Där betyder tomt
-// inte att inget har hänt, och det ska synas.
+// Källor som inte anger kommun. Där kan något saknas eller gälla en annan del av länet,
+// och det ska synas.
 const VÄDERÄMNE = 'Väder och natur'
 
 /** Trafikverket anger län men inte kommun, så en vald kommun får aldrig någon trafik. */
-const saknarLän = (ämne: string, platser: string[]) =>
+export const saknarLän = (ämne: string, platser: string[]) =>
   ämne === TRAFIKÄMNE && platser.length > 0 && !platser.some((p) => p.endsWith(' län'))
 
-/** SMHI anger områden som "Södra Bottenhavet" och "Delar av Gävleborgs län". */
-const saknarOrt = (ämne: string, platser: string[]) => ämne === VÄDERÄMNE && platser.length > 0
+/** SMHI anger län, och havsområden som inte hör till något län. */
+const barLän = (ämne: string, platser: string[]) => ämne === VÄDERÄMNE && platser.length > 0
 
 /** På kortet, när ämnet inte har något i dag. */
 export function tomtKort(ämne: string, platser: string[]): string {
   if (saknarLän(ämne, platser)) return 'Välj ditt län för att se trafiken'
-  if (saknarOrt(ämne, platser)) return 'Varningar visas inte per plats än'
+  if (barLän(ämne, platser)) return 'Inget för dina platser i dag'
   return 'Inget nytt i dag'
 }
 
@@ -68,8 +68,8 @@ export function tomtKort(ämne: string, platser: string[]): string {
 export function platsförbehåll(ämne: string, platser: string[]): string | null {
   if (saknarLän(ämne, platser))
     return 'Trafikverket anger län, inte kommun. Välj ditt län som plats för att se trafiken där.'
-  if (saknarOrt(ämne, platser))
-    return 'SMHI anger områden, inte kommun, så varningarna visas inte per plats än. Ta bort dina platser för att se alla.'
+  if (barLän(ämne, platser))
+    return 'SMHI anger län, inte kommun, så en varning kan gälla en annan del av länet. Ta bort dina platser för att även se varningar till havs.'
   return null
 }
 
