@@ -1,7 +1,6 @@
 import type { CanonicalEvent, Source } from '../types'
 import { gruppensAmne, matcharSok } from './amnesMeny'
-import { dagsetikett, ingress } from './tidslinje'
-import { klockslag } from './tid'
+import { ingress } from './tidslinje'
 
 // Sök i den nya designen (flaggan ny_design): texterna på träffarna och de senaste
 // sökningarna, som bara sparas i webbläsaren.
@@ -49,15 +48,6 @@ export function träffrad(e: CanonicalEvent, sökt: string): string | null {
   if (plats <= FÖRE_TRÄFF) return text
   const början = text.indexOf(' ', plats - FÖRE_TRÄFF)
   return `… ${text.slice(början < plats ? början + 1 : plats)}`
-}
-
-/** "11:50" i dag, annars "i går" eller "15 dec". */
-export function träfftid(iso: string, nu: Date): string {
-  const etikett = dagsetikett(iso, nu)
-  if (etikett === 'I dag') return klockslag(iso)
-  if (etikett === 'I går') return 'i går'
-  const dag = new Date(iso)
-  return `${dag.getDate()} ${dag.toLocaleDateString('sv-SE', { month: 'long' }).slice(0, 3)}`
 }
 
 /** Källorna där alla sökta ord finns i namnet eller ämnet, i bokstavsordning. */

@@ -1,5 +1,6 @@
 import type { CanonicalEvent } from '../types'
 import { visarSök } from './bottenmeny'
+import { ärAktuell } from './laget'
 
 // Startsidan på dator i den nya designen (flaggan ny_design): vilken lista som
 // visas i mittkolumnen. Den står i adressen, så att tillbakaknappen, push-länkar
@@ -117,7 +118,7 @@ export function dagsantal(
   kritiska: { id: string }[],
   nu: Date,
 ): Dagsantal {
-  const iDag = händelser.filter((e) => ärIDag(e, nu))
+  const iDag = händelser.filter((e) => ärAktuell(e, nu))
   const allaKritiska = [...kritiska, ...iDag.filter((e) => e.severity === 'Kritisk')]
   return {
     kritisk: new Set(allaKritiska.map((e) => e.id)).size,

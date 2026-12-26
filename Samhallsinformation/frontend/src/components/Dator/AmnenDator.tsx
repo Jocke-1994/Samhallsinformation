@@ -3,7 +3,7 @@ import { useFlags } from '../../context/FeatureFlagsContext'
 import type { useAmnenIDag } from '../../hooks/useAmnen'
 import { senasteText, tomtKort } from '../../lib/amnen'
 import { vyAdress } from '../../lib/datorvy'
-import { klockslag } from '../../lib/tid'
+import { kortTid } from '../../lib/tidslinje'
 import { OkantListaMeddelande } from '../NewsFeed/FlodesLage'
 import { KORT } from './stil'
 
@@ -12,10 +12,11 @@ interface Props {
   ämnen: string[]
   iDag: ReturnType<typeof useAmnenIDag>
   platser: string[]
+  nu: number
 }
 
 /** Alla ämnen i mittkolumnen på dator: antalet i dag och det senaste. */
-export default function AmnenDator({ ämnen, iDag, platser }: Props) {
+export default function AmnenDator({ ämnen, iDag, platser, nu }: Props) {
   const flaggor = useFlags()
   return (
     <>
@@ -47,7 +48,7 @@ export default function AmnenDator({ ämnen, iDag, platser }: Props) {
                   <>
                     <span className="block mt-1.5 text-xs text-slate-500">
                       {rad?.senaste.length ? 'Senast' : 'Hela landet'}{' '}
-                      {klockslag(senast.publishedAt)}
+                      {kortTid(senast.publishedAt, new Date(nu))}
                     </span>
                     <span className="text-sm font-semibold leading-snug line-clamp-2 break-words">
                       {senasteText(rad?.senaste ?? [], flaggor.flode_ihopslagning) || senast.title}

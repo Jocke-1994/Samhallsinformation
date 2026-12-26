@@ -182,6 +182,7 @@ export default function Platsfilter({ sources, onÄndrat }: Props) {
                     sourceShortName={sourceMap[event.sourceId]}
                     sourceAmne={amneMap[event.sourceId]}
                     viewMode="allt"
+                    visaDag
                   />
                   {ärÄrvdLänsvarning(sek, event) && (
                     <span className="inline-flex mt-1 ml-1 text-[11px] font-semibold text-violet-600 bg-violet-50 dark:bg-violet-950/40 px-2.5 py-1 rounded-full">

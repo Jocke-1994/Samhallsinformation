@@ -304,6 +304,20 @@ describe('menyn och högerkolumnen', () => {
     expect(höger.getByText('Viktigt').parentElement).toHaveTextContent('1')
   })
 
+  it('visar en äldre varning som gäller överst, och säger inte att inget har hänt', async () => {
+    localStorage.setItem(VALDA_PLATSER_NYCKEL, JSON.stringify(['Kungälv']))
+    const varning = (id: string, slutar: number) =>
+      händelse(id, 21, 9, {
+        severity: 'Viktigt',
+        gallerTill: new Date(2026, 11, slutar).toISOString(),
+      })
+    svar.platsens = [varning('gäller', 25)]
+    rendera()
+    const gäller = await mitten().findByRole('region', { name: 'Gäller fortfarande' })
+    expect(gäller).toHaveTextContent(/21 dec.*Händelse gäller/)
+    expect(mitten().queryByText('Inget nytt i dag än.')).not.toBeInTheDocument()
+  })
+
   it('visar kontorutan för besökare tills den stängs', async () => {
     const user = rendera()
     expect(screen.queryByRole('link', { name: 'Mitt flöde' })).not.toBeInTheDocument()

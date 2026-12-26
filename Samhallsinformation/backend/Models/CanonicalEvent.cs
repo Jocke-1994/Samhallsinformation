@@ -17,6 +17,10 @@ public class CanonicalEvent
     // Länen händelsen gäller, kommaseparerade ("Gävleborgs län,Västernorrlands län"), när
     // källan själv anger dem vid sidan av platsnamnet. I dag bara SMHI. null = läs Geography.
     public string? Lan { get; set; }
+
+    // När händelsen slutar gälla, om källan säger det. I dag bara SMHI:s varningar.
+    // null = räkna från PublishedAt (se AktuellaHandelser).
+    public DateTime? GallerTill { get; set; }
     public string? EventType { get; set; } // Källans egen händelsekategori, t.ex. Polisens "Misshandel"/"Trafikbrott" — underlag för framtida användarstyrd filtrering (FAS 4)
     public string Severity { get; set; } = "Bra att veta"; // Punkt 7 fallback
     public bool IsNational { get; set; }

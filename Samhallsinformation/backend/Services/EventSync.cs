@@ -72,6 +72,19 @@ public static class EventSync
         var updated = 0;
         var insertedEvents = new List<CanonicalEvent>();
 
+        // En källa som anger sluttid listar det som gäller just nu (SMHI). Det som har
+        // försvunnit ur listan i förtid är återkallat och slutar gälla direkt.
+        var nu = DateTime.UtcNow;
+        var återkallade = await db.Events
+            .Where(e => e.SourceId == ingestor.Source.Id && e.GallerTill > nu && !externalIds.Contains(e.ExternalId))
+            .ToListAsync(ct);
+        foreach (var händelse in återkallade)
+        {
+            händelse.GallerTill = nu;
+            händelse.UpdatedAt = nu;
+            updated++;
+        }
+
         foreach (var incoming in events)
         {
             if (existingByExternalId.TryGetValue(incoming.ExternalId, out var current))
@@ -87,6 +100,7 @@ public static class EventSync
                     current.RawData = incoming.RawData;
                     current.Geography = incoming.Geography;
                     current.Lan = incoming.Lan;
+                    current.GallerTill = incoming.GallerTill;
                     current.EventType = incoming.EventType;
                     current.Severity = incoming.Severity;
                     current.IsNational = incoming.IsNational;
@@ -108,6 +122,7 @@ public static class EventSync
                     current.RawData = incoming.RawData;
                     current.Geography = incoming.Geography;
                     current.Lan = incoming.Lan;
+                    current.GallerTill = incoming.GallerTill;
                     current.EventType = incoming.EventType;
                     current.Severity = incoming.Severity;
                     current.IsNational = incoming.IsNational;
@@ -135,6 +150,7 @@ public static class EventSync
         || current.Url != incoming.Url
         || current.Geography != incoming.Geography
         || current.Lan != incoming.Lan
+        || current.GallerTill != incoming.GallerTill
         || current.EventType != incoming.EventType
         || current.Severity != incoming.Severity
         || current.IsNational != incoming.IsNational;

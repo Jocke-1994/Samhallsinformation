@@ -60,7 +60,7 @@ const barLän = (ämne: string, platser: string[]) => ämne === VÄDERÄMNE && p
 /** På kortet, när ämnet inte har något i dag. */
 export function tomtKort(ämne: string, platser: string[]): string {
   if (saknarLän(ämne, platser)) return 'Välj ditt län för att se trafiken'
-  if (barLän(ämne, platser)) return 'Inget för dina platser i dag'
+  if (barLän(ämne, platser)) return 'Inget för dina platser just nu'
   return 'Inget nytt i dag'
 }
 

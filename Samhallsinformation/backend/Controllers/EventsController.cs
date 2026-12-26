@@ -39,7 +39,8 @@ public class EventsController : ControllerBase
         [FromQuery] string? amne = null,
         [FromQuery] string? platser = null,
         [FromQuery] string? sokord = null,
-        [FromQuery] bool medHelaLandet = false)
+        [FromQuery] bool medHelaLandet = false,
+        [FromQuery] bool aktuella = false)
     {
         if (pageSize > 100) pageSize = 100;
         if (page < 1) page = 1;
@@ -79,7 +80,10 @@ public class EventsController : ControllerBase
         if (from.HasValue)
         {
             var fromUtc = UtcDateTime.Ensure(from.Value);
-            query = query.Where(e => e.PublishedAt >= fromUtc);
+            // aktuella: även äldre varningar som fortfarande gäller, men inte de som slutat.
+            query = aktuella
+                ? query.Aktuella(fromUtc, DateTime.UtcNow)
+                : query.Where(e => e.PublishedAt >= fromUtc);
         }
 
         if (to.HasValue)
@@ -113,7 +117,10 @@ public class EventsController : ControllerBase
 
         var total = await query.CountAsync();
         var events = await query
-            .OrderByDescending(e => e.PublishedAt)
+            // Med aktuella kommer varningar med sluttid först, annars kan de hamna på en sida
+            // som aldrig hämtas.
+            .OrderByDescending(e => aktuella && e.GallerTill != null)
+            .ThenByDescending(e => e.PublishedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
@@ -124,6 +131,7 @@ public class EventsController : ControllerBase
     // Antal händelser och de senaste per ämne mellan `from` och `to` (besökarens dygn),
     // för sidan Ämnen och siffrorna i menyn. `to` behövs för varningar och vägarbeten som
     // är daterade framåt. Högst två dygn bakåt, så att ett anrop aldrig läser hela tabellen.
+    // En varning som fortfarande gäller räknas även om den är äldre.
     [HttpGet("per-amne")]
     public async Task<IActionResult> GetPerÄmne(
         [FromQuery] DateTime? from = null,
@@ -138,7 +146,8 @@ public class EventsController : ControllerBase
         var ämneFörKälla = await PubliceradeKällorsÄmnen();
         var källor = ämneFörKälla.Keys.ToList();
         var händelser = await _db.Events.AsNoTracking()
-            .Where(e => källor.Contains(e.SourceId) && e.PublishedAt >= fromUtc && e.PublishedAt < toUtc)
+            .Where(e => källor.Contains(e.SourceId) && e.PublishedAt < toUtc)
+            .Aktuella(fromUtc, DateTime.UtcNow)
             .OrderByDescending(e => e.PublishedAt)
             .ToListAsync();
 

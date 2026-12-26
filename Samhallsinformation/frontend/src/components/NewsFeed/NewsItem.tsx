@@ -7,6 +7,8 @@ import { useAuth } from '../../context/AuthContext'
 import { useSavedEvents } from '../../context/SavedEventsContext'
 import { useFlags } from '../../context/FeatureFlagsContext'
 import { useHändelseÅtgärder } from '../../hooks/useHandelseAtgarder'
+import { klockslag } from '../../lib/tid'
+import { kortTid } from '../../lib/tidslinje'
 import HandelseText from './HandelseText'
 
 interface Props {
@@ -20,6 +22,8 @@ interface Props {
   checkbox?: { checked: boolean; onChange: () => void }
   /** Öppnad via en push-djuplänk: visas utfälld, scrollas fram och får en ram. */
   markerad?: boolean
+  /** Skriver ut dagen för det som inte är från i dag, i listor utan dagsrubriker. */
+  visaDag?: boolean
 }
 
 const SEVERITY_CONFIG = {
@@ -42,8 +46,11 @@ const SOURCE_BORDER: Record<number, string> = {
   5: 'border-l-orange-400',
 }
 
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
+/** "09:37" i dag, annars "i går 09:37" eller "23 dec 09:37". */
+function tidMedDag(iso: string): string {
+  const tid = klockslag(iso)
+  const dag = kortTid(iso, new Date())
+  return dag === tid ? tid : `${dag} ${tid}`
 }
 
 const contentP = 'text-sm text-slate-600 dark:text-slate-300 leading-relaxed'
@@ -57,6 +64,7 @@ export default function NewsItem({
   viewMode = 'allt',
   checkbox,
   markerad = false,
+  visaDag = false,
 }: Props) {
   const { isLoggedIn } = useAuth()
   const flaggor = useFlags()
@@ -152,7 +160,9 @@ export default function NewsItem({
             </span>
           )}
 
-          <span className="shrink-0">{formatTime(event.publishedAt)}</span>
+          <span className="shrink-0">
+            {visaDag ? tidMedDag(event.publishedAt) : klockslag(event.publishedAt)}
+          </span>
 
           {flaggor.kallor_polisen_filter && (polisenTyp || polisenOmrade) && (
             <div onClick={(e) => e.stopPropagation()}>

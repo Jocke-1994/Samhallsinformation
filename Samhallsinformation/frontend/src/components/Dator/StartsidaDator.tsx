@@ -16,9 +16,9 @@ import { useMittFlode, useSparatFlode, type ServerFlode } from '../../hooks/useS
 import { antalPerÄmne } from '../../lib/amnen'
 import { grupperaKällor } from '../../lib/amnesMeny'
 import { läsVy, platserText, stor, vyAdress, vyNamn } from '../../lib/datorvy'
-import { läsValdaPlatser } from '../../lib/laget'
+import { gällerSedanTidigare, läsValdaPlatser } from '../../lib/laget'
 import { sparaSökning, sökförslag } from '../../lib/sok'
-import { klockslag } from '../../lib/tid'
+import { kortTid } from '../../lib/tidslinje'
 import { citat, formatUtfärdat, säkerLänk, utanCitattecken } from '../../lib/viktigtNu'
 import type { CanonicalEvent, Source } from '../../types'
 import { AmnetsLage, LaddaFler, OkantListaMeddelande } from '../NewsFeed/FlodesLage'
@@ -186,7 +186,7 @@ export default function StartsidaDator() {
       return (
         <>
           <Rubrik text="Ämnen" sida={`${stor(platserText(visadePlatser))} · i dag`} />
-          <AmnenDator ämnen={ämnen} iDag={iDag} platser={visadePlatser} />
+          <AmnenDator ämnen={ämnen} iDag={iDag} platser={visadePlatser} nu={nu} />
         </>
       )
     if (vy.typ === 'ämne') {
@@ -255,18 +255,20 @@ export default function StartsidaDator() {
     const kritiska = new Set(läge.kritiska.map((e) => e.id))
     const händelser = platsernas.filter((e) => !kritiska.has(e.id))
     const harIDag = händelser.some(
-      (e) => new Date(e.publishedAt).toDateString() === dagen.toDateString(),
+      (e) =>
+        gällerSedanTidigare(e, dagen) ||
+        new Date(e.publishedAt).toDateString() === dagen.toDateString(),
     )
     const källor = new Set(platsernas.map((e) => källnamn[e.sourceId]).filter(Boolean)).size
     return (
       <>
-        <KritiskaHändelser händelser={läge.kritiska} källnamn={källnamn} onÖppna={öppna} />
+        <KritiskaHändelser händelser={läge.kritiska} källnamn={källnamn} nu={nu} onÖppna={öppna} />
         <Rubrik
           text={`I dag i ${platserText(visadePlatser)}`}
           sida={källor > 0 && !platsfel ? `${källor} av ${källgrupper.size} källor` : ''}
         />
         {platsfel || (!harIDag && <Notis>Inget nytt i dag än.</Notis>)}
-        <FlodeLista {...lista} händelser={händelser} döljIDag />
+        <FlodeLista {...lista} händelser={händelser} iDag />
       </>
     )
   }
@@ -490,10 +492,12 @@ function KritiskaMeddelanden({
 function KritiskaHändelser({
   händelser,
   källnamn,
+  nu,
   onÖppna,
 }: {
   händelser: CanonicalEvent[]
   källnamn: Record<number, string>
+  nu: number
   onÖppna: (id: string) => void
 }) {
   if (händelser.length === 0) return null
@@ -502,7 +506,7 @@ function KritiskaHändelser({
       {händelser.map((e) => (
         <RodRuta
           key={e.id}
-          rad={`Kritisk · ${källnamn[e.sourceId] ?? 'Okänd källa'} ${klockslag(e.publishedAt)}`}
+          rad={`Kritisk · ${källnamn[e.sourceId] ?? 'Okänd källa'} ${kortTid(e.publishedAt, new Date(nu))}`}
           rubrik={e.title}
           text={citat(e.content)}
           korta
@@ -542,7 +546,12 @@ function Mittflöde({
   const kritiska = new Set(dölj.map((e) => e.id))
   return (
     <>
-      <KritiskaHändelser händelser={dölj} källnamn={lista.källnamn} onÖppna={lista.onÖppna} />
+      <KritiskaHändelser
+        händelser={dölj}
+        källnamn={lista.källnamn}
+        nu={lista.nu}
+        onÖppna={lista.onÖppna}
+      />
       <Rubrik
         text="Mitt flöde"
         sida={antal > 0 ? `${antal} ${antal === 1 ? 'källa' : 'källor'}` : ''}

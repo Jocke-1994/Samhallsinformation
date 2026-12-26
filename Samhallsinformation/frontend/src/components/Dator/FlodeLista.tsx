@@ -1,8 +1,16 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useFlags } from '../../context/FeatureFlagsContext'
 import { postId, slåIhop, type Flödespost, type Händelsegrupp } from '../../lib/ihopslagning'
+import { gällerSedanTidigare } from '../../lib/laget'
 import { klockslag } from '../../lib/tid'
-import { dagsetikett, delaIDagar, gruppText, ingress, platsnamn } from '../../lib/tidslinje'
+import {
+  dagsetikett,
+  delaIDagar,
+  gruppText,
+  ingress,
+  kortTid,
+  platsnamn,
+} from '../../lib/tidslinje'
 import type { CanonicalEvent } from '../../types'
 import Allvarspill from '../NewsFeed/Allvarspill'
 import { KORT } from './stil'
@@ -79,23 +87,29 @@ interface ListaProps {
   onÖppna: (id: string) => void
 }
 
-/** Uppdelad på dagar. `döljIDag` när rubriken ovanför redan säger "i dag". */
+/**
+ * Uppdelad på dagar. `iDag` när rubriken ovanför redan säger "i dag": då står äldre
+ * varningar som fortfarande gäller överst, under en egen rubrik.
+ */
 export default function FlodeLista({
   händelser,
   källnamn,
   nu,
   onÖppna,
-  döljIDag = false,
-}: ListaProps & { döljIDag?: boolean }) {
+  iDag = false,
+}: ListaProps & { iDag?: boolean }) {
   const flaggor = useFlags()
+  const dagen = new Date(nu)
+  const gäller = iDag ? händelser.filter((e) => gällerSedanTidigare(e, dagen)) : []
+  const övriga = händelser.filter((e) => !gäller.includes(e))
   const poster: Flödespost[] = flaggor.flode_ihopslagning
-    ? slåIhop(händelser)
-    : händelser.map((event) => ({ typ: 'händelse' as const, event }))
+    ? slåIhop(övriga)
+    : övriga.map((event) => ({ typ: 'händelse' as const, event }))
 
-  const enRad = (e: CanonicalEvent) => (
+  const enRad = (e: CanonicalEvent, tid = klockslag(e.publishedAt)) => (
     <Rad
       key={e.id}
-      tid={klockslag(e.publishedAt)}
+      tid={tid}
       källa={källnamn[e.sourceId] ?? 'Okänd källa'}
       plats={platsnamn(e)}
       text={e.title}
@@ -105,9 +119,9 @@ export default function FlodeLista({
     />
   )
 
-  return delaIDagar(poster, new Date(nu)).map((dag) => (
+  const dagar = delaIDagar(poster, dagen).map((dag) => (
     <section key={dag.nyckel} aria-label={dag.etikett}>
-      {!(döljIDag && dag.etikett === 'I dag') && (
+      {!(iDag && gäller.length === 0 && dag.etikett === 'I dag') && (
         <h2 className="mt-4 mb-2 text-[13px] font-semibold text-slate-500">{dag.etikett}</h2>
       )}
       <ul className={`${KORT} overflow-hidden`}>
@@ -126,6 +140,20 @@ export default function FlodeLista({
       </ul>
     </section>
   ))
+
+  return (
+    <>
+      {gäller.length > 0 && (
+        <section aria-label="Gäller fortfarande">
+          <h2 className="mt-4 mb-2 text-[13px] font-semibold text-slate-500">Gäller fortfarande</h2>
+          <ul className={`${KORT} overflow-hidden`}>
+            {gäller.map((e) => enRad(e, kortTid(e.publishedAt, dagen)))}
+          </ul>
+        </section>
+      )}
+      {dagar}
+    </>
+  )
 }
 
 /** Flera småhändelser från samma källa och ort. Ett klick visar dem en och en. */
@@ -153,7 +181,7 @@ function Grupprad({
       under={
         öppen && (
           <ul id={id} className="pl-[60px] not-dark:bg-slate-50 dark:bg-slate-950">
-            {grupp.händelser.map(enRad)}
+            {grupp.händelser.map((e) => enRad(e))}
           </ul>
         )
       }

@@ -60,6 +60,19 @@ describe('dagensLäge', () => {
     expect(läge.viktiga.map((e) => e.id)).toEqual(['c', 'a'])
   })
 
+  it('en varning är med tills den slutar gälla, oavsett när den publicerades', () => {
+    const varning = (id: string, publicerad: Date, slutar: Date) => ({
+      ...händelse(id, 'Viktigt', publicerad),
+      gallerTill: slutar.toISOString(),
+    })
+    const läge = dagensLäge(
+      [varning('gäller', iGår, iDag(18)), varning('slut', iDag(9), iDag(14))],
+      null,
+      NU,
+    )
+    expect(läge.viktiga.map((e) => e.id)).toEqual(['gäller'])
+  })
+
   it('med valda platser kommer viktiga från platserna men kritiska från hela flödet', () => {
     const läge = dagensLäge(
       [händelse('k', 'Kritisk', iDag(10)), händelse('rikets', 'Viktigt', iDag(11))],

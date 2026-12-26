@@ -70,6 +70,15 @@ describe('antal', () => {
     ).toEqual({ kritisk: 1, viktigt: 1, övrigt: 1 })
   })
 
+  it('räknar en varning från i går som fortfarande gäller', () => {
+    const slutar = (timme: number) => new Date(2026, 11, 23, timme).toISOString()
+    const varningar = [
+      händelse(22, { severity: 'Viktigt', gallerTill: slutar(23) }),
+      händelse(23, { severity: 'Viktigt', gallerTill: slutar(1) }),
+    ]
+    expect(dagsantal(varningar, [], NU).viktigt).toBe(1)
+  })
+
   it('vet när flödet inte räcker hela dagen', () => {
     expect(täckerHelaDagen([händelse(23), händelse(23)], 2, NU)).toBe(false)
     expect(täckerHelaDagen([händelse(23), händelse(22)], 2, NU)).toBe(true)

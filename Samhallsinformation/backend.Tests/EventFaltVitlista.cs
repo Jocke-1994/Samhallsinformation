@@ -11,7 +11,7 @@ internal static class EventFaltVitlista
     // Exakt de fält frontend läser (CanonicalEvent i frontend/src/types/index.ts).
     // Ett nytt fält i databasmodellen ska INTE synas utåt förrän någon lägger till det här.
     public static readonly string[] TillatnaEventFalt =
-        ["content", "eventType", "geography", "id", "isNational", "publishedAt", "severity", "sourceId", "title", "url"];
+        ["content", "eventType", "gallerTill", "geography", "id", "isNational", "publishedAt", "severity", "sourceId", "title", "url"];
 
     // Samma JSON-inställningar som ASP.NET Core använder för svaren (camelCase).
     private static readonly JsonSerializerOptions Webb = new(JsonSerializerDefaults.Web);
