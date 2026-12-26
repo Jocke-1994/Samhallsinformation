@@ -47,10 +47,12 @@ describe('tomma ämnen', () => {
     expect(platsförbehåll(trafik, ['Kungälv'])).toContain('Välj ditt län')
   })
 
-  it('säger att vädret inte går att visa per plats, i stället för att det är lugnt', () => {
-    expect(tomtKort('Väder och natur', ['Gävle'])).toBe('Varningar visas inte per plats än')
-    expect(platsförbehåll('Väder och natur', ['Gävle'])).toContain('SMHI anger områden')
+  it('säger att vädervarningar gäller län och att de till havs saknas', () => {
+    expect(tomtKort('Väder och natur', ['Gävle'])).toBe('Inget för dina platser i dag')
     expect(tomtKort('Väder och natur', [])).toBe('Inget nytt i dag')
+    expect(platsförbehåll('Väder och natur', ['Gävle'])).toContain('SMHI anger län')
+    expect(platsförbehåll('Väder och natur', ['Gävle'])).toContain('till havs')
+    expect(platsförbehåll('Väder och natur', [])).toBeNull()
   })
 
   it('säger annars att inget har hänt', () => {

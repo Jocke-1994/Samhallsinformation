@@ -1,5 +1,5 @@
 import type { ServerFlode } from '../../hooks/useServerFlode'
-import { platsförbehåll, tomLista } from '../../lib/amnen'
+import { platsförbehåll, saknarLän, tomLista } from '../../lib/amnen'
 import type { Platsstatus } from '../../lib/laget'
 
 // Meddelanden och knappar för flöden som hämtas från servern (Mitt flöde och
@@ -60,7 +60,7 @@ export function AmnetsLage({
           onForsokIgen={onForsokLarmIgen}
         />
       )}
-      {!fel && flode.events.length === 0 && !(klart && förbehåll) && (
+      {!fel && flode.events.length === 0 && !(klart && saknarLän(ämne, platser)) && (
         <p role="status" className="py-4 text-sm text-slate-600">
           {klart ? tomLista(platser) : 'Hämtar händelser...'}
         </p>

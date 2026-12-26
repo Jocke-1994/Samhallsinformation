@@ -44,10 +44,10 @@ public class PlatserController : ControllerBase
         var gräns = DateTime.UtcNow - Fönster;
         var senasteHändelser = await _db.Events
             .Where(e => publishedSourceIds.Contains(e.SourceId) && e.PublishedAt >= gräns)
-            .Select(e => new { e.Geography, e.IsNational, e.SourceId })
+            .Select(e => new { e.Geography, e.IsNational, e.SourceId, e.Lan })
             .ToListAsync();
 
-        var katalog = PlatsKatalogBygger.ByggPerKälla(senasteHändelser.Select(e => (e.Geography, e.IsNational, e.SourceId)));
+        var katalog = PlatsKatalogBygger.ByggPerKälla(senasteHändelser.Select(e => (e.Geography, e.IsNational, e.SourceId, e.Lan)));
 
         var resultat = katalog.Select(p => new
         {
@@ -97,7 +97,7 @@ public class PlatserController : ControllerBase
             plats,
             lan = KommunLan.LanForKommun.GetValueOrDefault(plats),
             handelser = senasteHändelser
-                .Where(e => PlatsHändelseFiltrerare.GällerPlats(plats, e.Geography, e.IsNational, e.SourceId))
+                .Where(e => PlatsHändelseFiltrerare.GällerPlats(plats, e.Geography, e.IsNational, e.SourceId, e.Lan))
                 .Take(MaxPerSektion)
                 .Select(EventDto.From) // publikt: bara vitlistan, aldrig RawData m.m. (#729)
                 .ToList(),

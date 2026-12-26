@@ -4,6 +4,7 @@ import { fetchPlatskatalog, fetchPlatsHandelser } from '../../api/platser'
 import type { CanonicalEvent, PlatsKatalogPost, PlatsSektion, Source } from '../../types'
 import NewsItem from './NewsItem'
 import { VALDA_PLATSER_NYCKEL, läsValdaPlatser } from '../../lib/laget'
+import { länFörGeografi } from '../Profile/MinaKallor/kallorUtils'
 
 // Senaste valet (beslut 8) — samma mönster som theme/cookie_consent: en
 // webbläsarlokal bekvämlighet för besökare utan konto, inget att synka mot
@@ -13,9 +14,10 @@ import { VALDA_PLATSER_NYCKEL, läsValdaPlatser } from '../../lib/laget'
 // för kommuner). Där är en händelse vars geography skiljer sig från kommunen
 // en länsvarning som ärvts in. Under ett läns egen plupp är allt direkta
 // träffar, även Trafikverkets "Skåne Väg 19" — inget märke där.
+// SMHI:s områden ("Stora delar av södra Norrland") är inte hela län och får
+// inget märke. Området står redan på händelsen.
 function ärÄrvdLänsvarning(sek: PlatsSektion, event: CanonicalEvent): boolean {
-  if (!sek.lan || !event.geography) return false
-  return event.geography.toLowerCase() !== sek.plats.toLowerCase()
+  return !!sek.lan && länFörGeografi(event.geography) !== null
 }
 
 interface Props {

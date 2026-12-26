@@ -3,6 +3,7 @@ namespace Samhallsinformation.Ingestors;
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
+using Samhallsinformation.Application.Geografi;
 using Samhallsinformation.Models;
 using Samhallsinformation.Helpers;
 
@@ -102,6 +103,7 @@ public class SmhiApiIngestor : IIngestor
                     Url = "https://www.smhi.se/vadret/vadret-i-sverige/varningar",
                     RawData = title + " | " + content,
                     Geography = areaName,
+                    Lan = BerördaLän(area.AffectedAreas),
                     Severity = MapSeverity(levelCode),
                 };
 
@@ -111,6 +113,15 @@ public class SmhiApiIngestor : IIngestor
         }
 
         return events;
+    }
+
+    // SMHI anger vilka län ett område ligger i, eller namnet på ett havsområde, som inte
+    // hör till något län. Sorterat, så att en ändrad ordning inte ser ut som en ändring.
+    private static string? BerördaLän(List<SmhiLocalizedText>? områden)
+    {
+        var namn = (områden ?? []).Select(o => o.Sv?.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var län = KommunLan.AllaLan.Where(namn.Contains).ToList();
+        return län.Count == 0 ? null : string.Join(PlatsMatchare.LänAvgränsare, län);
     }
 
     private static DateTime ParseDate(string? s)
@@ -155,6 +166,7 @@ internal class SmhiWarningArea
 {
     [JsonPropertyName("id")] public int? Id { get; set; }
     [JsonPropertyName("areaName")] public SmhiLocalizedText? AreaName { get; set; }
+    [JsonPropertyName("affectedAreas")] public List<SmhiLocalizedText>? AffectedAreas { get; set; }
     [JsonPropertyName("warningLevel")] public SmhiWarningLevel? WarningLevel { get; set; }
     [JsonPropertyName("eventDescription")] public SmhiLocalizedText? EventDescription { get; set; }
     [JsonPropertyName("descriptions")] public List<SmhiDescription>? Descriptions { get; set; }

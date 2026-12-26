@@ -306,6 +306,23 @@ public class EventSyncDuplicateTests
         Assert.NotNull(rad.UpdatedAt);
     }
 
+    // Varningar som sparades innan kolumnen Lan fanns ska få sina län vid nästa hämtning.
+    [Fact]
+    public async Task SyncAsync_Normal_ExistingRowWithoutCounties_GetsThem()
+    {
+        using var db = TestDb.Create();
+        var source = await SeedSourceAsync(db);
+        db.Events.Add(Ev(source.Id, "varning", "Ishalka"));
+        await db.SaveChangesAsync();
+        var incoming = Ev(source.Id, "varning", "Ishalka");
+        incoming.Lan = "Gävleborgs län";
+
+        var (_, updated) = await RunAsync(db, new FakeIngestor(source) { Events = { incoming } });
+
+        Assert.Equal(1, updated);
+        Assert.Equal("Gävleborgs län", (await db.Events.SingleAsync()).Lan);
+    }
+
     [Fact]
     public async Task SyncAsync_Normal_ChangedExistingRow_DoesNotAffectDedupOrInsertCounters()
     {

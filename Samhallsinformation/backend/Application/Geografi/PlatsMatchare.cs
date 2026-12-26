@@ -21,12 +21,10 @@ namespace Samhallsinformation.Application.Geografi;
 ///    länet, och skulle annars dränka varje kommun).
 ///  - Krisinformation: har i praktiken aldrig en Geography just nu —
 ///    redan hanterat av det befintliga "ingen plats = Nationellt"-fallet.
-///  - SMHI: fritext (havsområden som "Skagerrak", hela meningar som
-///    "Delar av Gävleborgs län", flerläns-beskrivningar) — matchar nästan
-///    aldrig. MEDVETET under utredning för v1 (beslut 2026-10-09): en
-///    riktig SMHI-specifik tolkning är ett eget, separat jobb. Tills
-///    dess deltar SMHI:s händelser helt enkelt inte i platsfiltret — de
-///    syns som vanligt i det ofiltrerade flödet.
+///  - SMHI: fritext ("Skagerrak", "Delar av Gävleborgs län") som nästan
+///    aldrig matchar. SMHI anger därför länen separat, och de sparas i
+///    CanonicalEvent.Lan (se <see cref="Träffar"/>). Havsområden har inget
+///    län och syns bara utan valda platser.
 ///
 /// En händelse utan matchning (null, tom sträng, eller text som inte
 /// känns igen) returnerar null — den räknas varken som en kommun/län-
@@ -92,6 +90,23 @@ public static class PlatsMatchare
     /// </summary>
     public static PlatsTräff? Matcha(string? geography, int sourceId) =>
         sourceId == TrafikverketSourceId ? MatchaTrafikverket(geography) : Matcha(geography);
+
+    /// <summary>Skiljer länen åt i <see cref="Models.CanonicalEvent.Lan"/>. Inget län har komma i namnet.</summary>
+    public const char LänAvgränsare = ',';
+
+    /// <summary>
+    /// Alla platser en händelse gäller. Har källan angett länen (<paramref name="lan"/>) är
+    /// det de som gäller, annars tolkas <paramref name="geography"/>.
+    /// </summary>
+    public static IReadOnlyList<PlatsTräff> Träffar(string? geography, int sourceId, string? lan)
+    {
+        if (!string.IsNullOrWhiteSpace(lan))
+            return [.. lan
+                .Split(LänAvgränsare, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(l => new PlatsTräff(PlatsNivå.Lan, l, l))];
+
+        return Matcha(geography, sourceId) is { } träff ? [träff] : [];
+    }
 
     public static PlatsTräff? MatchaTrafikverket(string? geography)
     {

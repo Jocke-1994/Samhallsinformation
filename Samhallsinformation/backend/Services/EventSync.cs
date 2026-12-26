@@ -86,6 +86,7 @@ public static class EventSync
                     current.Url = incoming.Url;
                     current.RawData = incoming.RawData;
                     current.Geography = incoming.Geography;
+                    current.Lan = incoming.Lan;
                     current.EventType = incoming.EventType;
                     current.Severity = incoming.Severity;
                     current.IsNational = incoming.IsNational;
@@ -106,6 +107,7 @@ public static class EventSync
                     current.Url = incoming.Url;
                     current.RawData = incoming.RawData;
                     current.Geography = incoming.Geography;
+                    current.Lan = incoming.Lan;
                     current.EventType = incoming.EventType;
                     current.Severity = incoming.Severity;
                     current.IsNational = incoming.IsNational;
@@ -132,6 +134,7 @@ public static class EventSync
         || current.Content != incoming.Content
         || current.Url != incoming.Url
         || current.Geography != incoming.Geography
+        || current.Lan != incoming.Lan
         || current.EventType != incoming.EventType
         || current.Severity != incoming.Severity
         || current.IsNational != incoming.IsNational;
