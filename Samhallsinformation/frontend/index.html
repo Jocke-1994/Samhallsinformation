@@ -69,9 +69,21 @@
         dataLayer.push(arguments)
       }
       gtag('consent', 'default', { analytics_storage: 'denied' })
+      // Samtycket gäller bara den sidladdning där det skickas. Ett sparat ja (sätts i
+      // CookieConsent.tsx) skickas därför igen, före config så att sidvisningen räknas.
+      if (localStorage.getItem('cookie_consent') === 'all')
+        gtag('consent', 'update', { analytics_storage: 'granted' })
       gtag('js', new Date())
-      var gaConfig =
-        localStorage.getItem('si_logged_in') === 'true' ? { traffic_type: 'internal' } : {}
+      // Bara Admin och Support är intern trafik, inte alla som är inloggade.
+      // Rollen läses ur access-token på samma sätt som i src/lib/jwt.ts.
+      var gaConfig = {}
+      try {
+        var del = localStorage.getItem('si_token').split('.')[1]
+        var roll = JSON.parse(atob(del.replace(/-/g, '+').replace(/_/g, '/'))).role
+        if (roll === 'Admin' || roll === 'Support') gaConfig.traffic_type = 'internal'
+      } catch {
+        // Utloggad eller oläslig token: vanlig besökare.
+      }
       gtag('config', 'G-CT3BYVS6JQ', gaConfig)
     </script>
   </head>
