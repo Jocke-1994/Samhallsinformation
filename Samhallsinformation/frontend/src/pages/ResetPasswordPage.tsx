@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Falt, Felruta, Skicka } from '../components/Auth/Formular'
+import Kontosida from '../components/Auth/Kontosida'
 import { visaFel } from '../lib/felmeddelande'
 
 const API_BASE = import.meta.env.VITE_API_URL ?? ''
@@ -40,7 +42,7 @@ export default function ResetPasswordPage() {
 
   if (!token) {
     return (
-      <div className="min-h-full bg-slate-50 dark:bg-slate-900 flex items-center justify-center px-4">
+      <Kontosida titel="Välj nytt lösenord">
         <div className="text-center">
           <p className="text-slate-600 dark:text-slate-300">Ogiltig återställningslänk.</p>
           <Link
@@ -50,71 +52,44 @@ export default function ResetPasswordPage() {
             Tillbaka till inloggning
           </Link>
         </div>
-      </div>
+      </Kontosida>
     )
   }
 
   return (
-    <div className="min-h-full bg-slate-50 dark:bg-slate-900 flex items-center justify-center px-4">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-8">
-          <span className="text-2xl font-bold text-violet-600">Samhällsinfo</span>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Välj nytt lösenord</p>
+    <Kontosida titel="Välj nytt lösenord" gammalRad="Välj nytt lösenord">
+      {done ? (
+        <div role="status" className="text-center py-2">
+          <div className="text-3xl mb-4">✅</div>
+          <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+            Lösenordet är uppdaterat!
+          </p>
+          <p className="text-xs text-slate-400 mt-2">Du skickas vidare till inloggningen…</p>
         </div>
-
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-8">
-          {done ? (
-            <div className="text-center py-2">
-              <div className="text-3xl mb-4">✅</div>
-              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                Lösenordet är uppdaterat!
-              </p>
-              <p className="text-xs text-slate-400 mt-2">Du skickas vidare till inloggningen…</p>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                  Nytt lösenord
-                </label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minst 8 tecken"
-                  required
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                  Bekräfta lösenord
-                </label>
-                <input
-                  type="password"
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent"
-                />
-              </div>
-              {error && (
-                <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-lg px-3.5 py-2.5">
-                  {error}
-                </p>
-              )}
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-2.5 bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white font-medium rounded-lg text-sm transition-colors mt-1"
-              >
-                {loading ? 'Sparar…' : 'Spara nytt lösenord'}
-              </button>
-            </form>
-          )}
-        </div>
-      </div>
-    </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <Falt
+            etikett="Nytt lösenord"
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onÄndra={setPassword}
+            placeholder="Minst 8 tecken"
+            required
+          />
+          <Falt
+            etikett="Bekräfta lösenord"
+            type="password"
+            autoComplete="new-password"
+            value={confirm}
+            onÄndra={setConfirm}
+            placeholder="••••••••"
+            required
+          />
+          {error && <Felruta>{error}</Felruta>}
+          <Skicka laddar={loading}>{loading ? 'Sparar…' : 'Spara nytt lösenord'}</Skicka>
+        </form>
+      )}
+    </Kontosida>
   )
 }

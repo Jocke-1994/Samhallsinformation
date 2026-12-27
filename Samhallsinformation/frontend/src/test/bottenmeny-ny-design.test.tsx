@@ -39,7 +39,10 @@ describe('visaBottenmeny', () => {
     expect(visaBottenmeny('/', true)).toBe(true)
     expect(visaBottenmeny('/profil', true)).toBe(true)
     expect(visaBottenmeny('/', false)).toBe(false)
-    expect(visaBottenmeny('/login', true)).toBe(false)
+    expect(visaBottenmeny('/login', true)).toBe(true)
+    expect(visaBottenmeny('/login', false)).toBe(false)
+    expect(visaBottenmeny('/register', true)).toBe(false)
+    expect(visaBottenmeny('/reset-password', true)).toBe(false)
     expect(visaBottenmeny('/admin', true)).toBe(false)
   })
 })
@@ -68,6 +71,12 @@ describe('Bottenmeny', () => {
   it('markerar Konto på sidorna som hör till kontot', () => {
     rendera('/om')
     expect(screen.getByRole('button', { name: 'Konto' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('markerar Mer när en besökare ska logga in', () => {
+    läge.inloggad = false
+    rendera('/login')
+    expect(screen.getByRole('button', { name: 'Mer' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('markerar Ämnen även när ett ämne är öppet', () => {
