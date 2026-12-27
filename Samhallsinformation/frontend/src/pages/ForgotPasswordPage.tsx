@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { Falt, Felruta, Skicka } from '../components/Auth/Formular'
+import Kontosida from '../components/Auth/Kontosida'
 
 const API_BASE = import.meta.env.VITE_API_URL ?? ''
 
@@ -29,64 +31,42 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-full bg-slate-50 dark:bg-slate-900 flex items-center justify-center px-4">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-8">
-          <span className="text-2xl font-bold text-violet-600">Samhällsinfo</span>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Återställ lösenord</p>
+    <Kontosida
+      titel="Glömt lösenordet"
+      gammalRad="Återställ lösenord"
+      tillbakapil
+      under={
+        <Link to="/login" className="text-violet-600 hover:text-violet-500 font-medium">
+          Tillbaka till inloggning
+        </Link>
+      }
+    >
+      {sent ? (
+        <div role="status" className="text-center py-2">
+          <div className="text-3xl mb-4">📬</div>
+          <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+            Om e-postadressen finns skickas ett återställningsmejl inom kort.
+          </p>
+          <p className="text-xs text-slate-400 mt-2">Kolla skräpposten om du inte hittar det.</p>
         </div>
-
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-8">
-          {sent ? (
-            <div className="text-center py-2">
-              <div className="text-3xl mb-4">📬</div>
-              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                Om e-postadressen finns skickas ett återställningsmejl inom kort.
-              </p>
-              <p className="text-xs text-slate-400 mt-2">
-                Kolla skräpposten om du inte hittar det.
-              </p>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <p className="text-sm text-slate-600 dark:text-slate-300">
-                Ange din e-postadress så skickar vi en länk för att återställa ditt lösenord.
-              </p>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                  E-post
-                </label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="din@epost.se"
-                  required
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent"
-                />
-              </div>
-              {error && (
-                <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-lg px-3.5 py-2.5">
-                  {error}
-                </p>
-              )}
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-2.5 bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white font-medium rounded-lg text-sm transition-colors mt-1"
-              >
-                {loading ? 'Skickar…' : 'Skicka återställningslänk'}
-              </button>
-            </form>
-          )}
-        </div>
-
-        <p className="text-center text-sm text-slate-500 dark:text-slate-400 mt-5">
-          <Link to="/login" className="text-violet-600 hover:text-violet-500 font-medium">
-            Tillbaka till inloggning
-          </Link>
-        </p>
-      </div>
-    </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Ange din e-postadress så skickar vi en länk för att återställa ditt lösenord.
+          </p>
+          <Falt
+            etikett="E-post"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onÄndra={setEmail}
+            placeholder="din@epost.se"
+            required
+          />
+          {error && <Felruta>{error}</Felruta>}
+          <Skicka laddar={loading}>{loading ? 'Skickar…' : 'Skicka återställningslänk'}</Skicka>
+        </form>
+      )}
+    </Kontosida>
   )
 }

@@ -1,11 +1,27 @@
 // Var bottenmenyn i den nya designen visas, och vilka sidor som hör till Konto.
 
-// Sidor där menyn visas. Inloggning, registrering och liknande sidor har ingen
+// Sidor där menyn visas. Registreringen och sidorna man når från ett mejl har ingen
 // meny, så att man inte blir distraherad. Admin har en egen bottenmeny.
-const SIDOR_MED_MENY = ['/', '/profil', '/om', '/kallor', '/villkor', '/uppdateringar']
+const SIDOR_MED_MENY = [
+  '/',
+  '/profil',
+  '/om',
+  '/kallor',
+  '/villkor',
+  '/uppdateringar',
+  '/login',
+  '/forgot-password',
+]
 
 // Sidor som hör till Konto (för besökare: Mer).
-export const KONTOSIDOR = ['/profil', '/om', '/villkor', '/uppdateringar']
+export const KONTOSIDOR = [
+  '/profil',
+  '/om',
+  '/villkor',
+  '/uppdateringar',
+  '/login',
+  '/forgot-password',
+]
 
 /** Skickas med till startsidan när en flik i bottenmenyn trycks. */
 export type BottenmenyVal = 'läget' | 'ämnen' | 'sök'

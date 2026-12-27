@@ -1,7 +1,10 @@
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { GoogleLogin, type CredentialResponse } from '@react-oauth/google'
 import { Link } from 'react-router'
 import { useAuth } from '../../context/AuthContext'
+import { useTheme } from '../../context/ThemeContext'
 import { GOOGLE_CLIENT_ID } from '../../lib/googleAuth'
+import { visaFel } from '../../lib/felmeddelande'
 import { lasJwt } from '../../lib/jwt'
 
 export interface GoogleProfile {
@@ -29,6 +32,24 @@ function decodeGoogleProfile(idToken: string): GoogleProfile | null {
   }
 }
 
+// Knappen ritas av Google och tar bara emot en bredd i pixlar, högst 400. I den nya
+// designen ska den vara lika bred som fälten, även när telefonen vrids, så ytan den
+// ligger i mäts. null tills den är mätt.
+function useKnappbredd(ref: RefObject<HTMLDivElement | null>, nyDesign: boolean): number | null {
+  const [mätt, setMätt] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const yta = ref.current
+    if (!nyDesign || !yta) return
+    const mät = () => setMätt(Math.min(400, yta.clientWidth) || 300)
+    mät()
+    if (typeof ResizeObserver === 'undefined') return
+    const observatör = new ResizeObserver(mät)
+    observatör.observe(yta)
+    return () => observatör.disconnect()
+  }, [ref, nyDesign])
+  return nyDesign ? mätt : 300
+}
+
 // Klick på knappen räknas som godkännande (samma mönster som de flesta
 // Google/Apple-inloggningar — texten under knappen är samtycket, ingen
 // separat kryssruta). Backend kräver ändå acceptedTerms=true för att skapa
@@ -36,6 +57,9 @@ function decodeGoogleProfile(idToken: string): GoogleProfile | null {
 // utan godkännande.
 export default function GoogleSignInButton({ onError, onStart, onSuccess }: Props) {
   const { loginWithGoogle } = useAuth()
+  const { nyDesign } = useTheme()
+  const ytaRef = useRef<HTMLDivElement>(null)
+  const bredd = useKnappbredd(ytaRef, nyDesign)
 
   if (!GOOGLE_CLIENT_ID) return null
 
@@ -50,24 +74,29 @@ export default function GoogleSignInButton({ onError, onStart, onSuccess }: Prop
       const profile = decodeGoogleProfile(credentialResponse.credential)
       onSuccess?.(profile ?? { email: '', name: '' }, isNewUser)
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Något gick fel med Google-inloggningen')
+      onError(visaFel(err, 'Något gick fel med Google-inloggningen'))
     }
   }
 
   return (
-    <div className="flex flex-col items-center gap-2">
-      <div className="flex items-center gap-3 w-full">
+    <div ref={ytaRef} className="flex flex-col items-center gap-2">
+      <div className={`flex items-center gap-3 w-full ${nyDesign ? 'mb-2' : ''}`}>
         <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
-        <span className="text-xs text-slate-400">eller</span>
+        <span className={nyDesign ? 'text-[13px] text-slate-600' : 'text-xs text-slate-400'}>
+          eller
+        </span>
         <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
       </div>
 
-      <GoogleLogin
-        onSuccess={handleSuccess}
-        onError={() => onError('Google-inloggningen misslyckades. Försök igen.')}
-        text="continue_with"
-        width="300"
-      />
+      {bredd !== null && (
+        <GoogleLogin
+          onSuccess={handleSuccess}
+          onError={() => onError('Google-inloggningen misslyckades. Försök igen.')}
+          text="continue_with"
+          width={bredd}
+          {...(nyDesign && { locale: 'sv', logo_alignment: 'center' as const })}
+        />
+      )}
 
       <p className="text-xs text-slate-400 text-center">
         Genom att fortsätta med Google godkänner du{' '}
